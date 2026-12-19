@@ -1,0 +1,10 @@
+[package]
+name = "scidraw-archive"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+crc32fast = "1"
+flate2 = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"

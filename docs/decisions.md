@@ -1,0 +1,82 @@
+# SciDraw 1.0.0 · 桌面应用架构
+
+### 构建 12 的编辑工具与版本管理
+
+- [编辑面板](../apps/desktop/editor/composition.js)处理交互。Rust 文档引擎负责[格式刷](../crates/document/src/brush.rs)、[布尔运算](../crates/document/src/boolean.rs)和[多图组合](../crates/document/src/panels.rs)。布尔运算使用毫米坐标，将曲线按 0.005 mm 容差细分后再做多边形运算。多图组合生成可单独编辑的画板。
+- [历史版本](../apps/desktop/src-tauri/src/versions.rs)以完整工程留档。桌面端按工程标识查找并验证文件，前端只能传入记录标识。恢复经文档引擎提交，沿用修订号和撤销机制。
+- [打包脚本](../Scripts/package-macos.sh)生成 Apple Silicon 安装镜像和 SHA-256 校验文件。[验收记录](acceptance.md)包含旧版工程、导出结果和安装测试。
+
+### 构建 11 的科研工具
+
+- 原生 Rust 以文档、修订、活动画板校验编辑上下文。在副本上预览期刊尺寸和配色，通过同一事务提交。WebView 只将 Rust 生成的 SVG 预览交给图像元素，导入的 XML 不插入 DOM。
+- 本地 MathJax 负责 TeX 数学语法与字形组装。Rust/WASM 解析受限几何，保存路径、文字和基线。重新打开和导出使用保存的几何。公式引擎和许可随应用分发。
+- [文件转换](../crates/interop/README.md)与[论文绘图](../apps/desktop/src-tauri/src/diagram.rs)返回标准画板。校验、重建对象引用和写入恢复点统一由文档引擎处理。插件制作在本地重新读取实际选区，保留引用完整的快照和组。
+- [本机模型请求](../apps/desktop/src-tauri/src/paper.rs)使用异步 Rust 客户端，固定回环地址，禁止代理和重定向。关闭面板、切换画板或修改输入后不再接受过期结果。模型仅能返回声明式图结构。
+
+### 构建 10 的画布和历史记录
+
+- [增量拖动](../crates/canvas/src/preview.rs)在手势开始时暂存活动画板，之后按相对起点的偏移重新计算。已有 SVG 图形平移复用节点，缩放只更新对应图形。比较路由变化，连同受移动障碍物影响的边一起更新。释放指针、取消和换页时释放手势缓存。
+- [图库打包](../crates/geometry/build.rs)与旧版测试共享 `Web/shape-data.js` 中的 12,505 条 JSON 数据。构建只解析固定格式的数据，不执行脚本。WebAssembly 分离分类摘要、预览卡片和压缩索引。原生端按需解码矢量路径，普通浏览不会常驻全部图形。
+- [多画板](../crates/document/src/pages.rs)只投影当前画板与画板列表给界面。切页移交内容所有权，清空选区和授权，保持修订号。编辑与导出检查画板标识，避免同修订号的迟到操作误入其他画板。
+- [历史记录](../crates/document/src/history.rs)按对象标识和字段保留逆向差异，顺序变化只记录受影响的区间。删除画板或对象时仍保留恢复所需的完整内容。自动恢复使用完整工程，独立于内存中最近 50 步撤销记录。
+
+### 原有桌面架构
+
+0.4.0 将画布与导出的图形计算统一到 Rust。桌面端仍使用 Tauri 2 和 React。WebView 中的 TypeScript 与 JavaScript 负责界面、输入事件、SVG 元素更新和进程通信。文档、修订和撤销历史由宿主中的 [Rust 文档引擎](../crates/document)统一管理。
+
+| 职责 | 0.4.0 的实现与边界 |
+| --- | --- |
+| 图形和公式 | 原生宿主和 WebAssembly 共用 [scidraw-geometry](../crates/geometry/src/lib.rs)，负责组件展开、端口、正交路由与毫米坐标。[公式模块](../crates/geometry/src/formula.rs)支持有限的 TeX 语法，将分式、上下标和受支持的符号拆成独立图元。 |
+| 画布预览 | [scidraw-canvas](../crates/canvas/src/lib.rs) 编译为 WebAssembly，在本地同步计算拖动、智能对齐、网格吸附、标尺与辅助线。这样拖动时无需为每次指针移动等待宿主响应。编辑结果仍须提交文档引擎。 |
+| 预检和导出 | [工作区](../apps/desktop/src-tauri/src/workspace.rs)从当前修订生成场景，交给 [scidraw-rendering](../crates/rendering/src/lib.rs) 校验和绘制。Rust 使用 quick-xml 解析受限的插件 SVG，独立生成静态 SVG。导出前后核对修订，再原子写入。 |
+| macOS 排版与绘制 | Rust 通过 [C 接口](../crates/rendering/src/ffi.rs)调用 Core Foundation、Core Text、Core Graphics 和 ImageIO。Core Text 选择回退字体、排字并提供字形度量。PDF 和 PNG 使用同一套排版逻辑，分别绘制到矢量页和 sRGB 位图。 |
+| 原生窗口与偏好 | [平台模块](../apps/desktop/src-tauri/src/platform.rs)通过 objc2 调用 AppKit 与 Foundation，处理文件面板、剪贴板和提示框，并从旧版继承缺失的偏好设置。 |
+
+[构建脚本](../Scripts/build.sh)通过[前端准备脚本](../apps/desktop/scripts/prepare-canvas.mjs)编译 `wasm32-unknown-unknown` 目标，再打包前端、Tauri 宿主及 Rust CLI，生成 `dist/SciDraw.app`。[桌面构建入口](../apps/desktop/src-tauri/build.rs)只调用 Tauri 构建工具，已移除原有 Swift 静态链接和宿主中的 JavaScriptCore 几何桥接。
+
+### 构建 8 的内存管理
+
+1. [图库构建](../crates/geometry/build.rs)将完整矢量路径保存在原生端。WebAssembly 只带类别、标签、尺寸等七个字段。[图库查询](../crates/geometry/src/library.rs)按连续类别和来源提供目录，界面按当前页取卡片。首次搜索才创建归一化关键词索引。原生 Agent 查询按需读取每批 256 条元数据，最多返回 40 个结果。
+2. [宿主同步](../apps/desktop/src-tauri/src/stencils.rs)对当前画板和有效候选预览所用的类型去重。界面首次就绪、换图或重新加载时全量同步所需路径，后续仅发送增删项。画布在处理快照前更新索引，随后释放传输数据。临时路径不会写入工程、撤销历史或外部客户端回执。
+3. 缩略图通过独立只读命令向原生端批量请求。界面每次最多提交 48 个名称，宿主上限为 64。滚出可见范围时移除对应的 SVG，保留按钮、尺寸和键盘操作。异步结果仅在原按钮仍挂载且可见时插入。缩略图请求本身不使原生端永久缓存整张矢量图。
+4. 手势预览在 Rust 画布内生成图形与待提交操作，省去每次移动时将完整临时文档传回 JavaScript 再送回 WebAssembly。标尺按轴缓存刻度，关闭网格时释放图形。加载画面使用页面背景，未改变窗口尺寸、屏幕倍率或导出精度。
+
+### 对照结果与限制
+
+[导出回归测试](../crates/rendering/tests/export.rs)固定 0.3.0 的接力场景，与当时 Swift 输出的文件比较。在本机完整字体环境下，SVG 逐行一致，PDF 提取出的 26 段文字及其边界坐标完全一致，300 ppi PNG 解码后各通道值一致。这组测试只比较渲染阶段。测试命令、容差和受限字体环境下的结果见[导出与预检](render.md)。
+
+系统字体和字形栅格化仍取决于 macOS。SVG 保留文字，跨机查看时字距可能变化。迁移到其他系统还需要适配排版、绘制与原生窗口服务。完整 LaTeX 排版、ELK 路由和任意字体嵌入策略仍未实现。
+
+## 历史记录 · 0.3.0
+
+2026-12-19 在 Apple Silicon Mac 上安装 rustup 的稳定版工具链。实测 rustc 和 Cargo 均为 1.100.1，附 rustfmt、Clippy，桌面容器 Tauri 2.13.1。前端使用 React 19.3.1、TypeScript 5.9.3 严格模式、Vite 7.3.8 和 Zustand 5.1.0。依赖版本由 [Cargo.lock](../Cargo.lock) 和 [package-lock.json](../apps/desktop/package-lock.json) 固定。本机构建使用 Xcode 27.3、Swift 6.4.4 和 Node.js 26.4.0。已在 macOS 27.0.1 运行，部署目标 13.0 仍需在旧机验证。
+
+| 位置 | 0.3.0 实现 |
+| --- | --- |
+| [apps/desktop/src-tauri](../apps/desktop/src-tauri) | Rust 创建 Tauri 窗口、原生菜单，管理打开、保存、导出、关闭确认、视图偏好和恢复。自定义命令只接受编辑器操作，文件位置来自原生面板或系统打开事件。正式版内嵌前端，只允许本地页面导航。 |
+| [apps/desktop/src](../apps/desktop/src) | React 工作台、文件菜单、工具栏、状态栏。Zustand 保存显示状态，IPC 按操作顺序提交。原生 SVG 画板、属性面板、组件库、交互和吸附在共享的 Web 脚本中。 |
+| [crates/document](../crates/document) | GUI、CLI、MCP 共用一个 Rust Engine。管理文档、选区、历史、版本、授权、预览、审阅和幂等回执。提交前先写恢复副本，失败时保留原版本。 |
+| `crates/document/geometry.js` | JavaScriptCore 只执行随包脚本。复用旧版的参数校验、候选图稿构造、布局、路由、几何与图形库。输入以 JSON 传递，返回一次计算结果。旧版 Web/document.js 仅用于回归对照。 |
+| [crates/storage](../crates/storage)、[archive](../crates/archive)、[packages](../crates/packages) | Rust 实现工程快照与锁文件、ZIP32、完整性验证、原子写入、插件清单与模板校验。安装目录中的有效包充当索引。 |
+| [crates/bridge](../crates/bridge)、[apps/cli](../apps/cli) | Rust 实现本地 Unix 域套接字、进程核验、CLI 和 MCP stdio。客户端沿用原版的 9 个 MCP 工具。授权由文档服务决定。 |
+| `apps/desktop/src-tauri/Native.swift` | 由 build.rs 静态链接，负责 macOS 面板、剪贴板、偏好、JavaScriptCore 桥接、受限 SVG 解析和 Core Text、Core Graphics 输出。新版无需启动旧版进程。 |
+
+当时的 `Scripts/build.sh` 构建前端，调用 Cargo 编译 Tauri、Rust CLI 和本机适配层，放入同一应用包后临时签名。旧版的 SwiftPM 工程和实窗用例可独立复验。两版沿用已安装的插件和偏好键，使用独立的应用标识和恢复副本。桥接通道同一时间由一个版本使用。
+
+这次以迁移现有功能为范围。说明书中的 ELK、MathJax、SQLite 索引、官方 MCP SDK 和 Windows 宿主仍属于后续方案。当前使用原有正交路由、公式子集和本地 MCP 实现。
+
+## 历史记录 · 0.1.0
+
+2026-12-19 在 Apple Silicon、macOS 27.0.1（26A434）、Xcode 27.3、Swift 6.4.4 上建仓。开发辅助工具为 Node 26.4.0、Python 3.9.6。未检测到 rustc、cargo 和本机 Rust 依赖缓存。首轮采用系统自带框架，SwiftPM 5.9 模式，部署目标 macOS 13，运行时不安装其他解释器。构建无需联网，无第三方包。目标系统下限仍需旧机验证。
+
+| 位置 | 技术选择与验证任务 |
+| --- | --- |
+| Sources/SciDrawApp | AppKit 原生菜单、文件对话框和窗口。WKWebView 仅加载打包的本地工作台。验证最小化后外部写入。 |
+| Web | JavaScriptCore 执行唯一文档服务，WebKit 只维护视口、输入和拖动预览。共享同一套几何函数。 |
+| Sources/SciDrawCore | 本机受限通道、资源包和工程 ZIP、CoreGraphics 排版和输出。对照 156 × 96 mm 和中英文提取。 |
+| Sources/scidraw | CLI 与 MCP stdio 适配，目标为第 7 章的工具子集。 |
+| packages/contracts | 第 1 版最小协议及测试样例。 |
+| resources/examples | 仅使用说明书样例和新建合成图。 |
+| Tests、docs | 单测、真实进程接力、导出文件与验收记录。 |
+
+首轮以可运行的离线链路评估这些替代方案。专用正交路由和少量数学排版先限定支持范围。完整 ELK、MathJax、跨平台宿主及官方 MCP SDK 留待后续按验收结果决定。文档与插件格式、命令协议分别独立版本化。原始说明书 v1.0 原样保留作设计基线，实际支持范围见验收记录。

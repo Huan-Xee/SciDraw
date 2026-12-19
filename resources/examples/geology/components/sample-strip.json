@@ -1,0 +1,24 @@
+{
+  "sizeMm": [75, 6],
+  "parameters": {
+    "count": {"type": "integer", "label": "总格数", "min": 1, "max": 100, "default": 25},
+    "highlight": {"type": "integer", "label": "高亮格数", "min": 0, "max": 100, "default": 12}
+  },
+  "constraints": [
+    {"op": "lte", "left": "highlight", "right": "count", "message": "高亮格数不能超过总格数"}
+  ],
+  "ports": [
+    {"id": "in", "direction": "in", "at": [0, 0.5]},
+    {"id": "out", "direction": "out", "at": [1, 0.5]}
+  ],
+  "recipe": {
+    "kind": "repeatX",
+    "shape": "rect",
+    "countParam": "count",
+    "accentParam": "highlight",
+    "accentEnd": "right",
+    "gapRatio": 0.1,
+    "normalRole": "neutral",
+    "accentRole": "emphasis"
+  }
+}

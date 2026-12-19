@@ -1,0 +1,44 @@
+{
+  "rust/handoff": {
+    ".svg": {
+      "identical": true,
+      "sha256": "49fe9438d222a8c252c28ba078df194452d6ef26a8ee03ead64471a92bf13c8f"
+    },
+    ".png": {
+      "identical": true,
+      "sha256": "19d491bcb98f2b1553db34a9a4475c117be8d3d421fe561a6fad34f4458a6db8"
+    },
+    ".pdf": {
+      "matchingWordCount": 26,
+      "identicalWordBoxes": true
+    }
+  },
+  "v06/artboards": {
+    ".svg": {
+      "identical": true,
+      "sha256": "dcfb3b8b5ad35c07fdeeafd234298e360cf69d8092134ecea6c59e9e546f99e6"
+    },
+    ".png": {
+      "identical": true,
+      "sha256": "411b2596ff6f70fc2ee20a46494db0829850cd9efe58da417681808efbc9a2e5"
+    },
+    ".pdf": {
+      "matchingWordCount": 0,
+      "identicalWordBoxes": null
+    }
+  },
+  "v08/publication": {
+    ".svg": {
+      "identical": true,
+      "sha256": "9768e5d26034468c6ab6108f81e747f7effb76f81aaee137eaebfc63cd6a5be3"
+    },
+    ".png": {
+      "identical": true,
+      "sha256": "5ed47e14c3304280694c42eddf28f648b03143a12b10637feaf716a5948a58e9"
+    },
+    ".pdf": {
+      "matchingWordCount": 6,
+      "identicalWordBoxes": true
+    }
+  }
+}

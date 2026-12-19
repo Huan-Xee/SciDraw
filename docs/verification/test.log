@@ -1,0 +1,157 @@
+Building for debugging...
+[1 / 9]
+Build complete! (0.29秒)
+Building for debugging...
+Build complete! (0.16秒)
+Test Suite 'All tests' started at 2026-12-19 21:09:09.226.
+Test Suite 'SciDrawCoreTests.xctest' started at 2026-12-19 21:09:09.227.
+Test Suite 'BridgeTests' started at 2026-12-19 21:09:09.227.
+Test Case '-[SciDrawCoreTests.BridgeTests testContract]' started.
+Test Case '-[SciDrawCoreTests.BridgeTests testContract]' passed (0.013 seconds).
+Test Case '-[SciDrawCoreTests.BridgeTests testLocalCLIAndMCP]' started.
+Test Case '-[SciDrawCoreTests.BridgeTests testLocalCLIAndMCP]' passed (0.061 seconds).
+Test Suite 'BridgeTests' passed at 2026-12-19 21:09:09.301.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.074 (0.074) seconds
+Test Suite 'RenderTests' started at 2026-12-19 21:09:09.301.
+Test Case '-[SciDrawCoreTests.RenderTests testBezierBoundsAndExports]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testBezierBoundsAndExports]' passed (0.026 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testBezierRepeatedCommandsAndBudgets]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testBezierRepeatedCommandsAndBudgets]' passed (0.000 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testMalformedAndUnboundedPrimitivesFailClosed]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testMalformedAndUnboundedPrimitivesFailClosed]' passed (0.007 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPathNormalizationAndCoordinateSyntax]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPathNormalizationAndCoordinateSyntax]' passed (0.000 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPDFPageIsVectorAndTextIsSelectable]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPDFPageIsVectorAndTextIsSelectable]' passed (0.006 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPNGOriginAndTransparency]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPNGOriginAndTransparency]' passed (0.001 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPNGPixelCountsAndDensity]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPNGPixelCountsAndDensity]' passed (0.043 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPreflightReportsCoordinatesAndDeduplicatesByObject]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPreflightReportsCoordinatesAndDeduplicatesByObject]' passed (0.000 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testSVGPhysicalSizeEscapingAndReproducibility]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testSVGPhysicalSizeEscapingAndReproducibility]' passed (0.001 seconds).
+Test Suite 'RenderTests' passed at 2026-12-19 21:09:09.386.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.085 (0.085) seconds
+Test Suite 'StorageTests' started at 2026-12-19 21:09:09.386.
+Test Case '-[SciDrawCoreTests.StorageTests testAtomicSaveExternalConflictAndSymlink]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testAtomicSaveExternalConflictAndSymlink]' passed (0.002 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testCorruptHeadersPayloadAndIntegrityMap]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testCorruptHeadersPayloadAndIntegrityMap]' passed (0.001 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testInstallMultipleVersionsReinstallAndRemoval]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testInstallMultipleVersionsReinstallAndRemoval]' passed (0.016 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testInvalidResourceDoesNotMutateRegistry]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testInvalidResourceDoesNotMutateRegistry]' passed (0.024 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testProjectKeepsPortablePartsAfterUninstall]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testProjectKeepsPortablePartsAfterUninstall]' passed (0.005 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testProjectObjectDecodingAndDuplicateKeys]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testProjectObjectDecodingAndDuplicateKeys]' passed (0.000 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testReferencePackAndCleanGeometry]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testReferencePackAndCleanGeometry]' passed (0.002 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testRepackAndPortablePaths]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testRepackAndPortablePaths]' passed (0.002 seconds).
+Test Suite 'StorageTests' passed at 2026-12-19 21:09:09.438.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.051 (0.052) seconds
+Test Suite 'SciDrawCoreTests.xctest' passed at 2026-12-19 21:09:09.438.
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.210 (0.212) seconds
+Test Suite 'All tests' passed at 2026-12-19 21:09:09.438.
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.210 (0.212) seconds
+◇ Test run started.
+↳ Testing Library Version: 2503
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+✔ 不同尺寸图形可同时对齐两根轴的起边、中线、尾边和相邻边 (1.30625ms)
+✔ 画板边缘和中心可吸附，画板内的自由位置保持不变 (0.381625ms)
+✔ 各缩放倍率在距离 6 屏幕像素时吸附，越界后立即自由移动 (0.48425ms)
+✔ 关闭开关和临时绕过都返回原始位移，不留辅助线，再开启立即恢复 (0.142166ms)
+✔ 多选按外框中心吸附，所有可移动项共用一组平移量，排除锁定项 (1.155334ms)
+✔ 锁定对象仍可作为参照，移动与插入的预览均不改写工程或框坐标 (0.239042ms)
+✔ x 方向按实际边距居中，形状宽度不同仍保持两个 14 mm 间隔 (0.137375ms)
+✔ x 方向可在两端延续 18 mm 间隔，不吸附到其他行列的间距 (0.110958ms)
+✔ y 方向按实际边距居中，形状宽度不同仍保持两个 14 mm 间隔 (0.063917ms)
+✔ y 方向可在两端延续 18 mm 间隔，不吸附到其他行列的间距 (0.095708ms)
+✔ 仅选锁定或非节点对象时无吸附和预览位移 (0.048333ms)
+✔ 多个参照都在阈值内时选择最近值，不依赖参照顺序 (0.062334ms)
+✔ 即使框边更接近参照，也不能吸附到越过画板的位置 (0.049792ms)
+✔ legacy documents keep their content and adopt the current file marker (10.150125ms)
+✔ §7.3 + §10.1 · 原始修订、选区和对象 ID，提交后报告 15 浅 10 深 (5.547584ms)
+✔ §7.6 · 双分支预览、审批、临时 ID、端口、同列布局及局部改名 (4.564666ms)
+✔ T03 · 总数、高亮、括线、派生标签、分母与撤销步数 (4.68875ms)
+✔ T04 · GUI、CLI、MCP 三种来源给同一服务的编辑结果及几何一致 (11.058583ms)
+✔ T06 · 同一请求重复三次仅提交一次，回执可查询，异内容复用被拒绝 (3.683208ms)
+✔ T07 · 人工移动折点使旧修订失效，拖拽、切换选区、撤权均阻断写入 (2.658083ms)
+✔ T07 · 待确认结果不能覆盖之后的人工编辑 (2.541541ms)
+✔ T17 · 200 项批处理中第 180 项无效，全批不改文档、不写日志、不占历史 (4.529542ms)
+✔ T17 · 两个已授权客户端从同一修订重排，只接受先完成的事务 (4.147292ms)
+✔ T07 · 断开前的方案不能进入另一个文档，旧会话无法自动获得新权限 (2.262041ms)
+✔ 固定障碍绕行、手工折点保留及无解时回滚 (3.178792ms)
+✔ 固定连接端口、研究参数锁与日志写入故障均保留现有图稿 (2.471833ms)
+✔ §16 · 地学模板端口、采样边界及缺包快照重装 (8.552708ms)
+✔ 未知字段、失效引用、只读或超范围请求均不会修改图稿 (2.5355ms)
+✔ T07 · 五分钟未批准即终止预览，读查询不延长三十分钟授权 (2.829291ms)
+✔ T07 · 撤权和资源变化立即作废待批提案，同名客户端重配不继承 (3.369417ms)
+✔ T15 · 受限修改不能通过移动障碍重排无关连线，也不泄露连线 ID (3.734583ms)
+✔ T15 · 已有连线需显式授权，不能混用节点 ID 或只许新建的策略 (4.086958ms)
+✔ T15 · 撤销绑定提交时的授权实例，同一进程重配后不可反转上一次授权的事务 (2.561375ms)
+✔ T06 · 活动审批不被后续 500 份回执挤出，批准只写一次 (12.518125ms)
+✔ §7 · 文档服务复核桥接参数，缺少字段、类型错配及不可满足的同列约束全批回滚 (2.700833ms)
+✔ §10 · 快照端口、来源和参数在无插件环境也受校验，非法工程不替换当前文档 (5.296667ms)
+✔ 仅网格按画板原点吸附左上角，缩放和临近参照物不影响落点 (1.14225ms)
+✔ 两种吸附均关闭时保留原始精度，关闭网格不改变原有接口 (1.167875ms)
+✔ 智能参照逐轴优先，即使网格更近，辅助线范围也包含吸附后的框 (0.442167ms)
+✔ 开启网格仍可等距排列，在另一轴使用网格 (0.193791ms)
+✔ 多选只平移可移动项的整体外框，锁定项和选取顺序不影响坐标 (0.271667ms)
+✔ 插入按实际框宽高选画板内最后一条网格线，不修改原框 (0.159416ms)
+✔ 整组移到画板边缘时所有成员均在板内，远距离越界仍交由文档拒绝 (0.128792ms)
+✔ 折点和尺寸控制柄支持小数步长，边界不溢出，禁用时原样返回 (0.102375ms)
+✔ 504 个侧栏面板逐项可追溯，不计换色和重复路径仍超过 80% (24.267916ms)
+✔ 全库缩略图和图元仅使用纯色、有限尺寸、受限绝对路径和唯一标识 (854.430792ms)
+✔ 插入、改名、改色、缩放、连接、存取和撤销不复制图形库数据 (4.614167ms)
+✔ 跨进程组件查询支持中文和技术名；单次响应保留长度限制 (20.84575ms)
+ℹ tests 48
+ℹ suites 0
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1050.746334
+PaperPrompt PASS, paper-demo.scidrawpack, 3293 bytes, SHA-256 2c7cb949b78e4830206842cfbddd987cbfffd05d1b1055ccd8728444c3e9bd23
+使用独立测试目录  $SWIFT_TEST
+Inspection is enabled by default for process or parent application with 'com.apple.security.get-task-allow' entitlement linked against old SDK. Use `inspectable` API to enable inspection on newer SDKs.
+GUI viewport  r0
+GUI viewport  r0
+GUI viewport  r0
+GUI gui-change  r1
+GUI gui-undo  r2
+GUI paired-CLI  r2
+GUI cli-change  r3
+GUI gui-undo  r4
+GUI paired-MCP  r4
+GUI mcp-change  r5
+GUI gui-waypoint  r6
+GUI revision-conflict  r6
+GUI reopen  r6
+GUI export-svg  r6
+GUI export-pdf  r6
+GUI export-png  r6
+GUI snap-off  r2
+GUI snap-option  r4
+GUI snap-equal-spacing  r6
+GUI snap-edge  r9
+GUI snap-center  r11
+GUI rulers-zoom-pan  r12
+GUI grid-smart  r13
+GUI grid-5mm  r15
+GUI grid-option  r17
+GUI grid-resize  r20
+GUI grid-hidden-2.5mm  r21
+GUI grid-off  r23
+GUI grid-settings  r6
+GUI library-search-insert-export  r3
+GUI paper-prompt-copy-and-template  r6
+GUI library-gallery  r6
+GUI, CLI, MCP: PASS $SWIFT_TEST
+{"accepted": 17, "rejected": 38}
+protocol: 3 valid fixtures accepted, 11 invalid requests and receipts rejected
+验收输出  $SWIFT_TEST

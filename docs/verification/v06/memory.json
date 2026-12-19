@@ -1,0 +1,173 @@
+{
+  "unit": "bytes",
+  "measurement": "macOS footprint --noCategories -f bytes",
+  "scenario": "Default sample, isolated workspace, two launches per version. Four main processes or entire process coalition, seconds after launch.",
+  "0.4.0": {
+    "median": {
+      "com.apple.WebKit.WebContent": 79897608.0,
+      "scidraw-desktop": 36799664.0,
+      "com.apple.WebKit.GPU": 14623632.0,
+      "com.apple.WebKit.Networking": 5145104.0,
+      "Total": 135941816.0,
+      "WithHelpers": 143905304.0
+    },
+    "samples": [
+      {
+        "seconds": 5,
+        "com.apple.WebKit.WebContent": 84214840,
+        "scidraw-desktop": 37143728,
+        "com.apple.WebKit.GPU": 18006976,
+        "com.apple.WebKit.Networking": 5259792,
+        "Total": 144363192,
+        "WithHelpers": 152392216
+      },
+      {
+        "seconds": 12,
+        "com.apple.WebKit.WebContent": 79742008,
+        "scidraw-desktop": 36750512,
+        "com.apple.WebKit.GPU": 14582720,
+        "com.apple.WebKit.Networking": 5095952,
+        "Total": 135909048,
+        "WithHelpers": 143872536
+      },
+      {
+        "seconds": 22,
+        "com.apple.WebKit.WebContent": 79742008,
+        "scidraw-desktop": 36816048,
+        "com.apple.WebKit.GPU": 14566336,
+        "com.apple.WebKit.Networking": 5079568,
+        "Total": 135941816,
+        "WithHelpers": 143905304
+      },
+      {
+        "seconds": 32,
+        "com.apple.WebKit.WebContent": 79725624,
+        "scidraw-desktop": 36816048,
+        "com.apple.WebKit.GPU": 14566336,
+        "com.apple.WebKit.Networking": 5095952,
+        "Total": 135941816,
+        "WithHelpers": 143905304
+      },
+      {
+        "seconds": 5,
+        "com.apple.WebKit.WebContent": 84165664,
+        "scidraw-desktop": 37323952,
+        "com.apple.WebKit.GPU": 17957776,
+        "com.apple.WebKit.Networking": 5308944,
+        "Total": 144494192,
+        "WithHelpers": 152392168
+      },
+      {
+        "seconds": 12,
+        "com.apple.WebKit.WebContent": 79905800,
+        "scidraw-desktop": 36783280,
+        "com.apple.WebKit.GPU": 14631824,
+        "com.apple.WebKit.Networking": 5161488,
+        "Total": 136220248,
+        "WithHelpers": 144150992
+      },
+      {
+        "seconds": 22,
+        "com.apple.WebKit.WebContent": 79905800,
+        "scidraw-desktop": 35734704,
+        "com.apple.WebKit.GPU": 14615440,
+        "com.apple.WebKit.Networking": 5145104,
+        "Total": 135138904,
+        "WithHelpers": 140661200
+      },
+      {
+        "seconds": 32,
+        "com.apple.WebKit.WebContent": 79889416,
+        "scidraw-desktop": 35767472,
+        "com.apple.WebKit.GPU": 14648208,
+        "com.apple.WebKit.Networking": 5145104,
+        "Total": 135188056,
+        "WithHelpers": 140710352
+      }
+    ]
+  },
+  "0.6.0": {
+    "median": {
+      "com.apple.WebKit.WebContent": 75736024.0,
+      "scidraw-desktop": 33301728.0,
+      "com.apple.WebKit.GPU": 14451624.0,
+      "com.apple.WebKit.Networking": 5177896.0,
+      "Total": 127889248.0,
+      "WithHelpers": 135951088.0
+    },
+    "samples": [
+      {
+        "seconds": 5,
+        "com.apple.WebKit.WebContent": 80331784,
+        "scidraw-desktop": 33113312,
+        "com.apple.WebKit.GPU": 17892264,
+        "com.apple.WebKit.Networking": 5292536,
+        "Total": 136367752,
+        "WithHelpers": 144462336
+      },
+      {
+        "seconds": 12,
+        "com.apple.WebKit.WebContent": 75744216,
+        "scidraw-desktop": 32048352,
+        "com.apple.WebKit.GPU": 14517160,
+        "com.apple.WebKit.Networking": 5095928,
+        "Total": 127143512,
+        "WithHelpers": 135139792
+      },
+      {
+        "seconds": 22,
+        "com.apple.WebKit.WebContent": 75744216,
+        "scidraw-desktop": 32015584,
+        "com.apple.WebKit.GPU": 14451624,
+        "com.apple.WebKit.Networking": 5079544,
+        "Total": 127028824,
+        "WithHelpers": 135025104
+      },
+      {
+        "seconds": 32,
+        "com.apple.WebKit.WebContent": 75727832,
+        "scidraw-desktop": 31982816,
+        "com.apple.WebKit.GPU": 14451624,
+        "com.apple.WebKit.Networking": 5079544,
+        "Total": 126979672,
+        "WithHelpers": 134975952
+      },
+      {
+        "seconds": 5,
+        "com.apple.WebKit.WebContent": 79545400,
+        "scidraw-desktop": 34604256,
+        "com.apple.WebKit.GPU": 19694624,
+        "com.apple.WebKit.Networking": 5358120,
+        "Total": 138940256,
+        "WithHelpers": 147067632
+      },
+      {
+        "seconds": 12,
+        "com.apple.WebKit.WebContent": 75285560,
+        "scidraw-desktop": 33637600,
+        "com.apple.WebKit.GPU": 14189600,
+        "com.apple.WebKit.Networking": 5194280,
+        "Total": 128044896,
+        "WithHelpers": 136106736
+      },
+      {
+        "seconds": 22,
+        "com.apple.WebKit.WebContent": 75285560,
+        "scidraw-desktop": 33555680,
+        "com.apple.WebKit.GPU": 14173216,
+        "com.apple.WebKit.Networking": 5177896,
+        "Total": 127930208,
+        "WithHelpers": 135992048
+      },
+      {
+        "seconds": 32,
+        "com.apple.WebKit.WebContent": 75269176,
+        "scidraw-desktop": 33490144,
+        "com.apple.WebKit.GPU": 14173216,
+        "com.apple.WebKit.Networking": 5177896,
+        "Total": 127848288,
+        "WithHelpers": 135910128
+      }
+    ]
+  }
+}

@@ -1,0 +1,196 @@
+'use strict';
+
+// Selection is expressed in existing node ids even when the UI treats an
+// entire tree as one object. The Rust editor performs every geometry change.
+window.SciArrange = (() => {
+  const labels = {
+    group: '编组',
+    ungroup: '取消编组',
+    scale: '整体缩放',
+    left: '左对齐',
+    hCenter: '水平居中',
+    right: '右对齐',
+    top: '顶对齐',
+    vCenter: '垂直居中',
+    bottom: '底对齐',
+    distributeX: '水平等距',
+    distributeY: '垂直等距',
+    sameWidth: '等宽',
+    sameHeight: '等高',
+    sameSize: '等尺寸',
+    auto: '智能排版',
+    grid: '矩阵排版',
+    duplicate: '复制编组',
+    delete: '删除编组',
+  };
+  const paths = {
+    group: 'M3 8V3H8 M16 3H21V8 M21 16V21H16 M8 21H3V16 M7 7H13V13H7Z M11 13V17H17V11H13',
+    ungroup: 'M3 3H10V10H3Z M14 14H21V21H14Z M14 8L20 2 M15 2H20V7 M10 16L4 22 M4 17V22H9',
+    left: 'M3 3V21 M7 6H21V10H7Z M7 14H16V18H7Z',
+    hCenter: 'M12 2V6 M12 10V14 M12 18V22 M3 6H21V10H3Z M7 14H17V18H7Z',
+    right: 'M21 3V21 M3 6H17V10H3Z M8 14H17V18H8Z',
+    top: 'M3 3H21 M6 7H10V21H6Z M14 7H18V16H14Z',
+    vCenter: 'M2 12H6 M10 12H14 M18 12H22 M6 3H10V21H6Z M14 7H18V17H14Z',
+    bottom: 'M3 21H21 M6 3H10V17H6Z M14 8H18V17H14Z',
+    distributeX: 'M2 4V20 M22 4V20 M6 8H9V16H6Z M15 5H18V19H15Z',
+    distributeY: 'M4 2H20 M4 22H20 M8 6H16V9H8Z M5 15H19V18H5Z',
+    auto: 'M2 9H8V15H2Z M16 3H22V9H16Z M16 15H22V21H16Z M8 12H12 M16 6H12V18H16',
+    grid: 'M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z',
+  };
+  const iconOnly = ['left', 'hCenter', 'right', 'top', 'vCenter', 'bottom'];
+
+  function index(doc) {
+    const parent = new Map();
+    for (const group of doc.groups || []) {
+      for (const child of group.members) parent.set(child, group.id);
+    }
+    const root = (key) => {
+      while (parent.has(key)) key = parent.get(key);
+      return key;
+    };
+    return { parent, root };
+  }
+
+  function expand(doc, ids) {
+    if (!doc.groups?.length || !ids.length) return ids;
+    const { root } = index(doc);
+    const wanted = new Set(ids.map(root));
+    const result = new Set(ids);
+    for (const n of doc.nodes) if (wanted.has(root(n.id))) result.add(n.id);
+    return [...result];
+  }
+
+  function toggle(doc, selected, key) {
+    const members = new Set(expand(doc, [key]));
+    if (selected.includes(key)) return selected.filter((id) => !members.has(id));
+    return [...new Set([...selected, ...members])];
+  }
+
+  function isGrouped(doc, id) {
+    return doc.groups?.some((group) => group.members.includes(id)) || false;
+  }
+
+  function nodeIds(doc, ids) {
+    const nodes = new Set(doc.nodes.map((n) => n.id));
+    return ids.filter((key) => nodes.has(key));
+  }
+
+  function move(doc, ids, ops) {
+    if (!doc.groups?.length || !ops?.length) return ops;
+    const { parent } = index(doc);
+    if (!ids.some((key) => parent.has(key))) return ops;
+    const first = ops.find((op) => op.op === 'node.move');
+    if (!first) return ops;
+    return [{ op: 'group.move', ids: nodeIds(doc, ids), anchor: first.id, atMm: first.atMm }];
+  }
+
+  function selection() {
+    const doc = current();
+    const ids = nodeIds(doc, state.selected);
+    const { parent, root } = index(doc);
+    const groups = new Set(ids.filter((key) => parent.has(key)).map(root));
+    const count = new Set(ids.map(root)).size;
+    const all = !state.selected.length;
+    const canArrange = (all ? new Set(doc.nodes.map((n) => root(n.id))).size : count) > 1;
+    return { ids, count, groups, all, canArrange };
+  }
+
+  function run(k, input) {
+    const { ids, all, groups, count, canArrange } = selection();
+    const automatic = k === 'auto' || k === 'grid';
+    if (automatic && !canArrange) return tip('请选中至少两个独立图形或组', true);
+    if (automatic && all) ids.push(...current().nodes.map((n) => n.id));
+    if (!ids.length) return tip('请先选择图形', true);
+    if (k === 'group' && count < 2) return tip('请至少选择两个独立图形或组', true);
+    if (k === 'ungroup' && !groups.size) return tip('请先选中一个编组', true);
+    const cmd = { group: 'create', ungroup: 'release', duplicate: 'duplicate', delete: 'delete' }[k];
+    const op = cmd ? { op: 'group.' + cmd, ids } : { op: 'arrange.selection', kind: k, ids };
+    if (k === 'scale') {
+      const percent = input?.valueAsNumber;
+      if (!(percent >= 5 && percent <= 1000)) {
+        tip('请输入 5 到 1000 之间的百分比', true);
+        input?.focus();
+        return;
+      }
+      op.factor = percent / 100;
+    }
+    if (dlg.open && dialogType === 'arrange') dlg.close();
+    const ops = [];
+    if (k === 'delete') {
+      const selected = new Set(state.selected);
+      for (const edge of current().edges) {
+        if (selected.has(edge.id)) ops.push({ op: 'object.delete', id: edge.id });
+      }
+    }
+    edit([...ops, op], labels[k]);
+  }
+
+  function content() {
+    const { count, ids, groups, all, canArrange } = selection();
+    const unit = (k, disabled = false, hint = labels[k]) => {
+      const glyph = paths[k]
+        ? `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
+        : '';
+      return `<button type="button" data-arrange="${k}" title="${hint}" aria-label="${labels[k]}" ${disabled ? 'disabled' : ''}>${glyph}${iconOnly.includes(k) ? '' : labels[k]}</button>`;
+    };
+    const summary = groups.size ? `${groups.size} 组 · ${ids.length} 个图形` : `${ids.length} 个图形`;
+    const layout = `<div class="arrange-unit">
+      <div class="spread"><b>自动布局</b><small>${all ? '整个画板' : '仅选中项'}</small></div>
+      <div class="arrange-bar">
+        ${unit('auto', !canArrange, '按连线从左至右排列，未连接或存在环路时按矩阵排列')}
+        ${unit('grid', !canArrange, '在当前画板内自动选择行数和列数')}
+      </div>
+    </div>`;
+    if (!ids.length) {
+      return `<div class="arrange-tools">${layout}
+        <p>按住 Shift 多选图形，即可编组、对齐、分布或统一尺寸。</p>
+      </div>`;
+    }
+    const guide = count > 1 ? '以首选为基准' : '选中另一项后可对齐';
+    return `<div class="arrange-tools">
+      <div class="arrange-unit">
+        <div class="spread"><b>组合</b><small>${summary}</small></div>
+        <div class="arrange-bar">${unit('group', count < 2, '编组  ⌘G')}${unit('ungroup', !groups.size, '取消最外层编组  ⇧⌘G')}</div>
+        <div class="arrange-scale">
+          <label>比例</label>
+          <div><input type="number" data-arrange-scale aria-label="整体缩放百分比" min="5" max="1000" step="any" value="100"><span>%</span></div>
+          ${unit('scale', false, '以选区中心为基点，按比例缩放图形和未锁定的文字')}
+        </div>
+      </div>
+      <div class="arrange-unit">
+        <div class="spread"><b>对齐与尺寸</b><small>${guide}</small></div>
+        <div class="arrange-bar arrange-align">${iconOnly.map((k) => unit(k, count < 2)).join('')}</div>
+        <div class="arrange-bar">${['sameWidth', 'sameHeight', 'sameSize'].map((k) => unit(k, count < 2)).join('')}</div>
+        <div class="arrange-bar">${unit('distributeX', count < 3, '水平等距分布至少需要三项')}${unit('distributeY', count < 3, '垂直等距分布至少需要三项')}</div>
+      </div>
+      ${layout}
+    </div>`;
+  }
+
+  function render() {
+    const panel = document.getElementById('arrange-panel');
+    if (panel) panel.innerHTML = content();
+  }
+
+  function open() {
+    show('arrange', '编组与排版', content());
+  }
+
+  document.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-arrange]');
+    if (!btn || btn.disabled) return;
+    run(btn.dataset.arrange, btn.closest('.arrange-tools').querySelector('[data-arrange-scale]'));
+  });
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.isComposing || event.key !== 'Enter' || !event.target.matches?.('[data-arrange-scale]'))
+        return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      run('scale', event.target);
+    },
+    true,
+  );
+  return { open, render, run, expand, toggle, isGrouped, move, index };
+})();

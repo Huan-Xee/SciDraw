@@ -1,0 +1,226 @@
+//! Compiled out of the distributed app. Isolated defaults, pasteboard,
+//! application support, bridge endpoint, process identities and test files.
+use crate::{Desktop, Host, Res};
+use block2::RcBlock;
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+use objc2_foundation::{NSDictionary, NSError, NSNumber, NSString};
+use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
+use serde_json::Value;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Child, Command},
+    sync::OnceLock,
+    thread,
+    time::{Duration, Instant},
+};
+use tauri::{AppHandle, Manager, WebviewWindow};
+fn capture(win: WebviewWindow, path: PathBuf) -> Res<()> {
+    let reply = win.clone();
+    win.with_webview(move |wv| {
+        let mtm = MainThreadMarker::new().expect("WebKit runs on the main thread");
+        // SAFETY: Tauri supplies a live macOS WKWebView for this closure.
+        // We capture only the owned window handle in the completion block.
+        let view = unsafe { &*wv.inner().cast::<WKWebView>() };
+        let scale = view.window().map_or(1., |w| w.backingScaleFactor());
+        let width = NSNumber::new_f64(view.bounds().size.width / scale);
+        let done = RcBlock::new(move |image: *mut NSImage, _: *mut NSError| {
+            // SAFETY: WebKit keeps the optional NSImage alive throughout
+            // completion. An empty properties dictionary requests default PNG.
+            let data = unsafe {
+                image
+                    .as_ref()
+                    .and_then(NSImage::TIFFRepresentation)
+                    .and_then(|data| NSBitmapImageRep::imageRepWithData(&data))
+                    .and_then(|bitmap| {
+                        bitmap.representationUsingType_properties(
+                            NSBitmapImageFileType::PNG,
+                            &NSDictionary::new(),
+                        )
+                    })
+            };
+            let saved = data.is_some_and(|data| {
+                data.writeToFile_atomically(&NSString::from_str(&path.to_string_lossy()), true)
+            });
+            if !saved {
+                eprintln!("SciDraw snapshot failed");
+            }
+            let _ = reply.eval(format!("window.__scidrawCaptured={saved}"));
+        });
+        // SAFETY: Config is created and used on the main thread. WebKit
+        // copies the escaping block and invokes it on the main thread.
+        unsafe {
+            let config = WKSnapshotConfiguration::new(mtm);
+            config.setAfterScreenUpdates(true);
+            config.setSnapshotWidth(Some(&width));
+            view.takeSnapshotWithConfiguration_completionHandler(Some(&config), &done);
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+static DIR: OnceLock<PathBuf> = OnceLock::new();
+fn handoff() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-handoff")
+}
+fn workspace() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-workspace")
+}
+fn production() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-production")
+}
+fn publication() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-publish")
+}
+pub fn requested() -> bool {
+    production()
+        || publication()
+        || workspace()
+        || handoff()
+        || std::env::args().nth(1).as_deref() == Some("--qa-ui")
+}
+fn dir() -> &'static Path {
+    DIR.get().unwrap()
+}
+fn fail(message: &str) -> ! {
+    eprintln!("SciDraw QA FAILED {message}");
+    std::process::exit(1)
+}
+pub fn watch(app: &AppHandle) {
+    let folder = std::env::temp_dir().join(format!("scidraw-client-{}", uuid::Uuid::new_v4()));
+    crate::storage::directory(&folder).unwrap();
+    eprintln!("QA client {}", folder.display());
+    DIR.set(folder).unwrap();
+    let window = app.get_webview_window("main").unwrap();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(6));
+        let _=window.eval(r#"if(!window.snapshot){console.warn('SciDraw init');if(window.__TAURI_INTERNALS__)window.__TAURI_INTERNALS__.invoke('dispatch',{message:{action:'__qa',stage:'failed',error:document.body.innerText.substring(0,500)+' '+typeof window.post}})}"#);
+        thread::sleep(Duration::from_secs(85));
+        fail("工作台自动验收超时")
+    });
+}
+pub fn run(app: &AppHandle) -> Res<()> {
+    let win = app.get_webview_window("main").unwrap();
+    let script = if production() {
+        include_str!("../../../../Tests/tauri-production.js")
+    } else if publication() {
+        include_str!("../../../../Tests/tauri-publication.js")
+    } else if workspace() {
+        include_str!("../../../../Tests/tauri-workspace.js")
+    } else if handoff() {
+        include_str!("../../../../Tests/tauri-handoff.js")
+    } else {
+        include_str!("../../../../Tests/tauri-ui.js")
+    };
+    win.eval(script).map_err(|e| e.to_string())
+}
+fn wait_until(f: impl Fn() -> bool) {
+    let start = Instant::now();
+    while !f() {
+        if dir().join("client-failed").exists() || start.elapsed().as_secs() > 45 {
+            fail("外部客户端执行失败或超时")
+        }
+        thread::sleep(Duration::from_millis(35));
+    }
+}
+fn client(win: WebviewWindow, mut process: Child) {
+    for stage in ["cli-ok", "mcp-ready", "mcp-ok", "done"] {
+        wait_until(|| dir().join(stage).exists());
+        eprintln!("QA {stage}");
+        if stage == "mcp-ready" {
+            win.minimize().unwrap();
+            wait_until(|| win.is_minimized().unwrap_or(false));
+            fs::write(dir().join("mcp-go"), []).unwrap();
+            continue;
+        }
+        if stage == "mcp-ok" {
+            let host = win.state::<Host>();
+            if !win.is_minimized().unwrap_or(false) || host.lock().unwrap().work.revision() != 5 {
+                fail("最小化期间修订不符")
+            }
+            win.unminimize().unwrap();
+            wait_until(|| !win.is_minimized().unwrap_or(true));
+        }
+        win.eval(format!("window.__scidrawMarker='{stage}';"))
+            .unwrap();
+    }
+    if !process.wait().unwrap().success() {
+        fail("client.py 非零退出")
+    }
+}
+pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
+    let stage = message["stage"].as_str().unwrap_or("");
+    eprintln!("QA {stage} (revision {})", host.work.revision());
+    match stage {
+        "failed" => fail(&message["error"].to_string()),
+        "capture" | "capture-small" | "capture-grid" | "capture-snap" | "capture-library"
+        | "capture-prompt" | "capture-pages" | "capture-arrange" | "capture-guides"
+        | "capture-proof" | "capture-tex" | "capture-journal" | "capture-studio"
+        | "capture-pack" | "capture-diagram" | "capture-colors" | "capture-import"
+        | "capture-result" | "capture-panels" | "capture-versions" | "capture-brush"
+        | "capture-styles" | "capture-boolean" | "capture-final" | "capture-tools" => {
+            let path = dir().join(format!("{stage}.png"));
+            capture(app.get_webview_window("main").unwrap(), path)?;
+        }
+        "view-min" | "view-small" | "view-mid" | "view-normal" => {
+            let (w, h) = match stage {
+                "view-min" => (830., 560.),
+                "view-small" => (900., 620.),
+                "view-mid" => (1121., 720.),
+                _ => (1280., 800.),
+            };
+            let win = app.get_webview_window("main").unwrap();
+            win.set_size(tauri::LogicalSize::new(w, h))
+                .map_err(|e| e.to_string())?;
+            win.center().map_err(|e| e.to_string())?;
+        }
+        "start-client" if handoff() && host.driver.is_none() => {
+            let process = Command::new("python3")
+                .arg(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../../Tests/client.py"
+                ))
+                .arg(scidraw_bridge::cli_path()?)
+                .arg(dir())
+                .env("SCIDRAW_TEST_MINIMIZED", "1")
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            host.driver = Some(process.id());
+            let win = app.get_webview_window("main").unwrap();
+            thread::spawn(move || client(win, process));
+        }
+        "gui-undo" | "gui-move" => fs::write(dir().join(stage), []).map_err(|e| e.to_string())?,
+        "ui-ok" | "handoff-ok" | "workspace-ok" | "publication-ok" | "production-ok" => {
+            let path = dir().join("roundtrip.scidraw");
+            let expected = host.work.doc();
+            if stage == "publication-ok" {
+                let xml = scidraw_interop::drawio(&expected)?;
+                let decoded = scidraw_interop::import(&xml, "drawio")?;
+                if decoded["pages"].as_array().unwrap().len()
+                    != expected["pages"].as_array().unwrap().len()
+                {
+                    fail("draw.io 跨页数不一致");
+                }
+                fs::write(dir().join("roundtrip.drawio"), xml).map_err(|e| e.to_string())?;
+            }
+            host.work.save(&path)?;
+            host.work.open(&path)?;
+            if host.work.doc() != expected {
+                fail("保存后重新打开的工程与内存不一致")
+            }
+            let revision = host.work.revision();
+            for fmt in ["pdf", "svg", "png"] {
+                let path = dir().join(format!("roundtrip.{fmt}"));
+                host.work.export(&path, fmt, 300, revision)?;
+                if fs::metadata(&path).unwrap().len() < 128 {
+                    fail("导出文件过小")
+                }
+            }
+            eprintln!("SciDraw QA PASS {stage} + save/open + PDF/SVG/PNG");
+            app.exit(0);
+        }
+        _ => {}
+    }
+    Ok(())
+}

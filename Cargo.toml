@@ -1,0 +1,8 @@
+[workspace]
+members = ["apps/desktop/src-tauri","crates/*","apps/cli"]
+resolver = "2"
+[profile.dev]
+debug = 1
+[profile.release]
+strip = "symbols"
+lto = "thin"

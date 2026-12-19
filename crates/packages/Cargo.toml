@@ -1,0 +1,10 @@
+[package]
+name = "scidraw-packages"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+scidraw-archive = { path = "../archive" }
+scidraw-document = { path = "../document" }
+scidraw-geometry = { path = "../geometry" }
+serde_json = { version = "1", features = ["float_roundtrip"] }

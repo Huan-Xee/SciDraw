@@ -1,0 +1,188 @@
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling digest v0.10.7
+   Compiling bitflags v2.13.2
+   Compiling scidraw-geometry v1.0.0 (SciDraw/crates/geometry)
+   Compiling uuid v1.29.3
+   Compiling png v0.18.1
+   Compiling sha2 v0.10.9
+   Compiling scidraw-archive v1.0.0 (SciDraw/crates/archive)
+   Compiling scidraw-rendering v1.0.0 (SciDraw/crates/rendering)
+   Compiling scidraw-storage v1.0.0 (SciDraw/crates/storage)
+   Compiling scidraw-document v1.0.0 (SciDraw/crates/document)
+   Compiling scidraw-interop v1.0.0 (SciDraw/crates/interop)
+   Compiling scidraw-packages v1.0.0 (SciDraw/crates/packages)
+    Finished `release` profile [optimized] target(s) in 29.91s
+     Running tests/arrange.rs (target/release/build/scidraw-document/b50f661ddc4f584e/out/arrange-b50f661ddc4f584e)
+
+running 9 tests
+test mixed_size_demo_can_be_rearranged_without_resizing_any_object ... ok
+test whole_selection_scale_respects_style_locks_and_moves_text_with_its_group ... ok
+test group_move_scale_and_deep_duplicate_keep_manual_routes_and_membership ... ok
+test malformed_forests_reject_without_replacing_the_current_drawing ... ok
+test group_only_changes_survive_history_and_archives ... ok
+test position_and_connection_locks_keep_the_whole_edit_atomic ... ok
+test graph_layout_follows_connections_and_cycles_use_a_grid ... ok
+test alignment_and_distributions_respect_sizes_and_selection_order ... ok
+test detached_components_keep_snapshots_and_fixed_dimensions ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/boolean.rs (target/release/build/scidraw-document/eb49e0d5eac5dbd4/out/boolean-eb49e0d5eac5dbd4)
+
+running 8 tests
+test thin_fragment_keeps_its_real_size_on_the_board_edge ... ok
+test explicit_print_width_does_not_replace_the_base_pen ... ok
+test touching_and_identical_shapes_do_not_generate_spurious_slivers ... ok
+test overlapping_cuts_are_subtracted_once_and_hole_is_preserved ... ok
+test unrelated_locked_routes_are_not_changed_by_a_new_obstacle ... ok
+test real_geometry_paint_order_archive_and_undo ... ok
+test invalid_inputs_and_late_failures_leave_the_document_untouched ... ok
+test ellipses_scaled_beziers_and_plain_stencils ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/brush.rs (target/release/build/scidraw-document/b653b83422962435/out/brush-b653b83422962435)
+
+running 4 tests
+test sample_reads_physical_defaults_without_editing ... ok
+test explicit_line_width_follows_publication_scale_and_subsequent_edits ... ok
+test skip_style_locks_only_and_reject_malformed_stamps_atomically ... ok
+test preview_commit_history_and_reopen_preserve_the_same_mixed_styles ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/equations.rs (target/release/build/scidraw-document/ef2cb0b0e4b3e09d/out/equations-ef2cb0b0e4b3e09d)
+
+running 3 tests
+test legacy_text_changes_invalidate_geometry_but_errors_keep_the_original ... ok
+test reopening_a_scaled_equation_keeps_its_frame_and_allows_actual_point_size_edits ... ok
+test equation_survives_archive_and_edit_as_one_undoable_transaction ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/legacy_projects.rs (target/release/build/scidraw-document/b8a039565453f4f3/out/legacy_projects-b8a039565453f4f3)
+
+running 6 tests
+test tauri_snapshots ... ok
+test rust_snapshots ... ok
+test rust_handoff ... ok
+test tauri_handoff ... ok
+test v08_publication ... ok
+test v06_artboards ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/pages.rs (target/release/build/scidraw-document/10e5cb9b228b91ec/out/pages-10e5cb9b228b91ec)
+
+running 8 tests
+test agent_cannot_edit_page_metadata_or_follow_a_page_switch ... ok
+test failed_page_operations_or_journals_leave_navigation_and_redo_intact ... ok
+test selection_and_content_are_page_local_but_history_and_saves_are_global ... ok
+test generated_copy_names_fit_the_limit_and_distinguish_repeated_duplicates ... ok
+test invalid_inactive_content_never_replaces_the_open_document ... ok
+test duplication_rekeys_snapshot_refs_groups_and_links_without_touching_content ... ok
+test nested_group_and_guide_references_survive_duplicate_reorder_and_restore ... ok
+test fifty_deltas_round_trip_and_a_new_branch_clears_redo ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/publication.rs (target/release/build/scidraw-document/abf7812d63a72833/out/publication-abf7812d63a72833)
+
+running 7 tests
+test reverse_edges_and_flush_frames_follow_the_target_paper ... ok
+test palette_assigns_colors_in_order_skipping_locks_and_unsuitable_targets ... ok
+test paper_changes_only_dimensions_while_reflow_preserves_shapes_and_font_sizes ... ok
+test draft_preview_scales_the_complete_figure_without_history_or_journal_writes ... ok
+test multi_sheet_import_rekeys_all_references_and_undo_restores_the_original_book ... ok
+test import_rejects_every_sheet_if_any_is_invalid ... ok
+test regular_shapes_and_text_round_trip_through_print_scale_and_reopen ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/scenes.rs (target/release/build/scidraw-document/8eb7d57d9b3bf91f/out/scenes-8eb7d57d9b3bf91f)
+
+running 4 tests
+test invalid_graph_constraints_and_locked_deletes_roll_back_all_operations ... ok
+test dependency_order_overrides_input_order_and_preserves_bends ... ok
+test legacy_archives_and_journals_keep_content_when_saved_in_current_format ... ok
+test bundled_projects_match_reference_scenes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/roundtrip.rs (target/release/build/scidraw-interop/b481b5553c95b50a/out/roundtrip-b481b5553c95b50a)
+
+running 8 tests
+test raw_and_compressed_models ... ok
+test svg_curves_units_transforms_text_and_local_references ... ok
+test rejects_invalid_or_active_content_and_unbounded_inputs ... ok
+test drawio_multiple_pages_groups_labels_and_waypoints ... ok
+test custom_port_names_survive_drawio ... ok
+test obstacle_routing_and_unbound_lines_are_explicit ... ok
+test physical_strokes_and_medium_text_survive_drawio_and_native_rendering ... ok
+test svg_generated_by_scidraw_remains_editable ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/studio.rs (target/release/build/scidraw-packages/e79325d3bddd1caf/out/studio-e79325d3bddd1caf)
+
+running 8 tests
+test invalid_metadata_and_changed_selection_are_rejected ... ok
+test local_pack_keeps_only_the_selection_and_preserves_editable_resources ... ok
+test vector_and_typeset_math_remain_editable_and_validate_their_contents ... ok
+test cropped_connectors_resolve_plugin_ports_without_unselected_obstacles ... ok
+test two_insertions_are_independent_and_each_undo_is_atomic ... ok
+test pen_width_round_trip_requires_current_reader ... ok
+test ids_are_stable_for_remapping_and_distinct_for_different_content ... ok
+test reject_bad_fragments_even_with_correct_checksums ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/export.rs (target/release/build/scidraw-rendering/250666dbda3fb056/out/export-250666dbda3fb056)
+
+running 9 tests
+test plugin_path_rewrite ... ok
+test plugin_does_not_accept_scripts_curves_or_external_content ... ok
+test bezier_bounds_fill_and_repeated_path_commands ... ok
+test preflight_reports_positions_and_deduplicates ... ok
+test static_svg_size_escaping_and_ids ... ok
+test malformed_shapes_color_glyphs_and_resource_budgets ... ok
+test vector_pdf_and_font_embedding ... ok
+test handoff_matches_swift_reference ... ok
+test png_origin_transparency_and_scale ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+   Compiling simd-adler32 v0.3.10
+   Compiling miniz_oxide v0.9.1
+   Compiling flate2 v1.1.11
+   Compiling scidraw-archive v1.0.0 (SciDraw/crates/archive)
+   Compiling scidraw-geometry v1.0.0 (SciDraw/crates/geometry)
+   Compiling scidraw-storage v1.0.0 (SciDraw/crates/storage)
+   Compiling scidraw-document v1.0.0 (SciDraw/crates/document)
+    Finished `release` profile [optimized] target(s) in 5.19s
+     Running unittests src/lib.rs (target/release/build/scidraw-document/840662f6405a8ea6/out/scidraw_document-840662f6405a8ea6)
+
+running 5 tests
+test panels::tests::bad_options_source_references_and_budgets_fail_without_mutation ... ok
+test panels::tests::separate_items_keep_links_and_omit_unselected_neighbours ... ok
+test panels::tests::displaced_cross_panel_bends_are_retained_except_when_obstructed ... ok
+test panels::tests::selected_roots_are_cropped_once_with_nested_groups_and_manual_waypoints ... ok
+test panels::tests::compose_in_user_order_keeps_physical_geometry_and_imports_as_one_edit ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.01s
+
+   Compiling scidraw-desktop v1.0.0 (SciDraw/apps/desktop/src-tauri)
+    Finished `release` profile [optimized] target(s) in 6.95s
+     Running unittests src/main.rs (target/release/build/scidraw-desktop/6557063ca9483397/out/scidraw_desktop-6557063ca9483397)
+
+running 6 tests
+test versions::tests::invalid_recovery_is_preserved_before_the_next_edit ... ok
+test versions::tests::interrupted_or_tampered_versions_are_never_loaded ... ok
+test versions::tests::first_overwrite_preserves_original_and_repeats_are_deduplicated ... ok
+test versions::tests::restoration_after_ordinary_edits_and_navigating_pages ... ok
+test versions::tests::full_version_restore_is_atomic_undoable_and_does_not_overwrite_disk ... ok
+test versions::tests::automatic_retention_never_evicts_a_named_version ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.76s
+

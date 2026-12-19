@@ -1,0 +1,357 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties" : false,
+  "properties" : {
+    "apiVersion" : {
+      "const" : 1,
+      "type" : "integer"
+    },
+    "baseRevision" : {
+      "maximum" : 9007199254740991,
+      "minimum" : 0,
+      "type" : "integer"
+    },
+    "checks" : {
+      "items" : {
+        "enum" : [
+          "geometry",
+          "ports",
+          "bounds",
+          "fonts"
+        ],
+        "type" : "string"
+      },
+      "maxItems" : 1000,
+      "minItems" : 0,
+      "type" : "array"
+    },
+    "documentId" : {
+      "minLength" : 1,
+      "type" : "string"
+    },
+    "mode" : {
+      "enum" : [
+        "apply",
+        "preview"
+      ],
+      "type" : "string"
+    },
+    "ops" : {
+      "items" : {
+        "oneOf" : [
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "id" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "node.setParams",
+                "type" : "string"
+              },
+              "patch" : {
+                "minProperties" : 1,
+                "type" : "object"
+              }
+            },
+            "required" : [
+              "op",
+              "id",
+              "patch"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "id" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "node.setText",
+                "type" : "string"
+              },
+              "text" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "op",
+              "id",
+              "text"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "atMm" : {
+                "items" : {
+                  "maximum" : 1000,
+                  "minimum" : 0,
+                  "type" : "number"
+                },
+                "maxItems" : 2,
+                "minItems" : 2,
+                "type" : "array"
+              },
+              "id" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "node.move",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "op",
+              "id",
+              "atMm"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "atMm" : {
+                "items" : {
+                  "maximum" : 1000,
+                  "minimum" : 0,
+                  "type" : "number"
+                },
+                "maxItems" : 2,
+                "minItems" : 2,
+                "type" : "array"
+              },
+              "bind" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "node.create",
+                "type" : "string"
+              },
+              "params" : {
+                "type" : "object"
+              },
+              "type" : {
+                "minLength" : 1,
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "op",
+              "type"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "bind" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "from" : {
+                "items" : {
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "maxItems" : 2,
+                "minItems" : 2,
+                "type" : "array"
+              },
+              "op" : {
+                "const" : "edge.connect",
+                "type" : "string"
+              },
+              "to" : {
+                "items" : {
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "maxItems" : 2,
+                "minItems" : 2,
+                "type" : "array"
+              }
+            },
+            "required" : [
+              "op",
+              "from",
+              "to"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "id" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "edge.setWaypoints",
+                "type" : "string"
+              },
+              "points" : {
+                "items" : {
+                  "items" : {
+                    "maximum" : 1000,
+                    "minimum" : 0,
+                    "type" : "number"
+                  },
+                  "maxItems" : 2,
+                  "minItems" : 2,
+                  "type" : "array"
+                },
+                "maxItems" : 32,
+                "minItems" : 0,
+                "type" : "array"
+              }
+            },
+            "required" : [
+              "op",
+              "id",
+              "points"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "direction" : {
+                "enum" : [
+                  "right"
+                ],
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "layout.reflow",
+                "type" : "string"
+              },
+              "preserveManual" : {
+                "const" : true,
+                "type" : "boolean"
+              },
+              "sameColumn" : {
+                "items" : {
+                  "items" : {
+                    "minLength" : 1,
+                    "type" : "string"
+                  },
+                  "maxItems" : 1000,
+                  "minItems" : 2,
+                  "type" : "array"
+                },
+                "maxItems" : 1000,
+                "minItems" : 0,
+                "type" : "array"
+              },
+              "targetIds" : {
+                "items" : {
+                  "minLength" : 1,
+                  "type" : "string"
+                },
+                "maxItems" : 1000,
+                "minItems" : 1,
+                "type" : "array"
+              }
+            },
+            "required" : [
+              "op",
+              "targetIds",
+              "preserveManual"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "maxItems" : 200,
+      "minItems" : 1,
+      "type" : "array"
+    },
+    "requestId" : {
+      "minLength" : 1,
+      "type" : "string"
+    },
+    "scope" : {
+      "additionalProperties" : false,
+      "anyOf" : [
+        {
+          "required" : [
+            "selectionVersion"
+          ]
+        },
+        {
+          "properties" : {
+            "edgeIds" : {
+              "maxItems" : 0
+            },
+            "nodeIds" : {
+              "maxItems" : 0
+            }
+          }
+        }
+      ],
+      "properties" : {
+        "allowCreate" : {
+          "type" : "boolean"
+        },
+        "boardId" : {
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "edgeIds" : {
+          "items" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "maxItems" : 3000,
+          "minItems" : 0,
+          "type" : "array"
+        },
+        "edgePolicy" : {
+          "enum" : [
+            "incident-routes",
+            "created-only"
+          ],
+          "type" : "string"
+        },
+        "nodeIds" : {
+          "items" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "maxItems" : 1000,
+          "minItems" : 0,
+          "type" : "array"
+        },
+        "selectionVersion" : {
+          "maximum" : 9007199254740991,
+          "minimum" : 0,
+          "type" : "integer"
+        }
+      },
+      "required" : [
+        "boardId",
+        "nodeIds",
+        "edgePolicy"
+      ],
+      "type" : "object"
+    }
+  },
+  "required" : [
+    "apiVersion",
+    "requestId",
+    "documentId",
+    "baseRevision",
+    "mode",
+    "scope",
+    "ops"
+  ],
+  "title" : "scidraw_change v1",
+  "type" : "object"
+}

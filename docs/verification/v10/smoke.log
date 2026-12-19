@@ -1,0 +1,9 @@
+预计CRC32 $EEEBF69B
+hdiutil: WARNING: 'hdiutil attach -nobrowse -readonly -mountpoint ...' is deprecated. Please use 'diskutil image attach --mountOptions nobrowse --readOnly --mountPoint ...' instead.
+/dev/disk6          	GUID_partition_scheme          	
+/dev/disk6s1        	Apple_HFS                      	[stage]/mount
+Test pid 418
+Menus Apple SciDraw 文件 编辑 插入 排列 画板 视图 科研 插件 窗口 帮助
+OK clean cold start with isolated workspace and editable figure
+hdiutil: WARNING: 'hdiutil detach ...' is deprecated. Please use 'diskutil eject ...' instead.
+"disk6" ejected.

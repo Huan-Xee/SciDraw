@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SciDraw",
+  "version": "1.0.0",
+  "identifier": "local.scidraw.editor.rust",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {"label":"main","title":"SciDraw 科研绘图","width":1400,"height":870,"minWidth":830,"minHeight":560,"center":true,"dragDropEnabled":false,"visible":false,"create":false}
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+      "devCsp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'"
+    }
+  },
+  "bundle": {
+    "active":true, "targets":["app"],"icon":["icons/SciDraw.icns"],
+    "category":"GraphicsAndDesign",
+    "macOS":{"minimumSystemVersion":"13.0"},
+    "fileAssociations":[
+      {"ext":["scidraw","sfig"],"name":"SciDraw 科研绘图工程","role":"Editor"},
+      {"ext":["scidrawpack","sfigpack"],"name":"SciDraw 图形插件包","role":"Viewer"}
+    ]
+  }
+}

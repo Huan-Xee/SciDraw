@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="156mm" height="96mm" viewBox="0 0 156 96" stroke-linejoin="round" stroke-linecap="butt">
+<rect width="156" height="96" fill="#FFFFFF"/>
+<path d="M30 47L33.75 47L33.75 52.894L37.5 52.894L41.25 52.894L41.25 47L45 47" id="part-0" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M45 47L43 46L43 48Z" id="part-1" fill="#253653"/>
+<text id="part-2" fill="#253653" x="37" y="13.105" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="4.58611111111111" font-weight="600" xml:space="preserve">多起点预测的共享区间</text>
+<text id="part-3" fill="#687D98" x="37" y="19.488" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">Multi-origin forecasting</text>
+<rect x="12" y="24" width="132" height="0.45" rx="0" ry="0" id="part-4" fill="#B8C9DC" stroke="#B8C9DC" stroke-width="0.32"/>
+<rect x="15.55" y="38" width="14.45" height="15.45" rx="0" ry="0" id="part-5" fill="#E8F0FB" stroke="#215B9C" stroke-width="0.32"/>
+<rect x="14.275" y="39.275" width="14.45" height="15.45" rx="0" ry="0" id="part-6" fill="#D6E4F5" stroke="#215B9C" stroke-width="0.32"/>
+<rect x="13" y="40.55" width="14.45" height="15.45" rx="0" ry="0" id="part-7" fill="#F7FAFF" stroke="#215B9C" stroke-width="0.32"/>
+<path d="M16.613 40.55V56" id="part-8" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M20.225 40.55V56" id="part-9" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M23.838 40.55V56" id="part-10" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M13 44.413H27.45" id="part-11" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M13 48.275H27.45" id="part-12" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M13 52.138H27.45" id="part-13" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<text id="part-14" fill="#253653" x="21.5" y="61.988" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">输入序列</text>
+<rect x="45.196" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-15" fill="#CEDBE8"/>
+<rect x="49.116" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-16" fill="#CEDBE8"/>
+<rect x="53.036" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-17" fill="#CEDBE8"/>
+<rect x="56.956" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-18" fill="#CEDBE8"/>
+<rect x="60.876" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-19" fill="#CEDBE8"/>
+<rect x="64.796" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-20" fill="#CEDBE8"/>
+<rect x="68.716" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-21" fill="#CEDBE8"/>
+<rect x="72.636" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-22" fill="#CEDBE8"/>
+<rect x="76.556" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-23" fill="#CEDBE8"/>
+<rect x="80.476" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-24" fill="#CEDBE8"/>
+<rect x="84.396" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-25" fill="#CEDBE8"/>
+<rect x="88.316" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-26" fill="#CEDBE8"/>
+<rect x="92.236" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-27" fill="#CEDBE8"/>
+<rect x="96.156" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-28" fill="#CEDBE8"/>
+<rect x="100.076" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-29" fill="#CEDBE8"/>
+<rect x="103.996" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-30" fill="#215B9C"/>
+<rect x="107.916" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-31" fill="#215B9C"/>
+<rect x="111.836" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-32" fill="#215B9C"/>
+<rect x="115.756" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-33" fill="#215B9C"/>
+<rect x="119.676" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-34" fill="#215B9C"/>
+<rect x="123.596" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-35" fill="#215B9C"/>
+<rect x="127.516" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-36" fill="#215B9C"/>
+<rect x="131.436" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-37" fill="#215B9C"/>
+<rect x="135.356" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-38" fill="#215B9C"/>
+<rect x="139.276" y="42.5" width="3.528" height="9" rx="0" ry="0" id="part-39" fill="#215B9C"/>
+<path d="M103.8 40.5V38.5H143V40.5" id="part-40" fill="none" stroke="#215B9C" stroke-width="0.26"/>
+<text id="part-41" fill="#215B9C" x="123.4" y="36.5" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="600" xml:space="preserve">最近 10 项</text>
+<text id="part-42" fill="#63748A" x="74.4" y="36.5" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="500" xml:space="preserve">较早 15 项</text>
+<path d="M45 53.5V55.5H143V53.5" id="part-43" fill="none" stroke="#63748A" stroke-width="0.26"/>
+<text id="part-44" fill="#253653" x="94" y="60.5" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="500" xml:space="preserve">目标段长  N = 25</text>
+<text id="part-45" fill="#253653" x="78.242" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" font-style="italic" xml:space="preserve">S</text>
+<text id="part-46" fill="#253653" x="80.304" y="70.515" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.2261688888888886" font-weight="400" xml:space="preserve">1</text>
+<text id="part-47" fill="#253653" x="81.707" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-48" fill="#253653" x="82.722" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">/</text>
+<text id="part-49" fill="#253653" x="84.784" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-50" fill="#253653" x="85.799" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">2</text>
+<text id="part-51" fill="#253653" x="87.862" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">5</text>
+<text id="part-52" fill="#253653" x="89.924" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-53" fill="#253653" x="90.939" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-54" fill="#253653" x="91.954" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-55" fill="#253653" x="92.969" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">+</text>
+<text id="part-56" fill="#253653" x="95.031" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-57" fill="#253653" x="96.046" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-58" fill="#253653" x="97.061" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-59" fill="#253653" x="98.076" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" font-style="italic" xml:space="preserve">S</text>
+<text id="part-60" fill="#253653" x="100.138" y="70.515" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.2261688888888886" font-weight="400" xml:space="preserve">2</text>
+<text id="part-61" fill="#253653" x="101.541" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-62" fill="#253653" x="102.556" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">/</text>
+<text id="part-63" fill="#253653" x="104.618" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-64" fill="#253653" x="105.633" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">2</text>
+<text id="part-65" fill="#253653" x="107.696" y="69.5" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">5</text>
+<text id="part-66" fill="#687D98" x="35.5" y="84.926" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.645833333333333" font-weight="400" xml:space="preserve">两项均以目标段长为分母</text>
+<text id="part-67" fill="#215B9C" x="135" y="84.988" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="600" xml:space="preserve">Fig. 01</text>
+</svg>

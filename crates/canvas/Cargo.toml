@@ -1,0 +1,12 @@
+[package]
+name = "scidraw-canvas"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+scidraw-geometry = { path = "../geometry" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde = {version = "1", features = ["derive"]}

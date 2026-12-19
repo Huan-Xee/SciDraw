@@ -1,0 +1,23 @@
+.DS_Store
+.build/
+.swiftpm/
+dist/
+*.xcuserstate
+target/
+node_modules/
+*.tsbuildinfo
+apps/desktop/src-tauri/gen/
+
+# Local credentials, signing keys and personal recovery files
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.key
+*.pem
+*.mobileprovision
+Recovery.json
+Recovery-damaged-*.json
+*.dmg
+*.app/

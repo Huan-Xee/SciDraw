@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="112.879mm" viewBox="0 0 297 112.879" stroke-linejoin="round" stroke-linecap="butt">
+<rect width="297" height="112.879" fill="#FFFFFF"/>
+<path d="M166 58.879L181 58.879" id="part-0" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M181 58.879L179 57.879L179 59.879Z" id="part-1" fill="#253653"/>
+<path d="M21 66.879L21 28.879L55.819 28.879L55.221 29.431L54.552 30.1L53.91 30.796L53.297 31.517L52.713 32.262L52.16 33.029L51.638 33.819L51.148 34.629L50.692 35.458L50.269 36.305L49.88 37.168L49.527 38.046L49.209 38.937L48.928 39.841L48.683 40.755L48.475 41.678L48.304 42.609L48.171 43.546L48.076 44.488L48.019 45.433L48 46.379L48.019 47.325L48.076 48.27L48.171 49.212L48.304 50.149L48.475 51.08L48.683 52.003L48.928 52.917L49.209 53.821L49.527 54.712L49.88 55.59L50.269 56.453L50.692 57.3L51.148 58.129L51.638 58.939L52.16 59.729L52.713 60.496L53.297 61.241L53.91 61.962L54.552 62.658L55.221 63.327L55.917 63.969L56.638 64.582L57.383 65.166L58.15 65.719L58.94 66.241L59.75 66.731L60.019 66.879Z" id="part-2" fill="#98d5d0" stroke="#16645e" stroke-width="0.4938888888888888"/>
+<rect x="100" y="41.879" width="20" height="16" rx="0" ry="0" id="part-3" fill="#98d5d0" stroke="#16645e" stroke-width="0.4938888888888888"/>
+<text id="part-4" fill="#202B39" x="8.599" y="8.792" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.5277777777777777" font-weight="700" xml:space="preserve">(a)</text>
+<text id="part-5" fill="#253653" x="173" y="24.984" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="4.58611111111111" font-weight="600" xml:space="preserve">多起点预测的共享区间</text>
+<text id="part-6" fill="#687D98" x="173" y="31.367" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">Multi-origin forecasting</text>
+<rect x="148" y="35.879" width="132" height="0.45" rx="0" ry="0" id="part-7" fill="#B8C9DC" stroke="#B8C9DC" stroke-width="0.32"/>
+<rect x="151.55" y="49.879" width="14.45" height="15.45" rx="0" ry="0" id="part-8" fill="#E8F0FB" stroke="#215B9C" stroke-width="0.32"/>
+<rect x="150.275" y="51.154" width="14.45" height="15.45" rx="0" ry="0" id="part-9" fill="#D6E4F5" stroke="#215B9C" stroke-width="0.32"/>
+<rect x="149" y="52.429" width="14.45" height="15.45" rx="0" ry="0" id="part-10" fill="#F7FAFF" stroke="#215B9C" stroke-width="0.32"/>
+<path d="M152.613 52.429V67.879" id="part-11" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M156.225 52.429V67.879" id="part-12" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M159.838 52.429V67.879" id="part-13" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M149 56.292H163.45" id="part-14" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M149 60.154H163.45" id="part-15" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<path d="M149 64.016H163.45" id="part-16" fill="none" stroke="#215B9C" stroke-width="0.17"/>
+<text id="part-17" fill="#253653" x="157.5" y="73.867" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">输入序列</text>
+<rect x="181.196" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-18" fill="#CEDBE8"/>
+<rect x="185.116" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-19" fill="#CEDBE8"/>
+<rect x="189.036" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-20" fill="#CEDBE8"/>
+<rect x="192.956" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-21" fill="#CEDBE8"/>
+<rect x="196.876" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-22" fill="#CEDBE8"/>
+<rect x="200.796" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-23" fill="#CEDBE8"/>
+<rect x="204.716" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-24" fill="#CEDBE8"/>
+<rect x="208.636" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-25" fill="#CEDBE8"/>
+<rect x="212.556" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-26" fill="#CEDBE8"/>
+<rect x="216.476" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-27" fill="#CEDBE8"/>
+<rect x="220.396" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-28" fill="#CEDBE8"/>
+<rect x="224.316" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-29" fill="#CEDBE8"/>
+<rect x="228.236" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-30" fill="#CEDBE8"/>
+<rect x="232.156" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-31" fill="#215B9C"/>
+<rect x="236.076" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-32" fill="#215B9C"/>
+<rect x="239.996" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-33" fill="#215B9C"/>
+<rect x="243.916" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-34" fill="#215B9C"/>
+<rect x="247.836" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-35" fill="#215B9C"/>
+<rect x="251.756" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-36" fill="#215B9C"/>
+<rect x="255.676" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-37" fill="#215B9C"/>
+<rect x="259.596" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-38" fill="#215B9C"/>
+<rect x="263.516" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-39" fill="#215B9C"/>
+<rect x="267.436" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-40" fill="#215B9C"/>
+<rect x="271.356" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-41" fill="#215B9C"/>
+<rect x="275.276" y="54.379" width="3.528" height="9" rx="0" ry="0" id="part-42" fill="#215B9C"/>
+<path d="M231.96 52.379V50.379H279V52.379" id="part-43" fill="none" stroke="#215B9C" stroke-width="0.26"/>
+<text id="part-44" fill="#215B9C" x="255.48" y="48.379" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="600" xml:space="preserve">最近 12 项</text>
+<text id="part-45" fill="#63748A" x="206.48" y="48.379" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="500" xml:space="preserve">较早 13 项</text>
+<path d="M181 65.379V67.379H279V65.379" id="part-46" fill="none" stroke="#63748A" stroke-width="0.26"/>
+<text id="part-47" fill="#253653" x="230" y="72.379" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="500" xml:space="preserve">目标段长  N = 25</text>
+<text id="part-48" fill="#253653" x="214.242" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" font-style="italic" xml:space="preserve">S</text>
+<text id="part-49" fill="#253653" x="216.304" y="82.394" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.2261688888888886" font-weight="400" xml:space="preserve">1</text>
+<text id="part-50" fill="#253653" x="217.707" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-51" fill="#253653" x="218.722" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">/</text>
+<text id="part-52" fill="#253653" x="220.784" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-53" fill="#253653" x="221.799" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">2</text>
+<text id="part-54" fill="#253653" x="223.862" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">5</text>
+<text id="part-55" fill="#253653" x="225.924" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-56" fill="#253653" x="226.939" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-57" fill="#253653" x="227.954" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-58" fill="#253653" x="228.969" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">+</text>
+<text id="part-59" fill="#253653" x="231.031" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-60" fill="#253653" x="232.046" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-61" fill="#253653" x="233.061" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-62" fill="#253653" x="234.076" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" font-style="italic" xml:space="preserve">S</text>
+<text id="part-63" fill="#253653" x="236.138" y="82.394" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.2261688888888886" font-weight="400" xml:space="preserve">2</text>
+<text id="part-64" fill="#253653" x="237.541" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-65" fill="#253653" x="238.556" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">/</text>
+<text id="part-66" fill="#253653" x="240.618" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve"> </text>
+<text id="part-67" fill="#253653" x="241.633" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">2</text>
+<text id="part-68" fill="#253653" x="243.696" y="81.379" text-anchor="start" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.2737777777777772" font-weight="400" xml:space="preserve">5</text>
+<text id="part-69" fill="#687D98" x="171.5" y="96.805" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.645833333333333" font-weight="400" xml:space="preserve">两项均以目标段长为分母</text>
+<text id="part-70" fill="#215B9C" x="271" y="96.867" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="600" xml:space="preserve">Fig. 01</text>
+<text id="part-71" fill="#202B39" x="139.599" y="8.792" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="3.5277777777777777" font-weight="700" xml:space="preserve">(b)</text>
+</svg>

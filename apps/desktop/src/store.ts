@@ -1,0 +1,66 @@
+import { flushSync } from 'react-dom';
+import { create } from 'zustand';
+import type { Icons, Panels, Snapshot } from './editor';
+
+export interface View extends Panels {
+  pages: Snapshot['pages'];
+  activePage: string;
+  title: string;
+  revision: number;
+  selection: number;
+  filename: string;
+  dirty: boolean;
+  undo: boolean;
+  redo: boolean;
+  smart: boolean;
+  grid: boolean;
+  agent: boolean;
+  valid: number;
+  pending: number;
+  proposals: number;
+}
+
+interface Workbench {
+  view: View | null;
+  zoom: number;
+  icons: Icons;
+  failure?: string;
+}
+export const useWorkbench = create<Workbench>(() => ({ view: null, zoom: 100, icons: {} }));
+
+export function project(snapshot: Snapshot, panels: Panels, percent: number, icons: Icons) {
+  const view: View = {
+    ...panels,
+    pages: snapshot.pages ?? [],
+    activePage: snapshot.activePage,
+    title: snapshot.doc.title,
+    revision: snapshot.doc.revision,
+    selection: snapshot.selected.length,
+    filename: snapshot.filename,
+    dirty: snapshot.dirty,
+    undo: snapshot.undo,
+    redo: snapshot.redo,
+    smart: snapshot.snapEnabled,
+    grid: snapshot.gridPrefs.snap,
+    agent: snapshot.enabled,
+    valid: snapshot.access.filter((a) => a.valid).length,
+    pending: snapshot.pending.length,
+    proposals: snapshot.proposals.length,
+  };
+  // The native gesture handler measures the toolbar and grid immediately
+  // after a reset. Finish only this projection before returning to it.
+  flushSync(() => useWorkbench.setState({ view, zoom: percent, icons, failure: undefined }));
+}
+
+export function zoom(percent: number) {
+  const value = percent;
+  if (value !== useWorkbench.getState().zoom) useWorkbench.setState({ zoom: value });
+}
+
+export function refreshAlignment() {
+  const { view } = useWorkbench.getState();
+  const state = window.snapshot;
+  if (view && state) {
+    useWorkbench.setState({ view: { ...view, smart: state.snapEnabled, grid: state.gridPrefs.snap } });
+  }
+}

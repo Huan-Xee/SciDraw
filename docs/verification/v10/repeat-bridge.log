@@ -1,0 +1,58 @@
+   Compiling serde v1.0.230
+   Compiling scidraw-bridge v1.0.0 (SciDraw/crates/bridge)
+   Compiling scidraw-cli v1.0.0 (SciDraw/apps/cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.19s
+     Running tests/bridge.rs (target/debug/build/scidraw-cli/63ff28811b893f7a/out/bridge-63ff28811b893f7a)
+
+running 4 tests
+test mcp_protocol_errors_and_oversize_recovery ... ok
+test legacy_instance_keeps_its_isolation_and_new_variable_takes_priority ... ok
+test discovery_and_invalid_inputs_are_offline ... ok
+test cli_and_mcp_real_subprocesses ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/bridge.rs (target/debug/build/scidraw-cli/63ff28811b893f7a/out/bridge-63ff28811b893f7a)
+
+running 4 tests
+test mcp_protocol_errors_and_oversize_recovery ... ok
+test legacy_instance_keeps_its_isolation_and_new_variable_takes_priority ... ok
+test discovery_and_invalid_inputs_are_offline ... ok
+test cli_and_mcp_real_subprocesses ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/bridge.rs (target/debug/build/scidraw-cli/63ff28811b893f7a/out/bridge-63ff28811b893f7a)
+
+running 4 tests
+test mcp_protocol_errors_and_oversize_recovery ... ok
+test legacy_instance_keeps_its_isolation_and_new_variable_takes_priority ... ok
+test discovery_and_invalid_inputs_are_offline ... ok
+test cli_and_mcp_real_subprocesses ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/bridge.rs (target/debug/build/scidraw-cli/63ff28811b893f7a/out/bridge-63ff28811b893f7a)
+
+running 4 tests
+test mcp_protocol_errors_and_oversize_recovery ... ok
+test legacy_instance_keeps_its_isolation_and_new_variable_takes_priority ... ok
+test discovery_and_invalid_inputs_are_offline ... ok
+test cli_and_mcp_real_subprocesses ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/bridge.rs (target/debug/build/scidraw-cli/63ff28811b893f7a/out/bridge-63ff28811b893f7a)
+
+running 4 tests
+test mcp_protocol_errors_and_oversize_recovery ... ok
+test legacy_instance_keeps_its_isolation_and_new_variable_takes_priority ... ok
+test discovery_and_invalid_inputs_are_offline ... ok
+test cli_and_mcp_real_subprocesses ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+

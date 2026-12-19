@@ -1,0 +1,211 @@
+{
+  "protocolVersion": "2025-11-25",
+  "steps": [
+    {
+      "transport": "CLI",
+      "tool": "doctor",
+      "exit": 0,
+      "ms": 20.87,
+      "status": "ok"
+    },
+    {
+      "transport": "CLI",
+      "tool": "context",
+      "exit": 3,
+      "ms": 9.2,
+      "status": "rejected",
+      "code": "PAIRING_REQUIRED",
+      "committed": false
+    },
+    {
+      "transport": "CLI",
+      "tool": "context",
+      "exit": 0,
+      "ms": 11.45,
+      "status": "ok",
+      "revision": 2
+    },
+    {
+      "transport": "CLI",
+      "tool": "change",
+      "exit": 0,
+      "ms": 22.8,
+      "status": "committed",
+      "requestId": "cli-handoff-001",
+      "revision": 3,
+      "committed": true,
+      "transactionId": "tx-3",
+      "values": {
+        "5b00dd8a-616b-481c-96c8-e6541daa5f0c": {
+          "count": 25,
+          "highlight": 10,
+          "normal": 15
+        }
+      },
+      "checks": {
+        "errors": [],
+        "warnings": []
+      }
+    },
+    {
+      "transport": "CLI",
+      "tool": "change",
+      "exit": 0,
+      "ms": 9.52,
+      "status": "committed",
+      "requestId": "cli-handoff-001",
+      "revision": 3,
+      "committed": true,
+      "transactionId": "tx-3",
+      "values": {
+        "5b00dd8a-616b-481c-96c8-e6541daa5f0c": {
+          "count": 25,
+          "highlight": 10,
+          "normal": 15
+        }
+      },
+      "checks": {
+        "errors": [],
+        "warnings": []
+      }
+    },
+    {
+      "transport": "CLI",
+      "tool": "change",
+      "exit": 0,
+      "ms": 8.68,
+      "status": "committed",
+      "requestId": "cli-handoff-001",
+      "revision": 3,
+      "committed": true,
+      "transactionId": "tx-3",
+      "values": {
+        "5b00dd8a-616b-481c-96c8-e6541daa5f0c": {
+          "count": 25,
+          "highlight": 10,
+          "normal": 15
+        }
+      },
+      "checks": {
+        "errors": [],
+        "warnings": []
+      }
+    },
+    {
+      "transport": "CLI",
+      "tool": "result",
+      "exit": 0,
+      "ms": 8.94,
+      "status": "committed",
+      "requestId": "cli-handoff-001",
+      "revision": 3,
+      "committed": true,
+      "transactionId": "tx-3",
+      "values": {
+        "5b00dd8a-616b-481c-96c8-e6541daa5f0c": {
+          "count": 25,
+          "highlight": 10,
+          "normal": 15
+        }
+      },
+      "checks": {
+        "errors": [],
+        "warnings": []
+      }
+    },
+    {
+      "transport": "CLI",
+      "tool": "check",
+      "exit": 0,
+      "ms": 8.0,
+      "status": "ok",
+      "revision": 3,
+      "checks": {
+        "errors": [],
+        "warnings": []
+      }
+    },
+    {
+      "gui": "gui-undo",
+      "waitMs": 53.37
+    },
+    {
+      "transport": "MCP",
+      "tool": "context",
+      "ms": 1.54,
+      "status": "rejected",
+      "code": "PAIRING_REQUIRED",
+      "committed": false
+    },
+    {
+      "transport": "MCP",
+      "tool": "context",
+      "ms": 1.07,
+      "status": "ok",
+      "revision": 4
+    },
+    {
+      "gui": "mcp-go",
+      "waitMs": 637.91
+    },
+    {
+      "transport": "MCP",
+      "tool": "change",
+      "ms": 6.02,
+      "status": "committed",
+      "requestId": "mcp-handoff-001",
+      "revision": 5,
+      "committed": true,
+      "transactionId": "tx-5",
+      "values": {
+        "5b00dd8a-616b-481c-96c8-e6541daa5f0c": {
+          "count": 25,
+          "highlight": 10,
+          "normal": 15
+        }
+      },
+      "checks": {
+        "errors": [],
+        "warnings": []
+      }
+    },
+    {
+      "gui": "gui-move",
+      "waitMs": 738.48
+    },
+    {
+      "transport": "MCP",
+      "tool": "change",
+      "ms": 3.06,
+      "status": "rejected",
+      "code": "REVISION_CONFLICT",
+      "requestId": "mcp-stale-001",
+      "currentRevision": 6,
+      "baseRevision": 5,
+      "committed": false
+    },
+    {
+      "transport": "CLI",
+      "tool": "changes",
+      "exit": 4,
+      "ms": 13.74,
+      "status": "rejected",
+      "code": "SELECTION_CHANGED",
+      "committed": false
+    }
+  ],
+  "passed": true,
+  "mcpTools": [
+    "scidraw_context",
+    "scidraw_catalog",
+    "scidraw_read",
+    "scidraw_changes",
+    "scidraw_change",
+    "scidraw_result",
+    "scidraw_check",
+    "scidraw_undo",
+    "scidraw_cancel"
+  ],
+  "mcpInitMs": 6.64,
+  "totalMs": 1767.06
+}

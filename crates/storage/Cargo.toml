@@ -1,0 +1,11 @@
+[package]
+name="scidraw-storage"
+version="1.0.0"
+edition="2021"
+
+[dependencies]
+scidraw-archive={path="../archive"}
+serde_json={version="1",features=["float_roundtrip"]}
+sha2="0.10"
+libc="0.2"
+uuid={version="1",features=["v4"]}

@@ -1,0 +1,306 @@
+#workbench {
+  display: contents;
+}
+#menu {
+  left: 12px;
+  top: 51px;
+}
+/* Keep the native scroll regions on the tile list, layers and inspector.
+   The viewport and its rulers only clip drawing outside their bounds. */
+#desk,
+#paper-grid,
+.ruler,
+#ruler-corner,
+#left section.component-panel {
+  overflow: clip;
+}
+
+/* Paint the loading background directly on the page. The workbench still
+   participates in layout so the first fit uses the real panel dimensions. */
+body:has(> #workbench > .startup) {
+  background: var(--desk);
+}
+#workbench:has(> .startup) > :not(.startup) {
+  visibility: hidden;
+}
+.startup {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.startup p {
+  max-width: 46ch;
+  user-select: text;
+}
+
+#stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+#desk {
+  min-height: 0;
+}
+#caption {
+  gap: 8px;
+}
+#caption span:last-child {
+  white-space: nowrap;
+}
+.page-tabs,
+.page-list,
+.sheet-row,
+.guide-actions,
+.pages-open {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.page-tabs {
+  border-top: 1px solid var(--line);
+  padding: 3px 8px;
+  background: var(--paper);
+  flex: none;
+}
+.page-list {
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+.page-list button {
+  flex: none;
+  max-width: 165px;
+  padding: 0 12px;
+  font-size: 12px;
+  height: 26px;
+}
+.page-list button[aria-current],
+.sheet-row.current {
+  color: var(--blue);
+  background: var(--tint);
+  font-weight: 600;
+}
+footer .pages-open {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#dialog:has(.sheet-rows) {
+  width: min(500px, 92vw);
+}
+.sheet-rows {
+  display: grid;
+  gap: 4px;
+}
+.sheet-row {
+  border-radius: 8px;
+  padding: 3px 6px;
+}
+.sheet-row:not(.current):hover {
+  background: var(--muted);
+}
+.sheet-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  height: auto;
+  justify-content: start;
+  gap: 13px;
+  padding: 7px;
+}
+.sheet-name b,
+.sheet-name small {
+  display: block;
+}
+.sheet-name small,
+.sheet-name > span:first-child {
+  color: var(--soft);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-row [data-action='pageRemove']:hover {
+  color: #cf3a42;
+}
+#dialog .remove-sheet {
+  background: #c2383f;
+  color: #fff;
+}
+#grid-popover {
+  max-height: calc(100vh - 78px);
+  overflow: auto;
+}
+.guide-actions {
+  margin: 4px 0;
+}
+.guide-actions button {
+  flex: 1;
+  background: var(--muted);
+  font-size: 12px;
+  color: var(--blue);
+  height: 27px;
+}
+.guide-actions button:hover:enabled {
+  background: var(--tint);
+}
+#ruler-x,
+.line-y {
+  cursor: ns-resize;
+}
+#ruler-y,
+.line-x {
+  cursor: ew-resize;
+}
+#reference-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #0097b3;
+}
+/* An overlapping guide remains draggable on paper without blocking a
+   selected object, a corner handle, a connector, or a port under the pointer. */
+#reference-lines:not([hidden]):not(:empty) + #canvas {
+  pointer-events: none;
+}
+#canvas [data-id] {
+  pointer-events: visiblePainted;
+}
+#reference-lines:has(.guide-ghost) {
+  z-index: 1;
+}
+.reference-line {
+  position: absolute;
+  touch-action: none;
+}
+#desk:not(.connect):not(.hand) [data-guide] {
+  pointer-events: auto;
+}
+.reference-line::before {
+  content: '';
+  position: absolute;
+}
+.line-x {
+  top: 0;
+  width: 7px;
+  height: 100%;
+  margin-left: -3px;
+}
+.line-y {
+  left: 0;
+  height: 7px;
+  width: 100%;
+  margin-top: -3px;
+}
+.line-x::before {
+  height: 100%;
+  left: 3px;
+  border-left: 1px dashed;
+}
+.line-y::before {
+  width: 100%;
+  top: 3px;
+  border-top: 1px dashed;
+}
+.reference-line:hover,
+.guide-ghost {
+  color: #0066da;
+}
+.reference-line:hover::before,
+.guide-ghost::before {
+  border-style: solid;
+  border-width: 0;
+}
+.line-x:hover::before,
+.line-x.guide-ghost::before {
+  border-left-width: 1px;
+}
+.line-y:hover::before,
+.line-y.guide-ghost::before {
+  border-top-width: 1px;
+}
+.guide-ghost.removing {
+  color: #c2383f;
+}
+.guide-ghost span {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  padding: 2px 6px;
+  background: #0066da;
+  border-radius: 4px;
+  white-space: nowrap;
+  color: white;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.guide-ghost.removing span {
+  background: #c2383f;
+}
+@media (max-width: 980px) {
+  #bar {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  #bar .tools {
+    gap: 3px;
+  }
+  #bar .divider,
+  footer .divider {
+    margin-inline: 3px;
+  }
+  #bar .header button[data-action='check'] span,
+  #bar .header button[data-action='export'] span {
+    display: none;
+  }
+}
+body {
+  grid-template-columns: minmax(0, 1fr);
+}
+#bar :is(.hgroup, .header, .tools) > button:not(.filename) {
+  flex-shrink: 0;
+}
+#bar .filename {
+  min-width: 0;
+}
+#bar .hgroup {
+  flex: 0 1 auto;
+}
+#bar .header,
+#bar .tools {
+  flex-shrink: 0;
+}
+@media (min-width: 1121px) and (max-width: 1240px) {
+  #bar {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  #bar .divider {
+    margin-inline: 4px;
+  }
+  #bar .tools .icon {
+    width: 31px;
+  }
+}
+@media (max-width: 900px) {
+  #bar .tools {
+    gap: 1px;
+  }
+  #bar .header button {
+    padding-inline: 5px;
+  }
+  #bar .divider,
+  footer .divider {
+    margin-inline: 2px;
+  }
+  footer {
+    gap: 4px;
+  }
+}

@@ -1,0 +1,105 @@
+# 在本机用 CLI 和 MCP 改图
+
+本版支持打开的 SciDraw 工作区。多个版本并存时，仅在当前使用的版本中开启连接。更新后在新版「外部 Agent」面板重新复制 MCP 配置，确保命令行路径指向新版应用。外部连接默认关闭。只在准备交给外部客户端的图稿里启用它。已经发出的内容可能由客户端传给模型。退出或断开不会删除对方已经收到的数据。
+
+SciDraw 在工具列表中公布 9 个以 `scidraw_` 开头的工具。以前的工具调用名称可作为输入别名，仍需通过同样的参数和权限检查。旧配置中的程序路径必须更新，首次连接需要重新配对。
+
+## 先验证连接
+
+1. 在工作台选中示例的「区间采样带」。从外部 Agent 面板启用连接，复制随附的 scidraw 绝对路径。
+2. 在同一个终端设定下方的 SCIDRAW，路径带空格时保留引号。运行 doctor 可检查可达性，不触发配对，不读取文档。
+3. 首次运行 context 将返回 PAIRING_REQUIRED。核对窗口内待配对的客户端及选区，选择「预览」或按需选择受限直改，再运行同一命令。只读授权只能查询。
+4. 核对返回中的 documentId、revision、scope、selection 和 permission。scope 是下一次写入的上限。切换选区后需要重新授权。
+
+~~~sh
+SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
+"$SCIDRAW" doctor --json
+"$SCIDRAW" context --json
+"$SCIDRAW" catalog --query 采样 --json
+"$SCIDRAW" schema change --json
+~~~
+
+应用按本机进程区分来源。CLI 以直接父进程为单位，同一终端启动的子命令可能共用授权。不要将该终端交给不信任的脚本使用。另开一个终端、用独立脚本启动或让工具每次重建 shell，都可能形成新身份。MCP 每个持续运行的 stdio 进程是一个单独客户端。重启桥接或应用须重新配对。
+
+## 最小改图
+
+下面用第 7 章的合成标识演示。实际调用时，把 documentId 换为 context 中的值，baseRevision 填其 revision，scope 复制实际对象，id 填目标采样带的标识。每个新意图用新的 requestId。以下内容可保存到 change.json。
+
+~~~json
+{
+  "apiVersion": 1,
+  "requestId": "demo-001",
+  "documentId": "doc-7",
+  "baseRevision": 41,
+  "mode": "preview",
+  "scope": {
+    "boardId": "b1",
+    "nodeIds": ["n12"],
+    "selectionVersion": 8,
+    "edgePolicy": "incident-routes"
+  },
+  "ops": [
+    {"op":"node.setParams", "id":"n12", "patch":{"highlight":10}}
+  ],
+  "checks": ["geometry","ports","bounds","fonts"]
+}
+~~~
+
+~~~sh
+"$SCIDRAW" change --stdin --json < change.json
+"$SCIDRAW" result --request-id demo-001 --json
+"$SCIDRAW" check --json
+~~~
+
+预览返回 pending 和退出码 3。在工作台确认或拒绝，再查 result。只有 committed 表示已写入。受限直改要求 GUI 已授予相应权限，并且请求的 mode 设为 apply。提交回执包含检查结果。示例原有 25 格，改后会得到 15 个浅色格和 10 个深色格。可在工作台整步撤销。
+
+| 收到的提示 | 下一步 |
+|---|---|
+| APP_UNAVAILABLE | 确认工作台已打开连接且指向同一目录下的随附命令。 |
+| PAIRING_REQUIRED、SCOPE_DENIED | 在工作台核对来源和允许范围。不要擅自扩大选区。 |
+| REVISION_CONFLICT | 读取 changes 和 context，保留人工改动，以新请求编号重新预览。 |
+| SELECTION_CHANGED | 请使用者核对选区，断开旧的授权并重新配对。 |
+| REQUEST_ID_REUSED | 原样重试会返回原回执。若修改请求内容，请先查 result，再用新编号提交。 |
+| PARAM_RANGE、OBJECT_LOCKED | 核对参数范围或改动对象。外部工具不能解除手工锁。 |
+
+## MCP stdio
+
+客户端配置字段因软件而异。程序路径使用工作台显示的绝对路径。示例只表示启动命令和参数。这里无需设置密钥、监听地址或工作目录。
+
+~~~json
+{
+  "command": "/实际安装位置/SciDraw.app/Contents/MacOS/scidraw",
+  "args": ["mcp", "--stdio"]
+}
+~~~
+
+本版锁定 [MCP 2025-11-25 初始化流程](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)，按[工具协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)提供 tools/list、tools/call。采用逐行 UTF-8 JSON-RPC 2.0，握手顺序为 initialize、notifications/initialized，然后调用工具。工具返回 structuredContent 和等价的 JSON 文本。协议错误返回 JSON-RPC error。业务失败通过 isError 和结构化 code 表达。pending 需要人工决定，未提交。客户端须保持原进程运行，在用户授权后重试 scidraw_context。此版采用最小自有适配器，尚未验证 2026 协议、通用任务取消和第三方客户端兼容性。
+
+| MCP 名称 | CLI 命令 | 用途 |
+|---|---|---|
+| scidraw_context | context | 当前授权、文档与选区摘要 |
+| scidraw_catalog | catalog --query 采样 | 按关键词查组件 |
+| scidraw_read | read --ids n12,n13 | 查看授权对象 |
+| scidraw_changes | changes --document doc-7 --since 41 | 只读限定范围内的增量 |
+| scidraw_change | change --stdin | 预览或提交一批操作 |
+| scidraw_result | result --request-id demo-001 | 当前会话的请求回执 |
+| scidraw_check | check | 当前范围预检 |
+| scidraw_undo | undo --document doc-7 --transaction-id tx-42 --base-revision 42 --selection-version 8 | 只撤销本会话位于栈顶的事务 |
+| scidraw_cancel | cancel --request-id demo-001 | 撤回自己的待确认提案 |
+
+普通命令默认返回一份 JSON，接受 --json。也可用 --stdin 传完整参数对象。doctor、help、schema 只在 CLI 可用。退出码 0 表示成功，2 输入错误，3 待授权或待确认，4 版本与请求冲突，5 业务校验失败，6 连接失败，7 文件失败。
+
+校验范围以 [change.schema.json](../packages/contracts/change.schema.json) 和桌面文档服务为准。最多 200 个操作、1 MiB 参数，拒绝重复键。只开放 node.setParams、node.setText、node.move、node.create、edge.connect、edge.setWaypoints、layout.reflow。新增仅支持空白画板。文件保存、导出、安装、删除、解锁均在桌面执行。当前查询只返回前 40 项。空白图可按 [双分支预览](../resources/examples/branch-preview.json) 替换 documentId、画板编号和当前修订后提交。
+
+## 开发与验证
+
+本机 Unix 域套接字置于当前用户专用的 0700 目录。启动时生成短期密钥，权限为 0600，停止后移除。系统提供同用户校验、对端进程标识和可执行文件路径。桥接仅接受同目录的 scidraw。每次请求使用新随机挑战，消息经 HMAC-SHA256 验证。进程标识、启动时间和本次桥接实例共同区分客户端。应用独立检查每个会话的权限、版本与操作范围。本方案面向本机开发验证，尚未加入代码签名身份验证，不能防御已完全控制当前系统账户的其他软件。未启动 TCP 服务。
+
+~~~sh
+swift build --product scidraw
+swift test --filter BridgeTests
+~~~
+
+BridgeTests 使用隔离实例启动实际 CLI 和两个 MCP 子进程，验证同父与独立客户端身份、未启动及停止后的拒绝、工具发现、协议错误与第 7 章 Schema 样例。参数模式由 BridgeContract.swift 生成。更新后运行 scidraw schema change --json 同步到 packages/contracts/change.schema.json。测试会检查模式是否漂移。
+
+[GUI 接力客户端](../Tests/client.py) 需要同步运行调试版测试窗口。双方设置相同的 SCIDRAW_BRIDGE_INSTANCE，仅允许 1 至 24 位英文、数字和横线。仅使用新建的测试目录与合成图。调试进程启动客户端，依次交换 cli-ok、gui-undo、mcp-ready、mcp-go、mcp-ok、gui-move、done 信号。窗口最小化后才发出 mcp-go，客户端随后提交第二次改动，失败写 client-failed。client.json 记录各次调用的墙钟耗时、修订、检查与结论。单次接力读数不能代替第 14 章的性能基准。

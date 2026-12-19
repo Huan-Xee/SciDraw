@@ -1,0 +1,70 @@
+# 工程、地学示例包与恢复 · 1.0.0
+
+工程仍采用 v1。可选字段包括 `params.tex`、`core.vector` 路径参数和 `printScale`。导入以新画板提交，模板以新的对象标识插入当前画板。无代码制包将选区、内部连线、完整组和相关快照封装成 `scidraw.fragment` 模板，并写入版本要求。单个选区模板上限为 1 MiB。使用旧版软件时请保留原稿。
+
+## 本地历史版本
+
+打开「文件 → 历史版本」可为当前工程命名留档，或预览历史版本的各个画板。恢复会先保留当前内容，再替换整个工程，支持撤销。确认结果后再保存到磁盘。遇到损坏的自动恢复记录，应用会单独保留 `Recovery-damaged-*.json`，可在副本上排查。
+
+[版本存储](../apps/desktop/src-tauri/src/versions.rs)将完整工程按工程标识保存在 `~/Library/Application Support/SciDraw/Versions`。每个工程保留至多 30 个自动版本，自动版本合计不超过 256 MiB。手动命名的版本不会自动清理。迁移到新电脑时，若需保留历史，需同时复制此目录和工程文件。
+
+组合图使用普通画板、图形和组。布尔运算结果使用 `core.vector`。图形的 `overrides.strokePt` 和连线的 `strokePt` 是可选的磅值，未设置时沿用原有线宽。包含自定义线宽的选区模板要求 SciDraw 1.0.0 或更高版本。
+
+## 画板、编组和参考线
+
+普通单画板保持原有的 v1 表示。重命名或新增画板后，`pages` 数组按显示顺序保存标识与名称。当前画板由顶层 `boards[0].id` 指定，其对象仍在顶层。其他画板的 `content` 各自包含画板尺寸、对象、连接和绘制顺序。`groups` 描述编组树，`guides` 仅记录轴向和毫米数。复制会重新分配标识并更新端口、内部连线、嵌套组与快照引用。
+
+宿主保存、自动恢复和打开时处理全部画板，加载前会校验非当前画板、重复标识、循环编组和参考线边界。插件快照共享原有 ZIP 条目上限，一个工程最多容纳 996 个快照。不能完成检查点写入时拒绝提交，保留原恢复记录。0.4 不支持这些新增字段，需与旧版交换时保留原始文件。
+
+## 动手验证
+
+1. 打开“插件 → 管理本地插件”，选择 [geology.scidrawpack](../resources/examples/geology.scidrawpack)。确认作者 Example、许可 LicenseRef-Demo 和 3 项资源后安装。示例许可仅涵盖本地开发、内部测试和样例工程交换。
+2. 在空白板上搜索“采样”，插入“地层与采样区间”。原模板为 156 × 48 mm。地层右侧端口与采样带左侧端口相距 22 mm。采样带宽 75 mm，共 25 格，每格实际宽 2.7 mm。
+3. 保存工程后卸载“地学插图示例”，关闭图稿并重新打开。两项图形与端口仍在，能导出 SVG 和编辑独立文字。参数编辑需要重装同一内容摘要的插件。重装后把高亮数调至 10，首个深色格的零基序号为 15。再尝试把总格数调至 8，应拒绝。撤销一次恢复 25 格、末 12 格高亮。
+4. 尝试安装 [geology-invalid.scidrawpack](../resources/examples/geology-invalid.scidrawpack)。它使用相同素材，声明了不支持的 network 权限。预期校验失败，原插件保持可用。
+
+[示例源文件](../resources/examples/geology) 与说明书第 16 章逐字节一致。压缩包包括这五个源文件和生成的 checksums.json。对每个原始条目计算 SHA-256，按 ASCII 路径升序拼接小写十六进制摘要、两个空格、路径和换行符 LF，再计算 SHA-256，得到下列内容摘要。
+
+```text
+b8594ffbbc1487f43571c8757ef88bc5c5f82547a714f792f22e4ebf9e438352
+```
+
+此摘要用于匹配资源版本。作者身份和许可证需要人工核实。
+
+## 文件结构与安全边界
+
+| 位置 | 实现与范围 |
+| --- | --- |
+| [归档层](../crates/archive/src/lib.rs) | 工程和包共用 ZIP32 内存读写。支持无压缩与 Deflate，校验本地头、中央目录、区间、实际展开长度、CRC 和 SHA-256 清单。限制压缩包 32 MiB、展开总量 128 MiB、每项 8 MiB、文件 1000 个、路径 160 个 ASCII 字符、目录最多 8 级。 |
+| [文件读写](../crates/storage/src/lib.rs) | 限制 JSON 为 UTF-8 对象，检查重复键和嵌套深度。先写同目录随机文件，同步并关闭，再替换目标。新建时使用互斥创建。更新时校验原文件摘要，核对读取期间的文件标识、长度及修改时间。 |
+| [插件解析](../crates/packages/src/lib.rs) | 插件文件自身构成索引。按 包ID@版本 独立安装，内容相同的再次安装保持单份。同版异内容拒绝覆盖。卸载仅移除所选包。启动时只读通过验证的包。 |
+| [Rust SVG 解析器](../crates/rendering/src/svg.rs) | 解析与标称毫米尺寸一致的零原点 viewBox。接受矩形和 M、L、H、V、Z 绝对折线路径，纯色或 none。只保留校验后的图元。拒绝外部资源、实体、脚本、属性事件、样式、嵌套组和变换。 |
+| [工作区](../apps/desktop/src-tauri/src/workspace.rs) | .scidraw 保存 document.json、styles.json、resources.lock.json、插件实例各自的 snapshots/ 文件和 checksums.json。打开时核对快照、资源锁与引用。选区、外部授权与预览不随工程共享。 |
+
+当前只接受不含扩展字段、文件注释、目录条目、数据描述符和加密的 ZIP 子集。建议使用随附示例及说明书第 16.6 节的打包方式。对于插件，清单和每项声明资源上限各为 1 MiB，LICENSE.txt 上限 256 KiB。清单最多 256 项，声明 API 1、无额外权限，明确允许保存、分享快照与导出。仅支持 count 和 highlight 整数参数、repeatX 矩形规则、左右端高亮、同包 self: 模板和自动连线。单条带最多 100 格，单个插图最多 2000 个图元。更复杂的规则、作者向导、签名、默认版本切换和样式包尚未实现。
+
+工程格式为带可选画板字段的 v1。原件被外部修改时请另存副本或重新加载。应用每次提交写入一份独立恢复记录，恢复时创建新的文档 ID，手动保存后清除记录。测试模拟在另一套新建文档服务中恢复记录，尚未实测物理掉电、磁盘写满及多个外部进程同时替换同一文件。该版本没有完整版本迁移和多检查点日志。
+
+## 旧版文件与本机数据
+
+SciDraw 使用 `~/Library/Application Support/SciDraw/`，恢复记录位于 `Rust/Recovery.json`，已安装插件位于 `Packs/`。旧目录保留原样。
+
+- 通过 Finder 或「文件 → 打开」读取旧版 v1 工程。仅转换格式标识，保留图稿文字、图元、资源摘要和锁定状态。首次按 ⌘S 需要选择新文件名，生成 `.scidraw`。使用原有工作流安装旧插件，校验和确认步骤不变。
+- [迁移模块](../apps/desktop/src-tauri/src/legacy.rs)只复制文件名与包标识匹配、通过校验且尚未安装的插件，保持归档字节不变。复制完成后记录标记，已卸载的包不会在下次启动时重新出现。内置论文示例包更新到 1.0.1，可以与 1.0.0 共存。
+- [偏好设置](../apps/desktop/src-tauri/src/platform.rs)只补齐新版缺失的设置。恢复稿优先读取当前版本。旧应用退出且相应目录没有活动写入时，可选择从以前的 Rust、Tauri 或 Swift 版本恢复独立副本。请先在旧窗口保存正在编辑的图稿。
+
+## 离线验证
+
+在仓库根目录运行以下命令。Swift 测试仅用于对照历史版本。可选的 Python 校验器使用 jsonschema 4.25.1，仅用于开发。桌面应用无 Python 运行时依赖。
+
+```sh
+cargo test --locked -p scidraw-archive -p scidraw-storage -p scidraw-packages
+cargo test --locked -p scidraw-rendering -p scidraw-desktop
+# 可选的旧版对照
+swift test --filter StorageTests
+python3 packages/contracts/verify_storage.py
+```
+
+- [0.2 版原生测试](../Tests/SciDrawCoreTests/StorageTests.swift) 在 Apple Silicon、macOS 27.0.1、Swift 6.4.4 上通过 8 项。覆盖篡改、错误引用、越界参数、危险 SVG、权限、版本并存和重装、快照再渲染、外部改写和符号链接拒绝。
+- [工程](../packages/contracts/document.schema.json)、[快照](../packages/contracts/snapshot.schema.json)、[插件](../packages/contracts/plugin.schema.json) 均使用 JSON Schema 2020-12。插件根模式用于清单，组件和模板使用该文件的 $defs/component 和 $defs/template。Python 校验通过 5 个合法样例和 37 个反例。可在命令后附加本机生成的 .scidraw 路径，核对归档中的工程和快照。运行时由 Rust 归档、插件和文档服务检查字段及跨对象关系。静态 SVG 通过 Rust 的 quick-xml 解析。
+- [0.2 版集成检查](../Sources/SciDrawApp/ExtraTests.swift) 仅在调试构建的独立测试目录中运行。它生成 minimal.scidraw、branch.scidraw、geology.scidraw、geology.svg 和 extras.json，覆盖第 7.6 章的进程内预览审批、地学模板与重装、保存冲突、只恢复已提交更改。实际 CLI 和 MCP 接力在同次集成流程的 [窗口测试](../Sources/SciDrawApp/Integration.swift) 中单独执行。

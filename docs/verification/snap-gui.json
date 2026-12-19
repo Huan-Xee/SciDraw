@@ -1,0 +1,150 @@
+{
+  "passed": true,
+  "steps": [
+    {
+      "bytes": 222176,
+      "elapsedMs": 732,
+      "height": 900,
+      "revision": 0,
+      "samplePixels": 245,
+      "stage": "viewport",
+      "width": 1440
+    },
+    {
+      "bytes": 200564,
+      "elapsedMs": 1329,
+      "height": 800,
+      "revision": 0,
+      "samplePixels": 204,
+      "stage": "viewport",
+      "width": 1280
+    },
+    {
+      "bytes": 90607,
+      "elapsedMs": 1939,
+      "height": 620,
+      "revision": 0,
+      "samplePixels": 91,
+      "stage": "viewport",
+      "width": 900
+    },
+    {
+      "elapsedMs": 2554,
+      "highlight": 10,
+      "revision": 1,
+      "stage": "gui-change"
+    },
+    {
+      "elapsedMs": 2558,
+      "highlight": 12,
+      "revision": 2,
+      "stage": "gui-undo"
+    },
+    {
+      "elapsedMs": 2697,
+      "revision": 2,
+      "stage": "paired-CLI"
+    },
+    {
+      "elapsedMs": 2824,
+      "highlight": 10,
+      "revision": 3,
+      "stage": "cli-change"
+    },
+    {
+      "elapsedMs": 2829,
+      "highlight": 12,
+      "revision": 4,
+      "stage": "gui-undo"
+    },
+    {
+      "elapsedMs": 2920,
+      "revision": 4,
+      "stage": "paired-MCP"
+    },
+    {
+      "elapsedMs": 3586,
+      "miniaturized": true,
+      "revision": 5,
+      "stage": "mcp-change"
+    },
+    {
+      "elapsedMs": 4248,
+      "revision": 6,
+      "stage": "gui-waypoint"
+    },
+    {
+      "elapsedMs": 4334,
+      "revision": 6,
+      "stage": "revision-conflict"
+    },
+    {
+      "elapsedMs": 4348,
+      "revision": 6,
+      "stage": "reopen"
+    },
+    {
+      "bytes": 10330,
+      "elapsedMs": 4353,
+      "revision": 6,
+      "stage": "export-svg"
+    },
+    {
+      "bytes": 28569,
+      "elapsedMs": 4358,
+      "revision": 6,
+      "stage": "export-pdf"
+    },
+    {
+      "bytes": 277054,
+      "elapsedMs": 4405,
+      "revision": 6,
+      "stage": "export-png"
+    },
+    {
+      "elapsedMs": 4422,
+      "guides": false,
+      "option": false,
+      "revision": 2,
+      "stage": "snap-off",
+      "xMm": 62.67,
+      "yMm": 37.67
+    },
+    {
+      "elapsedMs": 4428,
+      "guides": false,
+      "option": true,
+      "revision": 4,
+      "stage": "snap-option",
+      "xMm": 62.67,
+      "yMm": 37.67
+    },
+    {
+      "elapsedMs": 4716,
+      "guides": true,
+      "option": false,
+      "revision": 6,
+      "stage": "snap-equal-spacing",
+      "xMm": 62,
+      "yMm": 37
+    },
+    {
+      "elapsedMs": 4725,
+      "guides": true,
+      "option": false,
+      "revision": 9,
+      "stage": "snap-edge",
+      "xMm": 18,
+      "yMm": 68.67
+    },
+    {
+      "elapsedMs": 4730,
+      "guides": true,
+      "option": false,
+      "revision": 11,
+      "stage": "snap-center",
+      "xMm": 21,
+      "yMm": 68.67
+    }
+  ]
+}

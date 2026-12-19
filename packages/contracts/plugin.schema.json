@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SciDraw 插件 API 1 清单",
+  "description": "根对象校验 manifest.json。组件和模板分别使用 $defs/component 和 $defs/template。宿主另行校验包完整性、跨资源引用、SVG 白名单、参数大小关系和展开预算。",
+  "type": "object", "additionalProperties": false,
+  "required": ["id", "version", "apiVersion", "minAppVersion", "name", "author", "license", "rights", "permissions", "contributes"],
+  "properties": {
+    "id": {
+      "type": "string", "maxLength": 96,
+      "pattern": "^[a-z][a-z0-9_-]{0,63}(\\.[a-z][a-z0-9_-]{0,63})+$",
+      "not": {"pattern": "^core\\.|(^|\\.)(constructor|prototype)(\\.|$)"}
+    },
+    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){2}$"},
+    "apiVersion": {"const": 1},
+    "minAppVersion": {"type": "string", "pattern": "^(0\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})|1\\.0\\.0)$"},
+    "name": {"$ref": "#/$defs/label"}, "author": {"$ref": "#/$defs/label"}, "license": {"$ref": "#/$defs/label"},
+    "rights": {
+      "type": "object", "additionalProperties": false, "required": ["snapshot", "shareSnapshot", "export"],
+      "properties": {"snapshot": {"const": true}, "shareSnapshot": {"const": true}, "export": {"const": true}}
+    },
+    "permissions": {"const": []},
+    "contributes": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/contribution"}}
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+      "not": {"enum": ["constructor", "prototype"]}
+    },
+    "label": {"type": "string", "maxLength": 200, "pattern": "\\S", "not": {"pattern": "[\\u0000-\\u001f\\u007f-\\u009f]"}},
+    "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0.1, "maximum": 1000}},
+    "ports": {
+      "type": "array", "maxItems": 32,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "direction", "at"],
+        "properties": {
+          "id": {"$ref": "#/$defs/identifier"},
+          "direction": {"enum": ["in", "out", "both"]},
+          "at": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0, "maximum": 1}}
+        }
+      }
+    },
+    "contribution": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "id", "label", "tags", "src"],
+      "properties": {
+        "kind": {"enum": ["illustration", "component", "template"]},
+        "id": {"$ref": "#/$defs/identifier"}, "label": {"$ref": "#/$defs/label"},
+        "tags": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/label"}},
+        "src": {
+          "type": "string", "maxLength": 160,
+          "pattern": "^([a-z][a-z0-9_-]{0,63}/){0,8}[a-z][a-z0-9_-]{0,63}\\.(json|svg)$"
+        },
+        "sizeMm": {"$ref": "#/$defs/size"}, "ports": {"$ref": "#/$defs/ports"}
+      },
+      "if": {"properties": {"kind": {"const": "illustration"}}},
+      "then": {"required": ["sizeMm"], "properties": {"src": {"pattern": "\\.svg$"}}},
+      "else": {"properties": {"src": {"pattern": "\\.json$"}, "sizeMm": false, "ports": false}}
+    },
+    "gridValue": {"type": "integer", "minimum": 0, "maximum": 100},
+    "parameter": {
+      "type": "object", "additionalProperties": false, "required": ["type", "label", "min", "max", "default"],
+      "properties": {
+        "type": {"const": "integer"}, "label": {"$ref": "#/$defs/label"},
+        "min": {"$ref": "#/$defs/gridValue"}, "max": {"$ref": "#/$defs/gridValue"},
+        "default": {"$ref": "#/$defs/gridValue"}
+      }
+    },
+    "component": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sizeMm", "parameters", "constraints", "ports", "recipe"],
+      "properties": {
+        "sizeMm": {"$ref": "#/$defs/size"}, "ports": {"$ref": "#/$defs/ports"},
+        "parameters": {
+          "type": "object", "additionalProperties": false, "required": ["count", "highlight"],
+          "properties": {
+            "count": {
+              "$ref": "#/$defs/parameter",
+              "properties": {"min": {"minimum": 1}, "max": {"minimum": 1}, "default": {"minimum": 1}}
+            },
+            "highlight": {"$ref": "#/$defs/parameter"}
+          }
+        },
+        "constraints": {
+          "type": "array", "minItems": 1, "maxItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["op", "left", "right", "message"],
+            "properties": {
+              "op": {"const": "lte"}, "left": {"const": "highlight"}, "right": {"const": "count"}, "message": {"$ref": "#/$defs/label"}
+            }
+          }
+        },
+        "recipe": {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "shape", "countParam", "accentParam", "accentEnd", "gapRatio", "normalRole", "accentRole"],
+          "properties": {
+            "kind": {"const": "repeatX"}, "shape": {"const": "rect"},
+            "countParam": {"const": "count"}, "accentParam": {"const": "highlight"},
+            "accentEnd": {"enum": ["left", "right"]}, "gapRatio": {"type": "number", "minimum": 0, "exclusiveMaximum": 1},
+            "normalRole": {"const": "neutral"}, "accentRole": {"const": "emphasis"}
+          }
+        }
+      }
+    },
+    "templateNode": {
+      "type": "object", "additionalProperties": false, "required": ["id", "type", "atMm"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"}, "type": {"type": "string", "pattern": "^self:[a-z][a-z0-9_-]{0,63}$"},
+        "atMm": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0, "maximum": 1000}},
+        "params": {
+          "type": "object", "additionalProperties": false,
+          "properties": {"count": {"$ref": "#/$defs/gridValue", "minimum": 1}, "highlight": {"$ref": "#/$defs/gridValue"}}
+        }
+      }
+    },
+    "endpoint": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/identifier"}},
+    "templateEdge": {
+      "type": "object", "additionalProperties": false, "required": ["id", "from", "to", "routing"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"}, "from": {"$ref": "#/$defs/endpoint"},
+        "to": {"$ref": "#/$defs/endpoint"}, "routing": {"const": "auto"}
+      }
+    },
+    "template": {
+      "if": {"type": "object", "required": ["format"]},
+      "then": {"$ref": "#/$defs/fragment"},
+      "else": {"$ref": "#/$defs/classicTemplate"}
+    },
+    "fragment": {
+      "description": "选区模板要求 manifest.minAppVersion 至少为 0.8.0。坐标以选区左上角为原点，boardId 统一为 b1。仅包含选中图形、内部连线和完整分组，快照按 snapshotRef 一一对应。默认授权 LicenseRef-SciDraw-Personal 仅供作者本人复用；LicenseRef-SciDraw-Team 允许经作者授权的协作者在项目内共享。第三方素材仍遵守原许可。",
+      "type": "object", "additionalProperties": false,
+      "required": ["format", "category", "boardMm", "nodes", "edges", "order", "groups", "snapshots"],
+      "properties": {
+        "format": {"const": "scidraw.fragment"},
+        "category": {"$ref": "#/$defs/label", "not": {"pattern": "^\\s*(favorites|recent)\\s*$"}},
+        "boardMm": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0.05, "maximum": 1000}},
+        "nodes": {
+          "$ref": "document.schema.json#/properties/nodes", "minItems": 1,
+          "items": {"properties": {"boardId": {"const": "b1"}}}
+        },
+        "edges": {"$ref": "document.schema.json#/properties/edges"},
+        "order": {"$ref": "document.schema.json#/properties/order", "minItems": 1},
+        "groups": {"$ref": "document.schema.json#/properties/groups"},
+        "snapshots": {
+          "type": "object", "maxProperties": 1000,
+          "propertyNames": {"pattern": "^snapshots/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\\.json$"},
+          "additionalProperties": {"$ref": "snapshot.schema.json"}
+        }
+      }
+    },
+    "classicTemplate": {
+      "type": "object", "additionalProperties": false, "required": ["boardMm", "nodes", "edges"],
+      "properties": {
+        "boardMm": {"$ref": "#/$defs/size", "items": {"minimum": 10}},
+        "nodes": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {"$ref": "#/$defs/templateNode"}},
+        "edges": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/templateEdge"}}
+      }
+    }
+  }
+}

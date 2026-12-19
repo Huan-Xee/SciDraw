@@ -1,0 +1,25 @@
+
+> @scidraw/desktop@0.6.0 build
+> npm run typecheck && node scripts/prepare-canvas.mjs && vite build
+
+
+> @scidraw/desktop@0.6.0 typecheck
+> tsc --noEmit
+
+    Finished `release` profile [optimized] target(s) in 0.10s
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 39 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.52 kB │ gzip:  0.32 kB
+dist/assets/index-C4nGkJaW.css    3.93 kB │ gzip:  1.47 kB
+dist/assets/index-BuWtw-VB.js   236.66 kB │ gzip: 74.38 kB
+✓ built in 254ms
+   Compiling scidraw-desktop v0.6.0 ($PROJECT/apps/desktop/src-tauri)
+    Finished `release` profile [optimized] target(s) in 12.11s
+$STAGING/release/SciDraw.app/Contents/Info.plist: OK
+$STAGING/release/SciDraw.app/Contents/MacOS/scidraw: replacing existing signature
+$STAGING/release/SciDraw.app: replacing existing signature
+完成构建  $STAGING/release/SciDraw.app
+应用文件合计  19.41 MB (18.51 MiB)

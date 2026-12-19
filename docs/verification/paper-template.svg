@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="156mm" height="96mm" viewBox="0 0 156 96" stroke-linejoin="round" stroke-linecap="butt">
+<rect width="156" height="96" fill="#FFFFFF"/>
+<path d="M26 16L34 16" id="part-0" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M34 16L32 15L32 17Z" id="part-1" fill="#253653"/>
+<rect x="4.3" y="8.3" width="21.4" height="15.4" rx="1.6" ry="1.6" id="part-2" fill="#F3F7FC" stroke="#305886" stroke-width="0.35"/>
+<path d="M6 16L24 16M10 11L10 21M15 11L15 21M20 11L20 21" id="part-3" fill="none" stroke="#B9CEE2" stroke-width="0.2"/>
+<path d="M6 16L8 16L10 13L12 19L14 11L16 21L18 14L20 17L22 16L24 16" id="part-4" fill="none" stroke="#165EA4" stroke-width="0.5"/>
+<rect x="34.158" y="12" width="2.31" height="8" rx="0" ry="0" id="part-5" fill="#CEDBE8"/>
+<rect x="36.783" y="12" width="2.31" height="8" rx="0" ry="0" id="part-6" fill="#CEDBE8"/>
+<rect x="39.408" y="12" width="2.31" height="8" rx="0" ry="0" id="part-7" fill="#CEDBE8"/>
+<rect x="42.033" y="12" width="2.31" height="8" rx="0" ry="0" id="part-8" fill="#CEDBE8"/>
+<rect x="44.658" y="12" width="2.31" height="8" rx="0" ry="0" id="part-9" fill="#CEDBE8"/>
+<rect x="47.283" y="12" width="2.31" height="8" rx="0" ry="0" id="part-10" fill="#CEDBE8"/>
+<rect x="49.908" y="12" width="2.31" height="8" rx="0" ry="0" id="part-11" fill="#CEDBE8"/>
+<rect x="52.533" y="12" width="2.31" height="8" rx="0" ry="0" id="part-12" fill="#CEDBE8"/>
+<rect x="55.158" y="12" width="2.31" height="8" rx="0" ry="0" id="part-13" fill="#CEDBE8"/>
+<rect x="57.783" y="12" width="2.31" height="8" rx="0" ry="0" id="part-14" fill="#CEDBE8"/>
+<rect x="60.408" y="12" width="2.31" height="8" rx="0" ry="0" id="part-15" fill="#CEDBE8"/>
+<rect x="63.033" y="12" width="2.31" height="8" rx="0" ry="0" id="part-16" fill="#CEDBE8"/>
+<rect x="65.658" y="12" width="2.31" height="8" rx="0" ry="0" id="part-17" fill="#215B9C"/>
+<rect x="68.283" y="12" width="2.31" height="8" rx="0" ry="0" id="part-18" fill="#215B9C"/>
+<rect x="70.908" y="12" width="2.31" height="8" rx="0" ry="0" id="part-19" fill="#215B9C"/>
+<rect x="73.533" y="12" width="2.31" height="8" rx="0" ry="0" id="part-20" fill="#215B9C"/>
+</svg>

@@ -1,0 +1,34 @@
+{
+  "apiVersion": 1,
+  "requestId": "req-draft-001",
+  "documentId": "doc-draft",
+  "baseRevision": 0,
+  "mode": "preview",
+  "scope": {
+    "boardId": "b-draft",
+    "nodeIds": [],
+    "allowCreate": true,
+    "edgePolicy": "created-only"
+  },
+  "ops": [
+    {"op": "node.create", "bind": "$source", "type": "core.block",
+     "params": {"title": "工况输入", "inputs": [], "outputs": ["out"]}},
+    {"op": "node.create", "bind": "$temporal", "type": "core.block",
+     "params": {"title": "时序特征", "inputs": ["in"], "outputs": ["out"]}},
+    {"op": "node.create", "bind": "$stats", "type": "core.block",
+     "params": {"title": "统计特征", "inputs": ["in"], "outputs": ["out"]}},
+    {"op": "node.create", "bind": "$merge", "type": "core.operator",
+     "params": {"kind": "concat", "inputCount": 2, "title": "拼接"}},
+    {"op": "node.create", "bind": "$target", "type": "core.block",
+     "params": {"title": "预测值", "inputs": ["in"], "outputs": []}},
+    {"op": "edge.connect", "from": ["$source", "out"], "to": ["$temporal", "in"]},
+    {"op": "edge.connect", "from": ["$source", "out"], "to": ["$stats", "in"]},
+    {"op": "edge.connect", "from": ["$temporal", "out"], "to": ["$merge", "in1"]},
+    {"op": "edge.connect", "from": ["$stats", "out"], "to": ["$merge", "in2"]},
+    {"op": "edge.connect", "from": ["$merge", "out"], "to": ["$target", "in"]},
+    {"op": "layout.reflow",
+     "targetIds": ["$source", "$temporal", "$stats", "$merge", "$target"],
+     "direction": "right", "sameColumn": [["$temporal", "$stats"]], "preserveManual": true}
+  ],
+  "checks": ["geometry", "ports", "bounds", "fonts"]
+}

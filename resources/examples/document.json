@@ -1,0 +1,28 @@
+{
+  "format": "scidraw",
+  "schemaVersion": 1,
+  "documentId": "doc-7",
+  "revision": 41,
+  "title": "采样区间示意",
+  "boards": [
+    {"id": "b1", "widthMm": 156, "heightMm": 96, "profile": "manuscript-156"}
+  ],
+  "nodes": [
+    {
+      "id": "n12",
+      "boardId": "b1",
+      "parentId": null,
+      "type": "org.example.geology@1.0.0/sample-strip",
+      "name": "采样带",
+      "params": {"count": 25, "highlight": 12},
+      "frameMm": {"x": 40.5, "y": 45, "w": 75, "h": 6},
+      "rotationDeg": 0,
+      "locks": {"position": true, "params": false, "style": false},
+      "styleRef": "paper",
+      "overrides": {},
+      "snapshotRef": "snapshots/n12.json"
+    }
+  ],
+  "edges": [],
+  "order": ["n12"]
+}

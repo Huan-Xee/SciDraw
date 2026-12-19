@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="156mm" height="48mm" viewBox="0 0 156 48" stroke-linejoin="round" stroke-linecap="butt">
+<rect width="156" height="48" fill="#FFFFFF"/>
+<path d="M34 24L56 24" id="part-0" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M56 24L54 23L54 25Z" id="part-1" fill="#253653"/>
+<rect x="16.25" y="12.25" width="17.5" height="23.5" rx="0" ry="0" id="part-2" fill="#F3F4F4" stroke="#27323B" stroke-width="0.3"/>
+<path d="M16.4 19L22 21L28 18L33.6 20L33.6 27L26 29L16.4 26Z" id="part-3" fill="#B9CCD6"/>
+<path d="M16.4 19L22 21L28 18L33.6 20M16.4 26L26 29L33.6 27" id="part-4" fill="none" stroke="#27323B" stroke-width="0.25"/>
+<path d="M18 15L22 15M25 16L30 16M19 31L24 31M27 33L32 33" id="part-5" fill="none" stroke="#687782" stroke-width="0.3"/>
+<rect x="56.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-6" fill="#CEDBE8"/>
+<rect x="59.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-7" fill="#CEDBE8"/>
+<rect x="62.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-8" fill="#CEDBE8"/>
+<rect x="65.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-9" fill="#CEDBE8"/>
+<rect x="68.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-10" fill="#CEDBE8"/>
+<rect x="71.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-11" fill="#CEDBE8"/>
+<rect x="74.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-12" fill="#CEDBE8"/>
+<rect x="77.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-13" fill="#CEDBE8"/>
+<rect x="80.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-14" fill="#CEDBE8"/>
+<rect x="83.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-15" fill="#CEDBE8"/>
+<rect x="86.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-16" fill="#CEDBE8"/>
+<rect x="89.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-17" fill="#CEDBE8"/>
+<rect x="92.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-18" fill="#CEDBE8"/>
+<rect x="95.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-19" fill="#215B9C"/>
+<rect x="98.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-20" fill="#215B9C"/>
+<rect x="101.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-21" fill="#215B9C"/>
+<rect x="104.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-22" fill="#215B9C"/>
+<rect x="107.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-23" fill="#215B9C"/>
+<rect x="110.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-24" fill="#215B9C"/>
+<rect x="113.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-25" fill="#215B9C"/>
+<rect x="116.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-26" fill="#215B9C"/>
+<rect x="119.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-27" fill="#215B9C"/>
+<rect x="122.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-28" fill="#215B9C"/>
+<rect x="125.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-29" fill="#215B9C"/>
+<rect x="128.15" y="21" width="2.7" height="6" rx="0" ry="0" id="part-30" fill="#215B9C"/>
+</svg>

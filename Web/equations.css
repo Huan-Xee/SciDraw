@@ -1,0 +1,107 @@
+#dialog:has(.equation-editor) {
+  width: min(560px, 92vw);
+  padding: 23px 25px;
+}
+#dialog:has(.equation-editor) .body {
+  margin-top: 12px;
+}
+#dialog:has(.equation-editor) #problem {
+  overflow-wrap: anywhere;
+  max-height: 72px;
+  overflow: auto;
+}
+.equation-editor {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#dialog label.tex-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#dialog .tex-size input {
+  width: 74px;
+  margin: 0;
+  height: 28px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+#tex-source {
+  font:
+    13px/1.6 'SF Mono',
+    Menlo,
+    monospace;
+  min-height: 86px;
+  resize: vertical;
+  color: var(--fg);
+  background: var(--muted);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#tex-source:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: -1px;
+}
+.tex-templates {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+.tex-templates button {
+  flex: 1 0 auto;
+  padding-inline: 8px;
+  height: 26px;
+  background: var(--muted);
+  font-size: 12px;
+  color: var(--blue);
+}
+.tex-templates button:hover {
+  background: var(--tint);
+}
+#tex-preview {
+  height: clamp(90px, 18vh, 150px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px 22px;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+}
+#tex-preview svg {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  fill: #253653;
+  overflow: visible;
+}
+#tex-metrics,
+#tex-note {
+  color: var(--soft);
+}
+#tex-note {
+  font-size: 11.5px;
+}
+@media (max-height: 650px) {
+  #dialog:has(.equation-editor) {
+    padding-block: 17px;
+  }
+  #dialog:has(.equation-editor) .foot {
+    margin-top: 12px;
+  }
+  .equation-editor {
+    gap: 8px;
+  }
+  #tex-source {
+    height: 84px;
+  }
+}

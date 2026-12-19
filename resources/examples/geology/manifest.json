@@ -1,0 +1,36 @@
+{
+  "id": "org.example.geology",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minAppVersion": "0.1.0",
+  "name": "地学插图示例",
+  "author": "Example",
+  "license": "LicenseRef-Demo",
+  "rights": {"snapshot": true, "shareSnapshot": true, "export": true},
+  "permissions": [],
+  "contributes": [
+    {
+      "kind": "illustration",
+      "id": "strata",
+      "label": "地层示意",
+      "tags": ["地层", "剖面", "strata"],
+      "src": "icons/strata.svg",
+      "sizeMm": [18, 24],
+      "ports": [{"id": "out", "direction": "out", "at": [1, 0.5]}]
+    },
+    {
+      "kind": "component",
+      "id": "sample-strip",
+      "label": "采样带",
+      "tags": ["采样", "区间", "sampling"],
+      "src": "components/sample-strip.json"
+    },
+    {
+      "kind": "template",
+      "id": "sampling",
+      "label": "地层与采样区间",
+      "tags": ["取样", "采样", "地学"],
+      "src": "templates/sampling.json"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="40mm" viewBox="10 0 160 80">
+  <title>可编辑示意图</title>
+  <style>.wave { fill: none; stroke: #369; stroke-width: 0.8 }</style>
+  <defs>
+    <circle id="sample" cx="8" cy="8" r="4" fill="rgb(255,0,85)"/>
+  </defs>
+  <g transform="translate(20 10) scale(1.5)">
+    <use href="#sample" x="2" y="0"/>
+    <path class="wave" d="M2 20h5v-2l5 2c1-3 2-3 4 0s3 4 5 0q3-4 6 0t6 0a4 2 45 0 1 12 0"/>
+    <text x="40" y="12" font-size="6" fill="#182838">A &amp; B &#x3B1;</text>
+  </g>
+  <polygon points="60 55,80 55,70 75" fill="teal"/>
+  <rect x="90" y="50" width="40" height="20" fill="none" stroke="blue" transform="rotate(3 110 60)"/>
+</svg>

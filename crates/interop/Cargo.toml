@@ -1,0 +1,20 @@
+[package]
+name = "scidraw-interop"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+base64 = "0.23"
+flate2 = "1"
+percent-encoding = "2"
+quick-xml = "0.42"
+scidraw-geometry = { path = "../geometry" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+scidraw-document = { path = "../document" }
+scidraw-storage = { path = "../storage" }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+scidraw-rendering = { path = "../rendering" }

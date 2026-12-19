@@ -1,0 +1,83 @@
+/* Shared by the property inspector and the arrange dialog on compact screens. */
+.arrange-tools,
+.arrange-unit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.arrange-tools {
+  gap: 15px;
+}
+.arrange-unit + .arrange-unit {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.arrange-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 3px;
+  background: var(--muted);
+  border-radius: 8px;
+}
+.arrange-bar button,
+.arrange-scale button {
+  height: 29px;
+  gap: 5px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.arrange-bar button:enabled:hover {
+  box-shadow: var(--shadow);
+  background: var(--paper);
+  color: var(--blue);
+}
+.arrange-bar button:enabled:active {
+  background: var(--tint);
+  box-shadow: none;
+}
+.arrange-unit .spread {
+  gap: 4px;
+}
+.arrange-unit small {
+  font-size: 11px;
+}
+.arrange-align button {
+  color: var(--soft);
+}
+.arrange-scale {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.arrange-scale > div {
+  position: relative;
+}
+.arrange-scale input[data-arrange-scale] {
+  margin-top: 0;
+  padding-right: 22px;
+  text-align: right;
+}
+.arrange-scale span {
+  color: var(--soft);
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.arrange-scale button {
+  padding: 0 10px;
+  color: var(--blue);
+  background: var(--tint);
+  font-weight: 500;
+}
+.arrange-scale button:hover {
+  color: white;
+  background: #285fda;
+}
+#dialog:has(.arrange-tools) {
+  width: 362px;
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="180mm" height="120mm" viewBox="0 0 180 120" stroke-linejoin="round" stroke-linecap="butt">
+<rect width="180" height="120" fill="#FFFFFF"/>
+<rect x="34.2" y="23.7" width="21.6" height="12.6" rx="0" ry="0" id="part-0" fill="#EDF3FA" stroke="#215B9C" stroke-width="0.32"/>
+<rect x="124.2" y="23.7" width="21.6" height="12.6" rx="0" ry="0" id="part-1" fill="#EDF3FA" stroke="#215B9C" stroke-width="0.32"/>
+<rect x="34.2" y="83.7" width="21.6" height="12.6" rx="0" ry="0" id="part-2" fill="#EDF3FA" stroke="#215B9C" stroke-width="0.32"/>
+</svg>

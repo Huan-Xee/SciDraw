@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:scidraw:error:1",
+  "title": "SciDraw v1 业务操作拒绝回执",
+  "type": "object",
+  "required": ["status", "code", "committed"],
+  "properties": {
+    "status": {"const": "rejected"},
+    "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+    "committed": {"const": false},
+    "message": {"type": "string"},
+    "requestId": {"type": "string", "minLength": 1},
+    "documentId": {"type": "string", "minLength": 1},
+    "baseRevision": {"type": "integer", "minimum": 0},
+    "currentRevision": {"type": "integer", "minimum": 0},
+    "changedIds": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "objectId": {"type": "string"},
+    "opIndex": {"type": "integer", "minimum": 0, "maximum": 199},
+    "nextTool": {"type": "string", "pattern": "^scidraw_[a-z]+$"}
+  },
+  "additionalProperties": false
+}

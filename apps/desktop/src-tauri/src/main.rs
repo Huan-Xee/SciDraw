@@ -1,0 +1,253 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod desktop;
+mod diagram;
+mod legacy;
+mod menu;
+mod paper;
+mod platform;
+#[cfg(debug_assertions)]
+mod qa;
+mod stencils;
+mod versions;
+mod workspace;
+use desktop::Desktop;
+use scidraw_storage as storage;
+use serde_json::{json, Value};
+use std::{path::PathBuf, sync::Mutex, time::Duration};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
+type Res<T> = Result<T, String>;
+type Host = Mutex<Desktop>;
+
+fn send_event(app: &AppHandle, kind: &str, data: &Value) -> Res<()> {
+    // Borrow the snapshot instead of cloning it and all of its stencil data.
+    #[derive(Clone, serde::Serialize)]
+    struct Event<'a> {
+        kind: &'a str,
+        data: &'a Value,
+    }
+    app.emit_to("main", "scidraw:event", Event { kind, data })
+        .map_err(|e| e.to_string())
+}
+fn emit(app: &AppHandle, kind: &str, data: Value) {
+    if let Err(err) = send_event(app, kind, &data) {
+        eprintln!("SciDraw {kind}: {err}");
+    }
+}
+fn with_host(app: &AppHandle, run: impl FnOnce(&mut Desktop) -> Res<()>) -> Res<()> {
+    // AppKit can re-enter the main loop during a modal panel. Reject nested
+    // callbacks on that thread, but enqueue normal edits behind an Agent write.
+    thread_local! {static IN_CALL:std::cell::Cell<bool>=const {std::cell::Cell::new(false)};}
+    struct CallGuard;
+    impl Drop for CallGuard {
+        fn drop(&mut self) {
+            IN_CALL.set(false);
+        }
+    }
+    if IN_CALL.replace(true) {
+        return Err("请先完成当前对话框。".into());
+    }
+    let _guard = CallGuard;
+    let state = app.try_state::<Host>().ok_or("工作台还未完成初始化。")?;
+    let mut host = state
+        .lock()
+        .map_err(|_| "工作台异常，请重新打开应用并恢复图稿。")?;
+    run(&mut host).inspect_err(|_| {
+        let _ = host.publish(app, "state");
+    })
+}
+fn report(app: &AppHandle, r: Res<()>) {
+    if let Err(e) = r {
+        emit(app, "error", json!(e))
+    }
+}
+
+#[tauri::command]
+fn dispatch(app: AppHandle, window: tauri::WebviewWindow, message: Value) -> Res<()> {
+    if window.label() != "main" {
+        return Err("无效窗口。".into());
+    }
+    with_host(&app, |host| host.dispatch(&app, message))
+}
+
+#[tauri::command]
+fn workshop(app: AppHandle, window: tauri::WebviewWindow, request: Value) -> Res<Value> {
+    if window.label() != "main" {
+        return Err("无效窗口。".into());
+    }
+    let mut result = Value::Null;
+    with_host(&app, |host| {
+        result = host.workshop(request)?;
+        Ok(())
+    })?;
+    Ok(result)
+}
+#[tauri::command]
+async fn draw_model(
+    window: tauri::WebviewWindow,
+    port: u16,
+    model: String,
+    prompt: String,
+) -> Res<String> {
+    if window.label() != "main" {
+        return Err("无效窗口。".into());
+    }
+    paper::generate(port, model, prompt).await
+}
+#[tauri::command]
+fn stencil_thumbnails(window: tauri::WebviewWindow, keys: Vec<String>) -> Res<Vec<String>> {
+    if window.label() != "main" {
+        return Err("无效窗口。".into());
+    }
+    stencils::thumbnails(&keys)
+}
+
+fn open_file(app: &AppHandle, path: PathBuf) {
+    if workspace::is_project(&path) || workspace::is_pack(&path) {
+        report(app, with_host(app, |host| host.open(app, &path)));
+    }
+}
+fn start() -> Res<()> {
+    let testing = false;
+    #[cfg(debug_assertions)]
+    let testing = testing || qa::requested();
+    let root = if testing {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        std::env::set_var("SCIDRAW_BRIDGE_INSTANCE", format!("gui-{}", &id[..16]));
+        let folder = std::env::temp_dir().join(format!("scidraw-qa-{id}"));
+        eprintln!("SciDraw QA {}", folder.display());
+        folder
+    } else {
+        PathBuf::from(std::env::var_os("HOME").ok_or("无法定位用户主目录")?)
+            .join("Library/Application Support/SciDraw")
+    };
+    let work = workspace::Workspace::new(&root)?;
+    let prefs = menu::Prefs::load(testing);
+    let app = tauri::Builder::default()
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            let checks = menu::install(&handle, &prefs)?;
+            let host = Desktop::new(work, prefs, checks, testing);
+            app.manage(Mutex::new(host));
+            let mut config = app.config().app.windows[0].clone();
+            #[cfg(debug_assertions)]
+            if testing {
+                // Synthetic pointer events do not need the user's keyboard.
+                // Keep the independent QA workspace behind normal windows.
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                config.focus = false;
+                config.focusable = false;
+                config.always_on_bottom = true;
+            }
+            if let Some(monitor) = app.primary_monitor()? {
+                let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
+                config.width = config.width.min((size.width - 32.).max(830.));
+                config.height = config.height.min((size.height - 95.).max(560.));
+            }
+            let window = WebviewWindowBuilder::from_config(app, &config)?
+                .on_navigation(|url| {
+                    let bundled = url.scheme() == "tauri" && url.host_str() == Some("localhost");
+                    let dev = cfg!(not(feature = "custom-protocol"))
+                        && url.origin().ascii_serialization() == "http://127.0.0.1:1420";
+                    (bundled || dev) && matches!(url.path(), "" | "/" | "/index.html")
+                })
+                .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+                .build()?;
+            window.show()?;
+            if !testing {
+                window.set_focus()?;
+            }
+            #[cfg(debug_assertions)]
+            if testing {
+                qa::watch(&handle);
+            }
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_secs(30));
+                let a = handle.clone();
+                if handle
+                    .run_on_main_thread(move || {
+                        let _ = with_host(&a, |host| {
+                            if host.bridge.is_some() {
+                                host.publish(&a, "tick")
+                            } else {
+                                Ok(())
+                            }
+                        });
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            dispatch,
+            stencil_thumbnails,
+            workshop,
+            draw_model
+        ])
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            report(app, with_host(app, |host| host.menu(app, id)));
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                window.app_handle().exit(0)
+            }
+        })
+        .build(tauri::generate_context!())
+        .map_err(|e| e.to_string())?;
+    // Finder can deliver the first open event before setup registers Host.
+    // The one-window editor keeps the last requested project just as it does
+    // while the WebView is loading. Desktop::ready handles recovery first.
+    let mut launch_file = None;
+    app.run(move |app, event| match event {
+        RunEvent::Ready => {
+            if let Some(path) = launch_file.take() {
+                open_file(app, path)
+            }
+        }
+        RunEvent::Opened { urls } => {
+            for path in urls.into_iter().filter_map(|url| url.to_file_path().ok()) {
+                if app.try_state::<Host>().is_some() {
+                    open_file(app, path)
+                } else if workspace::is_project(&path) || workspace::is_pack(&path) {
+                    launch_file = Some(path)
+                }
+            }
+        }
+        RunEvent::ExitRequested { api, .. } => {
+            let mut allow = false;
+            let result = with_host(app, |host| {
+                if host.confirm_replace(app)? {
+                    host.bridge.take();
+                    if host.ready {
+                        host.work.clear_recovery()
+                    }
+                    allow = true;
+                }
+                Ok(())
+            });
+            if !allow {
+                api.prevent_exit();
+                report(app, result)
+            }
+        }
+        _ => {}
+    });
+    Ok(())
+}
+
+fn main() {
+    if let Err(error) = start() {
+        eprintln!("SciDraw: {error}");
+        if !cfg!(debug_assertions) {
+            let _ = platform::invoke(
+                "alert",
+                json!({"title":"SciDraw 无法启动","detail":error,"buttons":["关闭"]}),
+            );
+        }
+        std::process::exit(1)
+    }
+}

@@ -1,0 +1,117 @@
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling bitflags v2.13.2
+   Compiling digest v0.10.7
+   Compiling scidraw-geometry v0.8.0 (SciDraw/crates/geometry)
+   Compiling uuid v1.29.3
+   Compiling png v0.18.1
+   Compiling sha2 v0.10.9
+   Compiling scidraw-archive v0.8.0 (SciDraw/crates/archive)
+   Compiling scidraw-rendering v0.8.0 (SciDraw/crates/rendering)
+   Compiling scidraw-storage v0.8.0 (SciDraw/crates/storage)
+   Compiling scidraw-document v0.8.0 (SciDraw/crates/document)
+   Compiling scidraw-interop v0.8.0 (SciDraw/crates/interop)
+   Compiling scidraw-packages v0.8.0 (SciDraw/crates/packages)
+    Finished `release` profile [optimized] target(s) in 19.30s
+     Running tests/arrange.rs (target/release/build/scidraw-document/c2208e8d3b86ba8e/out/arrange-c2208e8d3b86ba8e)
+
+running 9 tests
+test mixed_size_demo_can_be_rearranged_without_resizing_any_object ... ok
+test malformed_forests_reject_without_replacing_the_current_drawing ... ok
+test whole_selection_scale_respects_style_locks_and_moves_text_with_its_group ... ok
+test graph_layout_follows_connections_and_cycles_use_a_grid ... ok
+test position_and_connection_locks_keep_the_whole_edit_atomic ... ok
+test group_move_scale_and_deep_duplicate_keep_manual_routes_and_membership ... ok
+test group_only_changes_survive_history_and_archives ... ok
+test alignment_and_distributions_respect_sizes_and_selection_order ... ok
+test detached_components_keep_snapshots_and_fixed_dimensions ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/equations.rs (target/release/build/scidraw-document/7bc54511b26a191e/out/equations-7bc54511b26a191e)
+
+running 3 tests
+test legacy_text_changes_invalidate_geometry_but_errors_keep_the_original ... ok
+test reopening_a_scaled_equation_keeps_its_frame_and_allows_actual_point_size_edits ... ok
+test equation_survives_archive_and_edit_as_one_undoable_transaction ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pages.rs (target/release/build/scidraw-document/fb761b73688ada4d/out/pages-fb761b73688ada4d)
+
+running 8 tests
+test generated_copy_names_fit_the_limit_and_distinguish_repeated_duplicates ... ok
+test agent_cannot_edit_page_metadata_or_follow_a_page_switch ... ok
+test invalid_inactive_content_never_replaces_the_open_document ... ok
+test failed_page_operations_or_journals_leave_navigation_and_redo_intact ... ok
+test selection_and_content_are_page_local_but_history_and_saves_are_global ... ok
+test duplication_rekeys_snapshot_refs_groups_and_links_without_touching_content ... ok
+test nested_group_and_guide_references_survive_duplicate_reorder_and_restore ... ok
+test fifty_deltas_round_trip_and_a_new_branch_clears_redo ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/publication.rs (target/release/build/scidraw-document/1e2e9dc406cc756b/out/publication-1e2e9dc406cc756b)
+
+running 7 tests
+test palette_assigns_colors_in_order_skipping_locks_and_unsuitable_targets ... ok
+test reverse_edges_and_flush_frames_follow_the_target_paper ... ok
+test paper_changes_only_dimensions_while_reflow_preserves_shapes_and_font_sizes ... ok
+test draft_preview_scales_the_complete_figure_without_history_or_journal_writes ... ok
+test multi_sheet_import_rekeys_all_references_and_undo_restores_the_original_book ... ok
+test import_rejects_every_sheet_if_any_is_invalid ... ok
+test regular_shapes_and_text_round_trip_through_print_scale_and_reopen ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/scenes.rs (target/release/build/scidraw-document/df42de34ae2ea070/out/scenes-df42de34ae2ea070)
+
+running 4 tests
+test invalid_graph_constraints_and_locked_deletes_roll_back_all_operations ... ok
+test dependency_order_overrides_input_order_and_preserves_bends ... ok
+test legacy_archives_and_journals_keep_content_when_saved_in_current_format ... ok
+test bundled_projects_match_reference_scenes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/roundtrip.rs (target/release/build/scidraw-interop/1955a6d4c5c0c40c/out/roundtrip-1955a6d4c5c0c40c)
+
+running 7 tests
+test raw_and_compressed_models ... ok
+test svg_curves_units_transforms_text_and_local_references ... ok
+test rejects_invalid_or_active_content_and_unbounded_inputs ... ok
+test drawio_multiple_pages_groups_labels_and_waypoints ... ok
+test custom_port_names_survive_drawio ... ok
+test obstacle_routing_and_unbound_lines_are_explicit ... ok
+test svg_generated_by_scidraw_remains_editable ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/studio.rs (target/release/build/scidraw-packages/604ec44b7db622d4/out/studio-604ec44b7db622d4)
+
+running 7 tests
+test invalid_metadata_and_changed_selection_are_rejected ... ok
+test local_pack_keeps_only_the_selection_and_preserves_editable_resources ... ok
+test cropped_connectors_resolve_plugin_ports_without_unselected_obstacles ... ok
+test vector_and_typeset_math_remain_editable_and_validate_their_contents ... ok
+test two_insertions_are_independent_and_each_undo_is_atomic ... ok
+test ids_are_stable_for_remapping_and_distinct_for_different_content ... ok
+test reject_bad_fragments_even_with_correct_checksums ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/export.rs (target/release/build/scidraw-rendering/e3930e43a6400cab/out/export-e3930e43a6400cab)
+
+running 9 tests
+test plugin_path_rewrite ... ok
+test plugin_does_not_accept_scripts_curves_or_external_content ... ok
+test bezier_bounds_fill_and_repeated_path_commands ... ok
+test preflight_reports_positions_and_deduplicates ... ok
+test static_svg_size_escaping_and_ids ... ok
+test malformed_shapes_color_glyphs_and_resource_budgets ... ok
+test vector_pdf_and_font_embedding ... ok
+test handoff_matches_swift_reference ... ok
+test png_origin_transparency_and_scale ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+

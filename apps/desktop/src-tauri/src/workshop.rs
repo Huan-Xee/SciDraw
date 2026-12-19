@@ -1,0 +1,162 @@
+use super::*;
+
+fn measured_scene(doc: &Value) -> Res<Value> {
+    let mut scene = scidraw_geometry::scene(doc).map_err(|e| {
+        e["message"]
+            .as_str()
+            .unwrap_or("无法测量当前图稿")
+            .to_owned()
+    })?;
+    scene["boardId"] = doc["boards"][0]["id"].clone();
+    let formulas = doc["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|n| {
+            n["type"] == "core.math"
+                && n["params"]["tex"]["paths"]
+                    .as_array()
+                    .is_some_and(|p| !p.is_empty())
+        })
+        .map(|n| json!({"id":n["id"], "size":n["overrides"]["size"].as_f64().unwrap_or(8.)}))
+        .collect::<Vec<_>>();
+    scene["formulaOutlines"] = json!(formulas);
+    Ok(scene)
+}
+fn preview(doc: &Value) -> Res<Value> {
+    let scene = measured_scene(doc)?;
+    let stats = scidraw_rendering::print_metrics(&scene)?;
+    let bytes = scidraw_rendering::render(&scene, "svg", 300)?;
+    let svg = String::from_utf8(bytes).map_err(|_| "无法生成预览。")?;
+    Ok(json!({"svg":svg,"metrics":stats,"width":scene["width"],"height":scene["height"]}))
+}
+
+impl Desktop {
+    pub(super) fn create_template(&mut self, app: &AppHandle, m: &Value) -> Res<()> {
+        let state = self.work.call(json!({"action":"state"}))?;
+        if state["selected"] != m["ids"]
+            || state["doc"]["revision"] != m["revision"]
+            || m["pageId"] != self.work.active_page_id()
+        {
+            return Err("选区或画板已变化，请重新创建。".into());
+        }
+        let data = scidraw_packages::create_template(&state["doc"], &m["ids"], &m["spec"])?;
+        match m["mode"].as_str() {
+            Some("install") => {
+                self.work.install(&data)?;
+                self.publish(app, "installed")?;
+                emit(app, "toast", json!("模板已添加，可从组件库反复拖入。"));
+            }
+            Some("export") if !self.testing => {
+                let name = m["spec"]["name"]
+                    .as_str()
+                    .unwrap_or("模板")
+                    .chars()
+                    .take(56)
+                    .collect::<String>()
+                    .replace(['/', ':'], "-");
+                if let Some(p) = invoke(
+                    "destination",
+                    json!({"ext":"scidrawpack","name":format!("{name}.scidrawpack")}),
+                )?
+                .as_str()
+                {
+                    let path = Path::new(p);
+                    storage::save(path, &data, storage::existing(path)?.as_deref())?;
+                    emit(app, "toast", json!(format!("已导出 {}", filename(path))));
+                }
+            }
+            _ => return Err("未知的模板操作。".into()),
+        }
+        Ok(())
+    }
+    pub(super) fn save_drawio(&mut self, app: &AppHandle) -> Res<()> {
+        let bytes = scidraw_interop::drawio(&self.work.doc())?;
+        if let Some(path) = self.destination("drawio")? {
+            storage::save(&path, &bytes, storage::existing(&path)?.as_deref())?;
+            emit(app, "exported", json!(filename(&path)));
+        }
+        Ok(())
+    }
+    pub fn workshop(&mut self, mut r: Value) -> Res<Value> {
+        if !self.ready
+            || r["pageId"] != self.work.active_page_id()
+            || r["revision"] != self.work.revision()
+            || r["documentId"] != self.work.active_document()["documentId"]
+        {
+            return Err("图稿已变化，请关闭面板后重试。".into());
+        }
+        let mut result = match r["kind"].as_str().unwrap_or_default() {
+            "versions" => return self.work.versions(),
+            "checkpoint" => {
+                let key = self
+                    .work
+                    .mark_version(r["name"].as_str().unwrap_or_default())?;
+                return Ok(json!({"key":key,"entries":self.work.versions()?}));
+            }
+            "versionPreview" => {
+                let doc = self
+                    .work
+                    .read_version(r["key"].as_str().ok_or("请选择版本")?)?;
+                let page = r["index"].as_u64().unwrap_or(0) as usize;
+                let sheets = doc["pages"]
+                    .as_array()
+                    .map(Vec::as_slice)
+                    .unwrap_or_default();
+                let names = sheets.iter().map(|p| p["name"].clone()).collect::<Vec<_>>();
+                let content = sheets
+                    .get(page)
+                    .and_then(|p| p.get("content"))
+                    .unwrap_or(&doc);
+                return Ok(json!({"title":doc["title"],"preview":preview(content)?,"pages":names}));
+            }
+            "styleSample" => return self.work.call(json!({"action":"styleSample","id":r["id"]})),
+            "panels" => scidraw_document::panels::compose(&self.work.doc(), &r["spec"])?,
+            "check" => {
+                let scene = measured_scene(self.work.active_document())?;
+                return scidraw_rendering::preflight(&scene, &r["profile"]);
+            }
+            "original" => return preview(self.work.active_document()),
+            "draft" => {
+                return preview(
+                    &self
+                        .work
+                        .call(json!({"action":"draft","ops":r["ops"].take()}))?,
+                )
+            }
+            "paper" if !self.testing => {
+                let Some(path) = choose("pdf")? else {
+                    return Ok(Value::Null);
+                };
+                return crate::paper::extract(&storage::read(&path)?);
+            }
+            "import" => {
+                let format = r["format"].as_str().unwrap_or("auto");
+                if let Some(source) = r["source"].as_str() {
+                    scidraw_interop::import(source.as_bytes(), format)?
+                } else if !self.testing && matches!(format, "svg" | "drawio" | "xml") {
+                    let Some(path) = choose(format)? else {
+                        return Ok(Value::Null);
+                    };
+                    scidraw_interop::import(&storage::read(&path)?, format)?
+                } else {
+                    return Err("请选择 SVG、draw.io 或 XML 图稿。".into());
+                }
+            }
+            "outline" => {
+                return crate::diagram::outline(
+                    r["text"].as_str().unwrap_or_default(),
+                    r["mode"].as_str().unwrap_or("flow"),
+                )
+                .map(Value::String)
+            }
+            "diagram" => crate::diagram::generate(
+                r["source"].as_str().unwrap_or_default(),
+                r["mode"].as_str().unwrap_or("flow"),
+            )?,
+            _ => return Err("无效的科研工具操作。".into()),
+        };
+        result["preview"] = preview(&result["pages"][0]["content"])?;
+        Ok(result)
+    }
+}

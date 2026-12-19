@@ -1,0 +1,465 @@
+//! SVG assembly for the editor. Shapes come from the same Rust primitives used
+//! for export. Only validated solid colours, numbers and escaped text enter
+//! attributes. Interaction handles are appended after all document objects.
+use super::*;
+use scidraw_geometry as g;
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Write,
+};
+
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn paint(v: &V) -> &str {
+    if g::color(v) {
+        text(v)
+    } else {
+        "none"
+    }
+}
+fn primitive(out: &mut String, p: &V) {
+    let (x, y, w, h) = (num(&p["x"]), num(&p["y"]), num(&p["w"]), num(&p["h"]));
+    let kind = text(&p["kind"]);
+    match kind {
+        "path" => write!(out, r#"<path d="{}""#, escape(text(&p["d"]))).unwrap(),
+        "text" => {
+            let size = num(&p["size"]);
+            let weight = p["weight"].as_f64().unwrap_or(400.);
+            let style = if p["italic"] == true {
+                "italic"
+            } else {
+                "normal"
+            };
+            let anchor = match text(&p["anchor"]) {
+                v @ ("middle" | "end") => v,
+                _ => "start",
+            };
+            write!(out,r#"<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" font-style="{style}" text-anchor="{anchor}""#).unwrap();
+        }
+        "ellipse" => write!(
+            out,
+            r#"<ellipse cx="{}" cy="{}" rx="{}" ry="{}""#,
+            x + w / 2.,
+            y + h / 2.,
+            w / 2.,
+            h / 2.
+        )
+        .unwrap(),
+        _ => write!(
+            out,
+            r#"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{}""#,
+            num(&p["r"])
+        )
+        .unwrap(),
+    }
+    write!(
+        out,
+        r#" fill="{}" stroke="{}" stroke-width="{}""#,
+        paint(&p["fill"]),
+        paint(&p["stroke"]),
+        p["sw"].as_f64().unwrap_or(0.25)
+    )
+    .unwrap();
+    if kind == "text" {
+        write!(out, ">{}</text>", escape(text(&p["text"]))).unwrap()
+    } else {
+        out.push_str("/>")
+    }
+}
+fn primitives(out: &mut String, parts: &V) {
+    for part in array(parts) {
+        primitive(out, part)
+    }
+}
+
+fn candidate(doc: &V) -> Result<V> {
+    let scene = g::scene(doc)?;
+    let mut html = format!(
+        r#"<svg aria-label="图稿预览" style="background:white;width:100%;max-height:235px;border:1px solid #dde3ec;margin-top:6px;font-family:Helvetica Neue,PingFang SC,sans-serif" viewBox="0 0 {} {}" stroke-linejoin="round">"#,
+        num(&scene["width"]),
+        num(&scene["height"])
+    );
+    primitives(&mut html, &scene["parts"]);
+    html.push_str("</svg>");
+    Ok(html.into())
+}
+
+fn thumb(c: &V) -> Result<V> {
+    let ty = text(&c["type"]);
+    if g::get(ty).is_some() {
+        return g::invoke("ShapeLibrary.thumb", json!([ty]));
+    }
+    if let Some(parts) = c["definition"].get("parts") {
+        let size = &c["sizeMm"];
+        let mut out = format!(
+            r#"<svg viewBox="-4 -2 {} {}">"#,
+            num(&size[0]) + 8.,
+            num(&size[1]) + 4.
+        );
+        primitives(&mut out, parts);
+        out.push_str("</svg>");
+        return Ok(out.into());
+    }
+    let k = ty.split('.').nth(1).unwrap_or_default();
+    let a = "#4770AF";
+    let b = "#D7E4FA";
+    let mut out = String::from(r#"<svg viewBox="0 0 51 34">"#);
+    if k == "matrix" {
+        for i in 0..3 {
+            let fill = if i == 2 { "#eaf2ff" } else { b };
+            write!(out,r#"<g transform="translate({},{})"><rect width="25" height="21" rx="1" fill="{fill}" stroke="{a}"/>"#,7+i*4,10-i*4).unwrap();
+            if i == 2 {
+                write!(
+                    out,
+                    r#"<path d="M8 0V21M17 0V21M0 7H25M0 14H25" stroke="{a}" stroke-width=".8"/>"#
+                )
+                .unwrap();
+            }
+            out.push_str("</g>");
+        }
+    } else if k == "strip" || (c["kind"] == "component" && c["definition"].is_object()) {
+        for i in 0..10 {
+            let fill = if i < 6 { "#acbede" } else { a };
+            write!(
+                out,
+                r#"<rect x="{}" y="10" width="4" height="14" rx=".5" fill="{fill}"/>"#,
+                1 + i * 5
+            )
+            .unwrap();
+        }
+        write!(
+            out,
+            r#"<path d="M31 8V5H50V8M1 26V29H50V26" stroke="{a}" fill="none"/>"#
+        )
+        .unwrap();
+    } else if c["kind"] == "template" {
+        write!(out,r#"<path d="M7 8H25V17H44M7 26H25V17" fill="none" stroke="{a}"/><rect x="1" y="3" width="15" height="10" rx="2" fill="{b}" stroke="{a}"/><rect x="1" y="21" width="15" height="10" rx="2" fill="{b}" stroke="{a}"/><rect x="32" y="12" width="15" height="10" rx="2" fill="{b}" stroke="{a}"/>"#).unwrap();
+    } else {
+        match k{
+            "block"=>write!(out,r#"<path d="M2 17H49" stroke="{a}"/><rect x="9" y="6" width="33" height="22" rx="3" stroke="{a}" fill="{b}"/><path d="M17 15H34M20 19H31" stroke="{a}"/>"#).unwrap(),
+            "operator"=>out.push_str(r##"<circle cx="25" cy="17" r="13" fill="#DBEFEA" stroke="#388573"/><path d="M19 17H31M25 11V23" stroke="#388573" stroke-width="1.7"/>"##),
+            "text"|"math"=>{
+                let (style,sample)=if k=="text"{("normal","Aa")}else{("italic","ƒx")};
+                write!(out,r#"<text x="25" y="25" font-size="25" fill="{a}" text-anchor="middle" font-family="Georgia" font-style="{style}">{sample}</text>"#).unwrap();
+            }
+            "ellipse"=>write!(out,r#"<ellipse cx="25" cy="17" rx="17" ry="12" fill="{b}" stroke="{a}"/>"#).unwrap(),
+            _=>write!(out,r#"<rect x="9" y="6" width="33" height="22" fill="{b}" stroke="{a}"/>"#).unwrap(),
+        }
+    }
+    out.push_str("</svg>");
+    Ok(out.into())
+}
+
+pub(super) fn zoom(unit: f64) -> Result<f64> {
+    if unit <= 0. || !unit.recip().is_finite() {
+        return Err(invalid("画布比例无效"));
+    }
+    Ok(1. / unit)
+}
+
+pub(super) fn edge_svg(
+    out: &mut String,
+    edge: &V,
+    route: &g::EdgeRoute,
+    selected: bool,
+    zoom: f64,
+) {
+    let id = escape(text(&edge["id"]));
+    let mut parts = route.parts(edge);
+    let stroke = num(&parts[0]["sw"]);
+    let path = escape(text(&parts[0]["d"]));
+    if selected {
+        if edge.get("color").is_some() || edge.get("strokePt").is_some() {
+            // Show the applied colour even while a painted link is selected.
+            // This highlight belongs only to the interactive canvas.
+            write!(out,r##"<path d="{path}" fill="none" stroke="#2765EC" stroke-opacity=".36" stroke-width="{}" pointer-events="none"/>"##,stroke+4.*zoom).unwrap();
+        } else {
+            parts[0]["stroke"] = "#2765EC".into();
+            parts[1]["fill"] = "#2765EC".into();
+        }
+    }
+    primitives(out, &parts);
+    let hit = (13. * zoom).max(stroke + 4. * zoom);
+    write!(out,r#"<path class="edge" data-id="{id}" d="{path}" fill="none" stroke="transparent" stroke-width="{hit}" aria-label="端口连线"/>"#).unwrap();
+}
+
+pub(super) fn edge_handles(handles: &mut String, edge: &V, route: &g::EdgeRoute, zoom: f64) {
+    let h = 4. * zoom;
+    let hit = format!(r#"data-id="{}""#, escape(text(&edge["id"])));
+    let mut knob = |[x, y]: [f64; 2], key: &str, attrs: &str| {
+        write!(handles,r##"<circle class="knob" {key} {attrs} cx="{x}" cy="{y}" r="{h}" stroke="#2765EC" stroke-width="{}" fill="white"/>"##,1.5*zoom).unwrap();
+    };
+    for point in route.endpoints() {
+        knob(point, "", "");
+    }
+    for (i, point) in array(&edge["points"]).iter().enumerate() {
+        knob(
+            [num(&point[0]), num(&point[1])],
+            &hit,
+            &format!(r#"data-point="{i}""#),
+        );
+    }
+}
+
+pub(super) fn node_svg(out: &mut String, n: &V) -> Result<()> {
+    let f = &n["frameMm"];
+    let (x, y, w, height) = (num(&f["x"]), num(&f["y"]), num(&f["w"]), num(&f["h"]));
+    write!(
+        out,
+        r#"<rect x="{x}" y="{y}" width="{w}" height="{height}" fill="transparent"/>"#
+    )
+    .unwrap();
+    primitives(out, &g::node_parts(n)?);
+    Ok(())
+}
+
+pub(super) fn node_handles(
+    handles: &mut String,
+    n: &V,
+    selected: bool,
+    zoom: f64,
+    active: bool,
+    from: &V,
+) -> Result<()> {
+    if !selected && !active {
+        return Ok(());
+    }
+    let h = 4. * zoom;
+    let f = &n["frameMm"];
+    let (x, y, w, height) = (num(&f["x"]), num(&f["y"]), num(&f["w"]), num(&f["h"]));
+    let hit = format!(r#"data-id="{}""#, escape(text(&n["id"])));
+    let locked = n["locks"]["position"] == true;
+    if selected && !active {
+        let pad = 3. * zoom;
+        let dash = if locked {
+            r#"stroke-dasharray="1 1""#
+        } else {
+            ""
+        };
+        write!(handles,r##"<rect x="{}" y="{}" width="{}" height="{}" fill="none" stroke="#286BEB" stroke-width="{}" pointer-events="none" {dash}/>"##,x-pad,y-pad,w+2.*pad,height+2.*pad,1.3*zoom).unwrap();
+        if !locked {
+            for i in 0..2 {
+                for j in 0..2 {
+                    let handle = if n["snapshot"].is_null() {
+                        let cursor = if i == j { "nwse" } else { "nesw" };
+                        format!(r#"data-resize="{i}{j}" style="cursor:{cursor}-resize""#)
+                    } else {
+                        String::new()
+                    };
+                    let px = x + if i == 1 { w + pad } else { -pad } - h * 0.8;
+                    let py = y + if j == 1 { height + pad } else { -pad } - h * 0.8;
+                    write!(handles,r##"<rect {hit} {handle} x="{px}" y="{py}" width="{}" height="{}" rx="{zoom}" fill="#fff" stroke="#286BEB" stroke-width="{}"/>"##,h*1.6,h*1.6,zoom*1.25).unwrap();
+                }
+            }
+        }
+    }
+    if active {
+        for p in array(&g::ports(n)?) {
+            let dir = text(&p["direction"]);
+            let compatible = if from.is_array() {
+                dir != "out" && from[0] != n["id"]
+            } else {
+                dir != "in"
+            };
+            let point = g::endpoint(n, text(&p["id"]), dir)?;
+            let port = escape(text(&p["id"]));
+            let (fill, label) = if compatible {
+                ("#2A68EE", "可连接")
+            } else {
+                ("#BFCBDD", "方向不匹配")
+            };
+            write!(handles,r#"<circle data-port="{port}" {hit} data-ok="{compatible}" cx="{}" cy="{}" r="{}" fill="{fill}" stroke="white" stroke-width="{}"><title>{port} · {label}</title></circle>"#,num(&point[0]),num(&point[1]),h*1.55,zoom*1.8).unwrap();
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn draw(doc: &V, sel: &V, unit: f64, active: bool, from: &V) -> Result<V> {
+    let zoom = zoom(unit)?;
+    let board = &doc["boards"][0];
+    let nodes: HashMap<_, _> = array(&doc["nodes"])
+        .iter()
+        .map(|n| (text(&n["id"]), n))
+        .collect();
+    let selected: HashSet<_> = array(sel).iter().map(text).collect();
+    let mut html = String::from(r#"<g stroke-linejoin="round">"#);
+    let mut handles = String::new();
+
+    let paths = g::board_routes(doc)?;
+    for (edge, path) in array(&doc["edges"]).iter().zip(&paths) {
+        let id = text(&edge["id"]);
+        write!(html, r#"<g data-connector="{}">"#, escape(id)).unwrap();
+        edge_svg(&mut html, edge, path, selected.contains(id), zoom);
+        html.push_str("</g>");
+        if selected.contains(id) {
+            edge_handles(&mut handles, edge, path, zoom);
+        }
+    }
+    for key in array(&doc["order"]) {
+        let n = nodes
+            .get(text(key))
+            .ok_or_else(|| invalid("绘制顺序无效"))?;
+        let class = if n["locks"]["position"] == true {
+            "locked"
+        } else {
+            ""
+        };
+        write!(
+            html,
+            r#"<g data-id="{}" class="{class}" role="img" aria-label="{}">"#,
+            escape(text(key)),
+            escape(text(&n["name"]))
+        )
+        .unwrap();
+        node_svg(&mut html, n)?;
+        html.push_str("</g>");
+        node_handles(
+            &mut handles,
+            n,
+            selected.contains(text(key)),
+            zoom,
+            active,
+            from,
+        )?;
+    }
+    html.push_str(r#"<g data-grips="">"#);
+    html.push_str(&handles);
+    html.push_str("</g></g>");
+    let mut result = json!({"width":board["widthMm"],"height":board["heightMm"],"bounds":alignment::selection(doc,sel,false)});
+    result["markup"] = html.into();
+    Ok(result)
+}
+
+// Keep the inspector tied to the board primitives, including left-hand
+// accents in plugins and saved snapshots when the plugin is unavailable.
+fn strip_preview(args: &V) -> Result<V> {
+    let mut node = args[0].clone();
+    if args[2].is_object() {
+        node["params"] = args[2].clone();
+        if g::refresh(&mut node, &args[1]).is_err() {
+            return Ok(V::Null);
+        }
+    }
+    let params = &node["params"];
+    let count = num(&params["count"]) as usize;
+    let normal = count.saturating_sub(num(&params["highlight"]) as usize);
+    let parts = g::node_parts(&node)?;
+    let colors: Vec<_> = array(&parts)
+        .iter()
+        .filter(|p| p["kind"] == "rect")
+        .take(count)
+        .map(|p| paint(&p["fill"]))
+        .collect();
+    Ok(json!({"node":node,"normal":normal,"colors":colors}))
+}
+
+pub(super) fn invoke(tag: &str, args: &V) -> Result<V> {
+    match tag {
+        "strip" => strip_preview(args),
+        "draw" => draw(&args[0], &args[1], num(&args[2]), args[3] == true, &args[4]),
+        "candidate" => candidate(&args[0]),
+        "thumb" => thumb(&args[0]),
+        "primitive" => {
+            let mut out = String::new();
+            primitive(&mut out, &args[0]);
+            Ok(out.into())
+        }
+        _ => Err(invalid("绘图操作无效")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn board() -> V {
+        json!({
+            "boards":[{"widthMm":100,"heightMm":60}],
+            "nodes":[
+                {"id":"left","name":"A & B","type":"core.block","frameMm":{"x":5,"y":9,"w":20,"h":12},"params":{"title":"图 <1>"}},
+                {"id":"right","name":"B","type":"core.shape","frameMm":{"x":70,"y":9,"w":15,"h":12},"params":{"shape":"rect"},"locks":{"position":true}}
+            ],
+            "edges":[{"id":"link","from":["left","out"],"to":["right","in"],"points":[[50,18]]}],
+            "order":["left","right"]
+        })
+    }
+
+    #[test]
+    fn inspector_tracks_strip_preview_without_invalidating_committed_params() {
+        let node = json!({"type":"core.strip","frameMm":{"x":1,"y":2,"w":30,"h":4},
+            "overrides":{"accent":"#112233"},"params":{"count":25,"highlight":12}});
+        let tmp = invoke("strip", &json!([node,null,{"count":3,"highlight":1}])).unwrap();
+        assert_eq!(tmp["normal"], 2);
+        assert_eq!(tmp["colors"], json!([g::PALE, g::PALE, "#112233"]));
+        assert!(
+            invoke("strip", &json!([node,null,{"count":3,"highlight":4}]))
+                .unwrap()
+                .is_null()
+        );
+        assert_eq!(invoke("strip", &json!([node])).unwrap()["normal"], 13);
+    }
+
+    #[test]
+    fn real_geometry_and_selection_markup_are_separate() {
+        let doc = board();
+        let output = invoke(
+            "draw",
+            &json!([doc, ["left", "right", "link"], 4, false, null]),
+        )
+        .unwrap();
+        let markup = text(&output["markup"]);
+        assert_eq!(markup.matches("data-resize=").count(), 4);
+        assert_eq!(markup.matches("class=\"knob\"").count(), 3);
+        assert!(markup.contains(r#"data-id="link" data-point="0""#));
+        assert!(markup.contains(r#"class="edge" data-id="link""#));
+        assert!(markup.contains(r#"aria-label="A &amp; B""#));
+        assert!(markup.contains(r#"data-id="right" class="locked""#));
+        assert!(markup.contains(r#"data-resize="00" style="cursor:nwse-resize" x="3.45" y="7.45""#));
+        assert_eq!(num(&output["bounds"]["w"]), 80.);
+        let preview = candidate(&doc).unwrap();
+        assert!(text(&preview).contains(r#"viewBox="0 0 100 60""#));
+        assert!(text(&preview).contains("图 &lt;1&gt;"));
+        assert!(!text(&preview).contains("data-"));
+    }
+
+    #[test]
+    fn connecting_ports_shows_only_eligible_targets() {
+        let output = invoke(
+            "draw",
+            &json!([board(), ["left"], 2, true, ["left", "out"]]),
+        )
+        .unwrap();
+        let markup = text(&output["markup"]);
+        assert!(!markup.contains("data-resize"));
+        assert_eq!(markup.matches("data-port=").count(), 4);
+        assert_eq!(markup.matches(r#"data-ok="true""#).count(), 1);
+        assert!(markup.contains(r#"data-port="in" data-id="right" data-ok="true" cx="70" cy="15""#));
+    }
+
+    #[test]
+    fn no_raw_svg_or_external_paint_interpolation() {
+        let hostile = r#"<image href="https://invalid.test/"/>"#;
+        let p = json!({"kind":"text","text":hostile,"fill":"url(https://invalid.test/)","x":hostile,"anchor":hostile});
+        let out = invoke("primitive", &json!([p])).unwrap();
+        assert!(text(&out).contains("&lt;image href=&quot;"));
+        assert!(!text(&out).contains("url("));
+        assert!(!text(&out).contains("<image"));
+        let c = json!({"type":"test.pack@1.0.0/symbol","sizeMm":[20,40],"definition":{"parts":[{"kind":"path","d":hostile}]}});
+        let out = thumb(&c).unwrap();
+        assert!(text(&out).starts_with(r#"<svg viewBox="-4 -2 28 44">"#));
+        assert!(!text(&out).contains("<image"));
+    }
+}

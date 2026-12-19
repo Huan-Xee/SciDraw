@@ -1,0 +1,452 @@
+use crate::{
+    emit, legacy,
+    menu::{self, Checks, Prefs},
+    platform::{editor_closed, invoke},
+    send_event, stencils, storage,
+    workspace::{filename, is_pack, Workspace, GEO, PAPER},
+    Host, Res,
+};
+use scidraw_bridge::Bridge;
+use serde_json::{json, Value};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
+use tauri::{AppHandle, Manager};
+
+#[path = "workshop.rs"]
+mod workshop;
+pub struct Desktop {
+    pub work: Workspace,
+    prefs: Prefs,
+    checks: Checks,
+    pub ready: bool,
+    pub bridge: Option<Bridge>,
+    testing: bool,
+    waiting: Option<PathBuf>,
+    sent_stencils: BTreeSet<String>,
+    #[cfg(debug_assertions)]
+    pub driver: Option<u32>,
+}
+fn alert(title: &str, detail: &str, buttons: &[&str]) -> Res<i64> {
+    invoke(
+        "alert",
+        json!({"title":title,"detail":detail,"buttons":buttons}),
+    )?
+    .as_i64()
+    .ok_or("系统提示框无效。".into())
+}
+fn choose(ext: &str) -> Res<Option<PathBuf>> {
+    Ok(invoke("choose", json!({"ext":ext}))?
+        .as_str()
+        .map(PathBuf::from))
+}
+impl Desktop {
+    pub fn new(work: Workspace, prefs: Prefs, checks: Checks, testing: bool) -> Self {
+        Self {
+            work,
+            prefs,
+            checks,
+            testing,
+            ready: false,
+            bridge: None,
+            waiting: None,
+            sent_stencils: BTreeSet::new(),
+            #[cfg(debug_assertions)]
+            driver: None,
+        }
+    }
+    pub fn publish(&mut self, app: &AppHandle, kind: &str) -> Res<()> {
+        if !self.ready {
+            return Ok(());
+        }
+        let mut s = self.work.state()?;
+        s["snapEnabled"] = json!(self.prefs.smart);
+        s["gridPrefs"] = json!(self.prefs.grid);
+        s["shapePrefs"] = json!(self.prefs.shapes);
+        if let Some(win) = app.get_webview_window("main") {
+            let title = s["doc"]["title"].as_str().unwrap_or("未命名图稿");
+            let _ = win.set_title(&format!("{title}  —  SciDraw"));
+            let _ = invoke(
+                "edited",
+                json!({"dirty":self.work.dirty,"path":self.work.location}),
+            );
+        }
+        // Only this local WebView receives the artwork. The engine, project
+        // archive and CLI/MCP callbacks keep their original representations.
+        let next = stencils::attach(&mut s, &self.sent_stencils, kind == "reset")?;
+        send_event(app, kind, &s)?;
+        self.sent_stencils = next;
+        Ok(())
+    }
+    fn ready(&mut self, app: &AppHandle) -> Res<()> {
+        if !self.ready {
+            let (draft, problem) = self.work.startup_draft()?;
+            if let Some(msg) = problem {
+                alert("已保留损坏的恢复文件", &msg, &["继续"])?;
+            }
+            if let Some(doc) = draft {
+                let title = doc["title"].as_str().unwrap_or("未保存工程");
+                let info = format!(
+                    "{title} · 修订 {}\n恢复后会打开独立副本，原工程保持不变。",
+                    doc["revision"]
+                );
+                if alert("发现未保存的图稿", &info, &["恢复副本", "放弃恢复"])? == 0
+                {
+                    self.work.recover(doc)?
+                } else {
+                    self.work.clear_recovery()
+                }
+            } else {
+                let root = self.work.root().to_owned();
+                for draft in legacy::drafts(&root, editor_closed) {
+                    let title = draft.doc["title"].as_str().unwrap_or("未保存工程");
+                    let info = format!("{title}\n恢复后会打开独立副本，旧版的恢复记录将原样保留。");
+                    if alert("发现旧版未保存的图稿", &info, &["恢复副本", "暂不恢复"])? == 0
+                    {
+                        draft.restore(&mut self.work)?;
+                        break;
+                    }
+                }
+            }
+        } else {
+            self.work.call(json!({"action":"busy"}))?;
+        }
+        self.ready = true;
+        self.publish(app, "reset")?;
+        if let Some(path) = self.waiting.take() {
+            if !self.work.dirty || is_pack(&path) {
+                self.open(app, &path)?
+            }
+        }
+        #[cfg(debug_assertions)]
+        if self.testing {
+            crate::qa::run(app)?;
+        }
+        Ok(())
+    }
+    pub fn open(&mut self, app: &AppHandle, path: &Path) -> Res<()> {
+        if self.testing {
+            return Ok(());
+        }
+        if !self.ready {
+            self.waiting = Some(path.into());
+            return Ok(());
+        }
+        if is_pack(path) {
+            return self.confirm_install(app, &storage::read(path)?, &filename(path));
+        }
+        if self.confirm_replace(app)? {
+            self.work.open(path)?;
+            self.publish(app, "reset")?;
+        }
+        Ok(())
+    }
+    pub fn confirm_replace(&mut self, app: &AppHandle) -> Res<bool> {
+        if !self.work.dirty || self.testing {
+            return Ok(true);
+        }
+        match alert(
+            "保存对当前工程的修改？",
+            "关闭前可保存为可继续编辑的 .scidraw 工程。",
+            &["保存", "取消", "不保存"],
+        )? {
+            0 => self.save(app, false),
+            2 => Ok(true),
+            _ => Ok(false),
+        }
+    }
+    fn destination(&mut self, ext: &str) -> Res<Option<PathBuf>> {
+        if self.testing {
+            return Ok(None);
+        }
+        let state = self.work.state()?;
+        let mut name = state["doc"]["title"]
+            .as_str()
+            .unwrap_or("Figure")
+            .to_owned();
+        if !matches!(ext, "scidraw" | "drawio") {
+            if let Some(pages) = state["pages"].as_array().filter(|p| p.len() > 1) {
+                if let Some(page) = pages.iter().find(|p| p["id"] == state["activePage"]) {
+                    name.push_str(" - ");
+                    name.push_str(page["name"].as_str().unwrap_or("画板"));
+                }
+            }
+        }
+        let name = name.replace(['/', ':'], "-");
+        Ok(invoke(
+            "destination",
+            json!({"name":format!("{name}.{ext}"),"ext":ext}),
+        )?
+        .as_str()
+        .map(PathBuf::from))
+    }
+    fn save(&mut self, app: &AppHandle, copy: bool) -> Res<bool> {
+        let path = match self.work.save_location() {
+            Some(path) if !copy => Some(path.to_owned()),
+            _ => self.destination("scidraw")?,
+        };
+        let Some(path) = path else { return Ok(false) };
+        self.work.save(&path)?;
+        self.publish(app, "state")?;
+        let notice = match self.work.history_warning.take() {
+            Some(msg) => format!("已保存 {}。历史版本未完整记录，{msg}", filename(&path)),
+            None => format!("已保存 {}", filename(&path)),
+        };
+        emit(app, "toast", json!(notice));
+        Ok(true)
+    }
+    fn install(&mut self, app: &AppHandle, demo: bool, paper: bool) -> Res<()> {
+        let file;
+        let (data, file_name) = if demo {
+            if paper {
+                (PAPER, "paper-demo.scidrawpack".to_string())
+            } else {
+                (GEO, "geology.scidrawpack".to_string())
+            }
+        } else {
+            if self.testing {
+                return Ok(());
+            }
+            let Some(path) = choose("scidrawpack")? else {
+                return Ok(());
+            };
+            file = storage::read(&path)?;
+            (file.as_slice(), filename(&path))
+        };
+        self.confirm_install(app, data, &file_name)
+    }
+    fn confirm_install(&mut self, app: &AppHandle, data: &[u8], file_name: &str) -> Res<()> {
+        let p = Workspace::inspect(data)?;
+        let string = |k: &str| p[k].as_str().unwrap_or_default();
+        let name = string("name");
+        let items = p["contributes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c["label"].as_str())
+            .collect::<Vec<_>>()
+            .join("、");
+        let info=format!("{}\n作者自述  {} · {}\n{items}\n\n{file_name} · {} 字节\n来源未验证，无额外权限。允许快照、分享和导出。",
+            string("key"),string("author"),string("license"),data.len());
+        if self.testing || alert(&format!("安装「{name}」？"), &info, &["安装", "取消"])? == 0
+        {
+            self.work.install(data)?;
+            self.publish(app, "installed")?;
+            emit(app, "toast", json!(format!("已安装 {name}")));
+        }
+        Ok(())
+    }
+    fn set_bridge(&mut self, app: &AppHandle, on: bool) -> Res<()> {
+        if on && self.bridge.is_none() {
+            let app = app.clone();
+            self.bridge = Some(Bridge::start(move |client, tool, args| {
+                let state = app.state::<Host>();
+                let Ok(mut host) = state.try_lock() else {
+                    return json!({"status":"rejected","code":"BUSY","committed":false,"message":"工作台正忙，请重试。"});
+                };
+                #[cfg(debug_assertions)]
+                if host.testing
+                    && !host
+                        .driver
+                        .is_some_and(|pid| scidraw_bridge::is_test_client(&client, pid))
+                {
+                    return json!({"status":"rejected","code":"APP_UNAVAILABLE","committed":false});
+                }
+                let result = host
+                    .work
+                    .call(json!({"action":"remote","client":client,"tool":tool,"args":args}))
+                    .unwrap_or_else(
+                        |_| json!({"status":"rejected","code":"APP_UNAVAILABLE","committed":false}),
+                    );
+                drop(host);
+                let request = result["code"] == "PAIRING_REQUIRED";
+                if request || matches!(tool.as_str(), "change" | "undo" | "cancel") {
+                    let a = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        let _ = crate::with_host(&a, |h| {
+                            h.publish(&a, if request { "pair" } else { "state" })
+                        });
+                    });
+                }
+                result
+            })?);
+        } else if !on {
+            self.bridge.take();
+        }
+        self.work.call(json!({"action":"bridge","enabled":on}))?;
+        self.publish(app, "state")
+    }
+    pub fn menu(&mut self, app: &AppHandle, id: &str) -> Res<()> {
+        let message = match id {
+            "smart" => json!({"action":"snap","enabled":!self.prefs.smart}),
+            "rulers" | "visible" | "snap" => {
+                json!({"action":"gridPrefs",(id):json!(self.prefs.grid)[id]!=true})
+            }
+            _ if id.starts_with("step") => {
+                let i = id[4..].parse::<usize>().map_err(|_| "网格配置无效")?;
+                json!({"action":"gridPrefs","step":menu::STEPS.get(i).ok_or("网格配置无效")?})
+            }
+            _ => {
+                if self.ready {
+                    emit(app, "command", json!(id))
+                }
+                return Ok(());
+            }
+        };
+        self.dispatch(app, message)
+    }
+
+    pub fn dispatch(&mut self, app: &AppHandle, message: Value) -> Res<()> {
+        let action = message["action"].as_str().ok_or("未指定操作。")?;
+        if !self.ready && action != "ready" && !(self.testing && action == "__qa") {
+            return Err("工作台正在启动。".into());
+        }
+        let flag = |k: &str| message[k].as_bool().unwrap_or(false);
+        // A page switch does not increment the project revision. Ignore stale
+        // gestures and previews issued from a different page of that revision.
+        if message
+            .get("pageId")
+            .is_some_and(|id| id != self.work.active_page_id())
+        {
+            return Err("当前画板已切换，请重新操作。".into());
+        }
+        if message
+            .get("documentId")
+            .is_some_and(|id| id != &self.work.active_document()["documentId"])
+        {
+            return Err("工程已切换，请重新操作。".into());
+        }
+        match action {
+            "restoreVersion" => {
+                let rev = message["revision"].as_u64().ok_or("修订号缺失")?;
+                let page = message["pageId"].as_str().ok_or("缺少画板")?;
+                self.work.restore_version(
+                    message["key"].as_str().ok_or("请先选择版本")?,
+                    rev,
+                    page,
+                )?;
+                self.publish(app, "reset")?;
+                emit(
+                    app,
+                    "toast",
+                    json!("已恢复全部画板。可撤销，保存后才会写入工程。"),
+                );
+            }
+            "createTemplate" => self.create_template(app, &message)?,
+            "drawio" => self.save_drawio(app)?,
+            "ready" => self.ready(app)?,
+            "new" => {
+                if self.confirm_replace(app)? {
+                    self.work.blank(message)?;
+                    self.publish(app, "reset")?;
+                }
+            }
+            "open" => {
+                if !self.testing {
+                    if let Some(path) = choose("scidraw")? {
+                        self.open(app, &path)?
+                    }
+                }
+            }
+            "save" | "saveAs" => {
+                self.save(app, action == "saveAs")?;
+            }
+            "snap" => {
+                self.prefs.smart = message["enabled"].as_bool().ok_or("对齐开关无效")?;
+                self.prefs.remember()?;
+                self.checks.refresh(&self.prefs);
+                emit(app, "snapSetting", json!(self.prefs.smart));
+            }
+            "gridPrefs" => {
+                self.prefs.grid_patch(&message)?;
+                self.checks.refresh(&self.prefs);
+                emit(app, "gridSetting", json!(self.prefs.grid));
+            }
+            "favorite" => {
+                self.prefs
+                    .favorite(message["type"].as_str().ok_or("请输入图元标识")?)?;
+                emit(app, "shapePrefs", json!(self.prefs.shapes));
+            }
+            "install" => self.install(app, flag("demo"), flag("paper"))?,
+            "remove" => {
+                let key = message["key"].as_str().ok_or("插件标识无效。")?;
+                if !scidraw_packages::valid_key(key) {
+                    return Err("插件标识无效。".into());
+                }
+                if self.testing
+                    || alert(
+                        "卸载插件？",
+                        &format!("{key}\n已有实例保留图形快照，可随时重新安装原版本。"),
+                        &["取消", "卸载"],
+                    )? == 1
+                {
+                    self.work.remove(key)?;
+                    self.publish(app, "state")?;
+                }
+            }
+            "bridge" => self.set_bridge(app, flag("enabled"))?,
+            "doctor" => {
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    let text = match scidraw_bridge::doctor() {
+                        Ok(_) => "本机桥接可达，未读取图纸".into(),
+                        Err(err) => err,
+                    };
+                    emit(&app, "toast", json!(text));
+                });
+            }
+            "copyPaperPrompt" | "copy" => {
+                let (content, tip) = if action == "copy" {
+                    (json!({"mcpServers":{"scidraw":{"command":scidraw_bridge::cli_path()?,"args":["mcp","--stdio"]}}}).to_string(),"已复制 MCP 配置")
+                } else {
+                    (
+                        message["text"]
+                            .as_str()
+                            .filter(|s| !s.is_empty() && s.len() <= 65536)
+                            .ok_or("提示词为空或超出长度限制")?
+                            .to_owned(),
+                        "已复制完整提示词，可与论文一起发给 AI",
+                    )
+                };
+                invoke("clipboard", json!({"text":content,"testing":self.testing}))?;
+                emit(app, "toast", json!(tip));
+            }
+            "check" => {
+                let scene = self.work.call(json!({"action":"scene"}))?;
+                let issues = scidraw_rendering::check(&scene);
+                emit(
+                    app,
+                    "checks",
+                    json!({"issues":issues,"revision":self.work.revision(),"pageId":self.work.active_page_id(),"export":flag("export")}),
+                );
+            }
+            "export" => {
+                let format = message["format"].as_str().unwrap_or("pdf");
+                if !matches!(format, "pdf" | "svg" | "png") {
+                    return Err("请选择 SVG、PDF 或 PNG。".into());
+                }
+                let rev = message["revision"].as_u64().ok_or("请先检查图稿。")?;
+                if let Some(path) = self.destination(format)? {
+                    self.work
+                        .export(&path, format, message["ppi"].as_u64().unwrap_or(600), rev)?;
+                    emit(app, "exported", json!(filename(&path)));
+                }
+            }
+            "busy" => {
+                self.work.call(message)?;
+            }
+            "select" | "edit" | "page" | "undo" | "redo" | "allow" | "deny" | "decide" => {
+                self.work.call(message.clone())?;
+                if action == "edit" {
+                    self.prefs.recent(&message)?
+                }
+                self.publish(app, "state")?;
+            }
+            #[cfg(debug_assertions)]
+            "__qa" if self.testing => crate::qa::step(self, app, &message)?,
+            _ => return Err("此窗口没有执行该操作的权限。".into()),
+        }
+        Ok(())
+    }
+}

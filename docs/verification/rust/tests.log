@@ -1,0 +1,512 @@
+
+> @scidraw/desktop@0.4.0 test
+> npm run build && node --test tests/*.test.mjs
+
+
+> @scidraw/desktop@0.4.0 build
+> npm run typecheck && node scripts/prepare-canvas.mjs && vite build
+
+
+> @scidraw/desktop@0.4.0 typecheck
+> tsc --noEmit
+
+    Finished `release` profile [optimized] target(s) in 0.12s
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 39 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.46 kB │ gzip:  0.31 kB
+dist/assets/index-Bwex9OAy.css    0.48 kB │ gzip:  0.31 kB
+dist/assets/index-D0qCrNrX.js   234.98 kB │ gzip: 73.87 kB
+✓ built in 249ms
+✔ only Rust graphics and the DOM bindings enter the desktop build (1.996916ms)
+✔ Swift WebKit keeps its own handshake, toolbar, file commands and prompt (180.8955ms)
+✔ mounted desktop listens before ready, keeps controls in sync and serializes native actions (159.225083ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 544.653166
+✔ 不同尺寸图形可同时对齐两根轴的起边、中线、尾边和相邻边 (1.15075ms)
+✔ 画板边缘和中心可吸附，画板内的自由位置保持不变 (0.157333ms)
+✔ 各缩放倍率在距离 6 屏幕像素时吸附，越界后立即自由移动 (0.203417ms)
+✔ 关闭开关和临时绕过都返回原始位移，不留辅助线，再开启立即恢复 (0.059792ms)
+✔ 多选按外框中心吸附，所有可移动项共用一组平移量，排除锁定项 (0.3875ms)
+✔ 锁定对象仍可作为参照，移动与插入的预览均不改写工程或框坐标 (0.654625ms)
+✔ x 方向按实际边距居中，形状宽度不同仍保持两个 14 mm 间隔 (0.257959ms)
+✔ x 方向可在两端延续 18 mm 间隔，不吸附到其他行列的间距 (0.206334ms)
+✔ y 方向按实际边距居中，形状宽度不同仍保持两个 14 mm 间隔 (0.116292ms)
+✔ y 方向可在两端延续 18 mm 间隔，不吸附到其他行列的间距 (0.185334ms)
+✔ 仅选锁定或非节点对象时无吸附和预览位移 (0.088834ms)
+✔ 多个参照都在阈值内时选择最近值，不依赖参照顺序 (0.121709ms)
+✔ 即使框边更接近参照，也不能吸附到越过画板的位置 (0.10475ms)
+✔ 组合拖动逐轴应用智能与网格吸附，临时关闭后仍从原图计算 (4.09075ms)
+✔ 缩放四角时对角点固定，预览与提交的移位、尺寸一致 (0.782209ms)
+✔ 拖动已有折点、追加折点与无效索引在同一 WASM 实例中互不污染 (3.463708ms)
+✔ 单次预览只返回绘图和提交信息，与先拖动再绘图的结果一致 (1.399333ms)
+✔ 拖动遮挡连线路径时保留待校验的操作，移开后预览可恢复 (0.339833ms)
+✔ 向右框选要求完全包围，反向框选接受交叠，锁定图元仍可选中 (0.198917ms)
+✔ 连续点击插入先居中、再换位置，拖放到边界仍留在画板内 (0.264041ms)
+✔ 插件模板展开自引用组件，落点扣除模板自身的非零起点 (0.276584ms)
+✔ 复制保留尺寸、名称、样式与锁定状态，只重连两端都选中的边 (0.552833ms)
+✔ 方向键细移与 Shift 步进跳过锁定图元，按首个图元对齐时忽略连线 (0.248083ms)
+✔ 以指针缩放时画板坐标固定，缩放上下限和实际尺寸可恢复 (0.353834ms)
+✔ 水平与垂直标尺使用毫米刻度，画板外标记变淡，网格根据缩放合并 (0.481625ms)
+✔ 编辑画布与候选预览共用图元，预览隐藏控件并正确转义论文文本 (0.3845ms)
+✔ 连线模式隐藏缩放手柄，起点确定后只允许目标图元的输入端口 (0.234375ms)
+✔ legacy documents keep their content and adopt the current file marker (11.941166ms)
+✔ §7.3 + §10.1 · 原始修订、选区和对象 ID，提交后报告 15 浅 10 深 (6.948083ms)
+✔ §7.6 · 双分支预览、审批、临时 ID、端口、同列布局及局部改名 (4.114041ms)
+✔ T03 · 总数、高亮、括线、派生标签、分母与撤销步数 (4.687292ms)
+✔ T04 · GUI、CLI、MCP 三种来源给同一服务的编辑结果及几何一致 (12.822167ms)
+✔ T06 · 同一请求重复三次仅提交一次，回执可查询，异内容复用被拒绝 (3.560042ms)
+✔ T07 · 人工移动折点使旧修订失效，拖拽、切换选区、撤权均阻断写入 (2.482541ms)
+✔ T07 · 待确认结果不能覆盖之后的人工编辑 (2.497917ms)
+✔ T17 · 200 项批处理中第 180 项无效，全批不改文档、不写日志、不占历史 (4.552875ms)
+✔ T17 · 两个已授权客户端从同一修订重排，只接受先完成的事务 (3.542292ms)
+✔ T07 · 断开前的方案不能进入另一个文档，旧会话无法自动获得新权限 (2.289ms)
+✔ 固定障碍绕行、手工折点保留及无解时回滚 (3.328834ms)
+✔ 固定连接端口、研究参数锁与日志写入故障均保留现有图稿 (2.553166ms)
+✔ §16 · 地学模板端口、采样边界及缺包快照重装 (9.220167ms)
+✔ 未知字段、失效引用、只读或超范围请求均不会修改图稿 (2.563666ms)
+✔ T07 · 五分钟未批准即终止预览，读查询不延长三十分钟授权 (2.878ms)
+✔ T07 · 撤权和资源变化立即作废待批提案，同名客户端重配不继承 (3.083792ms)
+✔ T15 · 受限修改不能通过移动障碍重排无关连线，也不泄露连线 ID (5.04475ms)
+✔ T15 · 已有连线需显式授权，不能混用节点 ID 或只许新建的策略 (2.542916ms)
+✔ T15 · 撤销绑定提交时的授权实例，同一进程重配后不可反转上一次授权的事务 (2.726792ms)
+✔ T06 · 活动审批不被后续 500 份回执挤出，批准只写一次 (12.171792ms)
+✔ §7 · 文档服务复核桥接参数，缺少字段、类型错配及不可满足的同列约束全批回滚 (2.769292ms)
+✔ §10 · 快照端口、来源和参数在无插件环境也受校验，非法工程不替换当前文档 (4.917333ms)
+✔ 仅网格按画板原点吸附左上角，缩放和临近参照物不影响落点 (0.76575ms)
+✔ 两种吸附均关闭时保留原始精度，关闭网格不改变原有接口 (0.635958ms)
+✔ 智能参照逐轴优先，即使网格更近，辅助线范围也包含吸附后的框 (0.231458ms)
+✔ 开启网格仍可等距排列，在另一轴使用网格 (0.097959ms)
+✔ 多选只平移可移动项的整体外框，锁定项和选取顺序不影响坐标 (0.136083ms)
+✔ 插入按实际框宽高选画板内最后一条网格线，不修改原框 (0.067417ms)
+✔ 整组移到画板边缘时所有成员均在板内，远距离越界仍交由文档拒绝 (0.069834ms)
+✔ 折点和尺寸控制柄支持小数步长，边界不溢出，禁用时原样返回 (0.073291ms)
+✔ 504 个侧栏面板逐项可追溯，不计换色和重复路径仍超过 80% (23.304167ms)
+✔ 全库缩略图和图元仅使用纯色、有限尺寸、受限绝对路径和唯一标识 (814.921875ms)
+✔ 插入、改名、改色、缩放、连接、存取和撤销不复制图形库数据 (4.543542ms)
+✔ 跨进程组件查询支持中文和技术名；单次响应保留长度限制 (19.304958ms)
+✔ 精简索引逐项保留图库检索字段，画板只保留本次需要的矢量路径 (149.450042ms)
+✔ 换图、撤销与候选预览能恢复按需加载的图形，错误增量不清空已有路径 (2.604291ms)
+✔ 目录顺序、卡片名称和中英文检索排名与原图库一致 (95.885875ms)
+ℹ tests 65
+ℹ suites 0
+ℹ pass 65
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1004.583958
+✔ 不同尺寸图形可同时对齐两根轴的起边、中线、尾边和相邻边 (1.996583ms)
+✔ 画板边缘和中心可吸附，画板内的自由位置保持不变 (0.136083ms)
+✔ 各缩放倍率在距离 6 屏幕像素时吸附，越界后立即自由移动 (0.258125ms)
+✔ 关闭开关和临时绕过都返回原始位移，不留辅助线，再开启立即恢复 (0.071792ms)
+✔ 多选按外框中心吸附，所有可移动项共用一组平移量，排除锁定项 (0.388666ms)
+✔ 锁定对象仍可作为参照，移动与插入的预览均不改写工程或框坐标 (0.161917ms)
+✔ x 方向按实际边距居中，形状宽度不同仍保持两个 14 mm 间隔 (0.177667ms)
+✔ x 方向可在两端延续 18 mm 间隔，不吸附到其他行列的间距 (0.12175ms)
+✔ y 方向按实际边距居中，形状宽度不同仍保持两个 14 mm 间隔 (0.074125ms)
+✔ y 方向可在两端延续 18 mm 间隔，不吸附到其他行列的间距 (0.475834ms)
+✔ 仅选锁定或非节点对象时无吸附和预览位移 (0.069917ms)
+✔ 多个参照都在阈值内时选择最近值，不依赖参照顺序 (0.086958ms)
+✔ 即使框边更接近参照，也不能吸附到越过画板的位置 (0.058084ms)
+✔ 仅网格按画板原点吸附左上角，缩放和临近参照物不影响落点 (2.077791ms)
+✔ 两种吸附均关闭时保留原始精度，关闭网格不改变原有接口 (0.598834ms)
+✔ 智能参照逐轴优先，即使网格更近，辅助线范围也包含吸附后的框 (0.219958ms)
+✔ 开启网格仍可等距排列，在另一轴使用网格 (0.102334ms)
+✔ 多选只平移可移动项的整体外框，锁定项和选取顺序不影响坐标 (0.146625ms)
+✔ 插入按实际框宽高选画板内最后一条网格线，不修改原框 (0.072042ms)
+✔ 整组移到画板边缘时所有成员均在板内，远距离越界仍交由文档拒绝 (0.075875ms)
+✔ 折点和尺寸控制柄支持小数步长，边界不溢出，禁用时原样返回 (0.123667ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 45.237
+PaperPrompt PASS, paper-demo.scidrawpack, 3293 bytes, SHA-256 2c7cb949b78e4830206842cfbddd987cbfffd05d1b1055ccd8728444c3e9bd23
+{"accepted": 6, "rejected": 38}
+protocol: 3 valid fixtures accepted, 11 invalid requests and receipts rejected
+Building for debugging...
+Build complete! (0.17秒)
+Building for debugging...
+[2 / 6] SciDrawApp-product
+[5 / 9] SciDrawApp-product
+[6 / 9] SciDrawApp-product
+[8 / 9] SciDrawApp-product
+Build complete! (1.13秒)
+Test Suite 'All tests' started at 2026-12-19 21:08:49.694.
+Test Suite 'SciDrawCoreTests.xctest' started at 2026-12-19 21:08:49.694.
+Test Suite 'BridgeTests' started at 2026-12-19 21:08:49.694.
+Test Case '-[SciDrawCoreTests.BridgeTests testContract]' started.
+Test Case '-[SciDrawCoreTests.BridgeTests testContract]' passed (0.012 seconds).
+Test Case '-[SciDrawCoreTests.BridgeTests testLocalCLIAndMCP]' started.
+Test Case '-[SciDrawCoreTests.BridgeTests testLocalCLIAndMCP]' passed (0.059 seconds).
+Test Suite 'BridgeTests' passed at 2026-12-19 21:08:49.766.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.071 (0.071) seconds
+Test Suite 'RenderTests' started at 2026-12-19 21:08:49.766.
+Test Case '-[SciDrawCoreTests.RenderTests testBezierBoundsAndExports]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testBezierBoundsAndExports]' passed (0.025 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testBezierRepeatedCommandsAndBudgets]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testBezierRepeatedCommandsAndBudgets]' passed (0.000 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testMalformedAndUnboundedPrimitivesFailClosed]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testMalformedAndUnboundedPrimitivesFailClosed]' passed (0.008 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPathNormalizationAndCoordinateSyntax]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPathNormalizationAndCoordinateSyntax]' passed (0.000 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPDFPageIsVectorAndTextIsSelectable]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPDFPageIsVectorAndTextIsSelectable]' passed (0.006 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPNGOriginAndTransparency]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPNGOriginAndTransparency]' passed (0.001 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPNGPixelCountsAndDensity]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPNGPixelCountsAndDensity]' passed (0.042 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testPreflightReportsCoordinatesAndDeduplicatesByObject]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testPreflightReportsCoordinatesAndDeduplicatesByObject]' passed (0.000 seconds).
+Test Case '-[SciDrawCoreTests.RenderTests testSVGPhysicalSizeEscapingAndReproducibility]' started.
+Test Case '-[SciDrawCoreTests.RenderTests testSVGPhysicalSizeEscapingAndReproducibility]' passed (0.001 seconds).
+Test Suite 'RenderTests' passed at 2026-12-19 21:08:49.850.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.084 (0.085) seconds
+Test Suite 'StorageTests' started at 2026-12-19 21:08:49.850.
+Test Case '-[SciDrawCoreTests.StorageTests testAtomicSaveExternalConflictAndSymlink]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testAtomicSaveExternalConflictAndSymlink]' passed (0.002 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testCorruptHeadersPayloadAndIntegrityMap]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testCorruptHeadersPayloadAndIntegrityMap]' passed (0.001 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testInstallMultipleVersionsReinstallAndRemoval]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testInstallMultipleVersionsReinstallAndRemoval]' passed (0.015 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testInvalidResourceDoesNotMutateRegistry]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testInvalidResourceDoesNotMutateRegistry]' passed (0.023 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testProjectKeepsPortablePartsAfterUninstall]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testProjectKeepsPortablePartsAfterUninstall]' passed (0.005 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testProjectObjectDecodingAndDuplicateKeys]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testProjectObjectDecodingAndDuplicateKeys]' passed (0.000 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testReferencePackAndCleanGeometry]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testReferencePackAndCleanGeometry]' passed (0.001 seconds).
+Test Case '-[SciDrawCoreTests.StorageTests testRepackAndPortablePaths]' started.
+Test Case '-[SciDrawCoreTests.StorageTests testRepackAndPortablePaths]' passed (0.002 seconds).
+Test Suite 'StorageTests' passed at 2026-12-19 21:08:49.900.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.049 (0.050) seconds
+Test Suite 'SciDrawCoreTests.xctest' passed at 2026-12-19 21:08:49.900.
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.204 (0.206) seconds
+Test Suite 'All tests' passed at 2026-12-19 21:08:49.900.
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.204 (0.206) seconds
+◇ Test run started.
+↳ Testing Library Version: 2503
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+    Checking scidraw-rendering v0.4.0 ($PROJECT/crates/rendering)
+    Checking scidraw-bridge v0.4.0 ($PROJECT/crates/bridge)
+    Checking scidraw-desktop v0.4.0 ($PROJECT/apps/desktop/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.88s
+   Compiling scidraw-rendering v0.4.0 ($PROJECT/crates/rendering)
+   Compiling scidraw-desktop v0.4.0 ($PROJECT/apps/desktop/src-tauri)
+   Compiling scidraw-bridge v0.4.0 ($PROJECT/crates/bridge)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.10s
+     Running unittests src/lib.rs (target/debug/build/scidraw-archive/475b4bbd73fa5fb3/out/scidraw_archive-475b4bbd73fa5fb3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/compatibility.rs (target/debug/build/scidraw-archive/92dd8510d9199974/out/compatibility-92dd8510d9199974)
+
+running 7 tests
+test strict_json_decodes_keys_before_duplicate_check ... ok
+test corrupt_headers_and_bodies ... ok
+test paths_limits_and_nested_archives ... ok
+test duplicated_paths_and_stale_checksum_map ... ok
+test valid_crc_does_not_replace_sha256 ... ok
+test stored_empty_and_deflated_members ... ok
+test original_projects_and_packs_roundtrip ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (target/debug/build/scidraw-bridge/d7d61008b7a8e0c9/out/scidraw_bridge-d7d61008b7a8e0c9)
+
+running 2 tests
+test wire::tests::authenticated_frame_is_bound_to_challenge_and_direction ... ok
+test wire::tests::isolated_endpoint_permissions_lock_and_cleanup ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/contract.rs (target/debug/build/scidraw-bridge/efceb703070ff50e/out/contract-efceb703070ff50e)
+
+running 4 tests
+test strict_json_rejects_invalid_utf8_duplicate_keys_and_excessive_nesting ... ok
+test contracts_match_manual_and_bundled_examples ... ok
+test batch_scope_types_and_allowed_operations ... ok
+test limit_includes_encoded_json_envelope ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (target/debug/build/scidraw-canvas/0131936dba2c4369/out/scidraw_canvas-0131936dba2c4369)
+
+running 4 tests
+test artwork::tests::no_raw_svg_or_external_paint_interpolation ... ok
+test artwork::tests::connecting_ports_shows_only_eligible_targets ... ok
+test artwork::tests::real_geometry_and_selection_markup_are_separate ... ok
+test artwork::tests::inspector_tracks_strip_preview_without_invalidating_committed_params ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/scidraw-cli/2b3a02fcbc7cd303/out/scidraw-2b3a02fcbc7cd303)
+
+running 2 tests
+test tests::command_flags_preserve_types_and_names ... ok
+test tests::status_and_exit_codes_match_protocol ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bridge.rs (target/debug/build/scidraw-cli/94e839d7774adabb/out/bridge-94e839d7774adabb)
+
+running 4 tests
+test mcp_protocol_errors_and_oversize_recovery ... ok
+test legacy_instance_keeps_its_isolation_and_new_variable_takes_priority ... ok
+test discovery_and_invalid_inputs_are_offline ... ok
+test cli_and_mcp_real_subprocesses ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running unittests src/main.rs (target/debug/build/scidraw-desktop/b5faaa52ed0b89f1/out/scidraw_desktop-b5faaa52ed0b89f1)
+
+running 11 tests
+test menu::tests::strict_grid_and_history ... ok
+test stencils::tests::thumbnail_batch_preserves_order_and_limits_work ... ok
+test stencils::tests::sync_includes_previews_and_replays_only_on_reset ... ok
+test platform::tests::native_preferences_round_trip_and_one_way_import ... ok
+test workspace::tests::imported_project_defaults_to_save_as ... ok
+test workspace::tests::restart_does_not_overwrite_legacy_checkpoint ... ok
+test workspace::tests::imported_pack_survives_restart_and_detached_snapshot ... ok
+test workspace::tests::recovery_is_independent_and_rejects_conflicting_saves ... ok
+test workspace::tests::migration_preserves_verified_archives_and_respects_removal ... ok
+test workspace::tests::previous_drafts_require_closed_editor_and_never_replace_original ... ok
+test workspace::tests::previous_projects_load_and_render_in_rust_after_native_save ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running unittests src/lib.rs (target/debug/build/scidraw-document/f073a49d1997e363/out/scidraw_document-f073a49d1997e363)
+
+running 2 tests
+test tests::geometry_roundtrip_does_not_create_phantom_edits ... ok
+test project::queries_keep_plugin_precedence_gallery_order_and_cross_field_matches ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/contracts.rs (target/debug/build/scidraw-document/adcb259f2a191618/out/contracts-adcb259f2a191618)
+
+running 2 tests
+✔ legacy documents keep their content and adopt the current file marker (10.788292ms)
+✔ §7.3 + §10.1 · 原始修订、选区和对象 ID，提交后报告 15 浅 10 深 (6.89225ms)
+✔ §7.6 · 双分支预览、审批、临时 ID、端口、同列布局及局部改名 (6.193833ms)
+✔ T03 · 总数、高亮、括线、派生标签、分母与撤销步数 (15.288458ms)
+✔ T04 · GUI、CLI、MCP 三种来源给同一服务的编辑结果及几何一致 (20.12225ms)
+✔ T06 · 同一请求重复三次仅提交一次，回执可查询，异内容复用被拒绝 (7.433291ms)
+✔ T07 · 人工移动折点使旧修订失效，拖拽、切换选区、撤权均阻断写入 (4.564416ms)
+✔ T07 · 待确认结果不能覆盖之后的人工编辑 (4.7695ms)
+✔ T17 · 200 项批处理中第 180 项无效，全批不改文档、不写日志、不占历史 (8.376625ms)
+✔ T17 · 两个已授权客户端从同一修订重排，只接受先完成的事务 (5.52075ms)
+✔ T07 · 断开前的方案不能进入另一个文档，旧会话无法自动获得新权限 (3.978667ms)
+✔ 固定障碍绕行、手工折点保留及无解时回滚 (7.97825ms)
+✔ 固定连接端口、研究参数锁与日志写入故障均保留现有图稿 (5.343334ms)
+✔ §16 · 地学模板端口、采样边界及缺包快照重装 (16.471375ms)
+✔ 未知字段、失效引用、只读或超范围请求均不会修改图稿 (3.736333ms)
+✔ T07 · 五分钟未批准即终止预览，读查询不延长三十分钟授权 (6.409417ms)
+✔ T07 · 撤权和资源变化立即作废待批提案，同名客户端重配不继承 (5.435125ms)
+✔ T15 · 受限修改不能通过移动障碍重排无关连线，也不泄露连线 ID (6.825667ms)
+✔ T15 · 已有连线需显式授权，不能混用节点 ID 或只许新建的策略 (4.119834ms)
+✔ T15 · 撤销绑定提交时的授权实例，同一进程重配后不可反转上一次授权的事务 (4.922666ms)
+✔ T06 · 活动审批不被后续 500 份回执挤出，批准只写一次 (41.254541ms)
+✔ §7 · 文档服务复核桥接参数，缺少字段、类型错配及不可满足的同列约束全批回滚 (4.661791ms)
+✔ §10 · 快照端口、来源和参数在无插件环境也受校验，非法工程不替换当前文档 (7.545209ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 213.179792
+test document ... ok
+✔ 504 个侧栏面板逐项可追溯，不计换色和重复路径仍超过 80% (25.904792ms)
+✔ 全库缩略图和图元仅使用纯色、有限尺寸、受限绝对路径和唯一标识 (810.02825ms)
+✔ 插入、改名、改色、缩放、连接、存取和撤销不复制图形库数据 (34.043375ms)
+✔ 跨进程组件查询支持中文和技术名；单次响应保留长度限制 (665.527042ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1537.931375
+test library ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.73s
+
+     Running tests/scenes.rs (target/debug/build/scidraw-document/2802dbea0b6c3559/out/scenes-2802dbea0b6c3559)
+
+running 4 tests
+test invalid_graph_constraints_and_locked_deletes_roll_back_all_operations ... ok
+test dependency_order_overrides_input_order_and_preserves_bends ... ok
+test legacy_archives_and_journals_keep_content_when_saved_in_current_format ... ok
+test bundled_projects_match_reference_scenes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/lib.rs (target/debug/build/scidraw-geometry/7309433c11f3f2b6/out/scidraw_geometry-7309433c11f3f2b6)
+
+running 1 test
+test library::packed_rows_preserve_all_original_bytes_and_order ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+     Running tests/parity.rs (target/debug/build/scidraw-geometry/48261a8fd6f128d4/out/parity-48261a8fd6f128d4)
+
+running 1 test
+test all_shapes_and_formulas_match_previous_editor ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.89s
+
+     Running unittests src/lib.rs (target/debug/build/scidraw-packages/5c4a48ea19b88bc0/out/scidraw_packages-5c4a48ea19b88bc0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/packages.rs (target/debug/build/scidraw-packages/e32bf82c42f60aad/out/packages-e32bf82c42f60aad)
+
+running 5 tests
+test original_and_paper_demo_keep_definitions_and_identity ... ok
+test package_namespace_versions_and_registry_filenames ... ok
+test svg_callback_and_template_expansion_budget ... ok
+test constraints_defaults_and_template_references ... ok
+test grants_declarations_and_permissions_are_strict ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (target/debug/build/scidraw-rendering/cbe715d7b3d1fb4b/out/scidraw_rendering-cbe715d7b3d1fb4b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/export.rs (target/debug/build/scidraw-rendering/e7edbdd124c72ba3/out/export-e7edbdd124c72ba3)
+
+running 9 tests
+test plugin_path_rewrite ... ok
+test plugin_does_not_accept_scripts_curves_or_external_content ... ok
+test bezier_bounds_fill_and_repeated_path_commands ... ok
+test preflight_reports_positions_and_deduplicates ... ok
+test static_svg_size_escaping_and_ids ... ok
+test malformed_shapes_color_glyphs_and_resource_budgets ... ok
+test vector_pdf_and_font_embedding ... ok
+test handoff_matches_swift_reference ... ok
+test png_origin_transparency_and_scale ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running unittests src/lib.rs (target/debug/build/scidraw-storage/5723c9c6214005dc/out/scidraw_storage-5723c9c6214005dc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/projects.rs (target/debug/build/scidraw-storage/663bd7b7f74d9294/out/projects-663bd7b7f74d9294)
+
+running 8 tests
+test malformed_project_inputs_are_errors ... ok
+test snapshots_are_portable_with_no_plugins_installed ... ok
+test one_recovery_lease_at_a_time ... ok
+test rejects_inconsistent_resources_even_with_fresh_checksums ... ok
+test checkpoints_replace_complete_snapshots_in_a_private_directory ... ok
+test symlinks_are_never_followed_and_non_regular_files_are_refused ... ok
+test stale_digest_busy_original_and_creation_race_preserve_the_file ... ok
+test opens_edits_and_saves_all_legacy_projects ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+   Doc-tests scidraw_archive
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scidraw_bridge
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scidraw_canvas
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scidraw_document
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scidraw_geometry
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scidraw_packages
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scidraw_rendering
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scidraw_storage
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling scidraw-desktop v0.4.0 ($PROJECT/apps/desktop/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.06s
+SciDraw QA $TMPDIR/scidraw-qa
+QA client $TMPDIR/scidraw-client
+QA view-small (revision 0)
+QA capture-small (revision 0)
+QA view-normal (revision 0)
+QA capture (revision 0)
+QA manual-ok (revision 4)
+QA capture-snap (revision 5)
+QA alignment-ok (revision 12)
+QA capture-grid (revision 20)
+QA rulers-grid-ok (revision 24)
+QA capture-library (revision 7)
+QA library-ok (revision 7)
+QA capture-prompt (revision 0)
+QA ui-ok (revision 1)
+SciDraw QA PASS ui-ok + save/open + PDF/SVG/PNG
+SciDraw QA $TMPDIR/scidraw-qa
+QA client $TMPDIR/scidraw-client
+QA start-client (revision 2)
+QA cli-ok
+QA gui-undo (revision 4)
+QA mcp-ready
+QA mcp-ok
+QA gui-move (revision 6)
+QA done
+QA handoff-ok (revision 6)
+SciDraw QA PASS handoff-ok + save/open + PDF/SVG/PNG
+已完成 Rust、前端、渲染、兼容性、实窗与接力测试。

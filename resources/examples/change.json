@@ -1,0 +1,18 @@
+{
+  "apiVersion": 1,
+  "requestId": "req-041-a",
+  "documentId": "doc-7",
+  "baseRevision": 41,
+  "mode": "apply",
+  "scope": {
+    "boardId": "b1",
+    "nodeIds": ["n12"],
+    "selectionVersion": 8,
+    "edgePolicy": "incident-routes"
+  },
+  "ops": [
+    {"op": "node.setParams", "id": "n12", "patch": {"highlight": 10}},
+    {"op": "layout.reflow", "targetIds": ["n12"], "preserveManual": true}
+  ],
+  "checks": ["geometry", "ports", "bounds", "fonts"]
+}

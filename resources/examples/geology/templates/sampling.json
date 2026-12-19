@@ -1,0 +1,10 @@
+{
+  "boardMm": [156, 48],
+  "nodes": [
+    {"id": "rock", "type": "self:strata", "atMm": [16, 12]},
+    {"id": "strip", "type": "self:sample-strip", "atMm": [56, 21], "params": {"count": 25, "highlight": 12}}
+  ],
+  "edges": [
+    {"id": "link", "from": ["rock", "out"], "to": ["strip", "in"], "routing": "auto"}
+  ]
+}

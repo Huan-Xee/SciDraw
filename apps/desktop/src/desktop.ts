@@ -1,0 +1,81 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { loadCanvas, type EditorEvent } from './editor';
+import { project, refreshAlignment, useWorkbench, zoom } from './store';
+
+const describe = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+function receive(event: EditorEvent) {
+  const surface = window.scidrawCanvas;
+  switch (event.kind) {
+    case 'state':
+    case 'reset':
+    case 'installed':
+    case 'pair':
+    case 'tick':
+      surface.applySnapshot(window.snapshot ? event.kind : 'reset', event.data);
+      break;
+    case 'gridSetting':
+      if (window.snapshot) surface.setGridPrefs(event.data);
+      refreshAlignment();
+      break;
+    case 'snapSetting':
+      if (window.snapshot) surface.setSnapping(event.data);
+      refreshAlignment();
+      break;
+    case 'shapePrefs':
+      if (window.snapshot) surface.setShapePrefs(event.data);
+      break;
+    case 'command':
+      if (window.snapshot) surface.command(event.data);
+      break;
+    case 'checks':
+      surface.checks(event.data);
+      break;
+    case 'exported':
+      document.querySelector<HTMLDialogElement>('#dialog')?.close();
+      surface.tip('已导出 ' + event.data);
+      break;
+    case 'toast':
+      surface.tip(event.data);
+      break;
+    case 'error':
+      if (useWorkbench.getState().view) surface.tip(event.data, true);
+      else useWorkbench.setState({ failure: event.data });
+      break;
+  }
+}
+
+export async function startDesktop() {
+  // Commands such as select → busy → edit → busy(null) must reach the same
+  // Rust document in order. Failed invokes must not poison the next operation.
+  let queue = Promise.resolve();
+  window.post = (action, fields = {}) => {
+    const message = { action, ...fields };
+    queue = queue
+      .then(() => invoke<void>('dispatch', { message }))
+      .catch((reason: unknown) => window.receive('error', describe(reason)));
+  };
+  window.sciWorkshop = (request) => queue.then(() => invoke('workshop', { request }));
+  window.sciModel = (args) => invoke<string>('draw_model', args);
+  window.receive = (kind, data) => {
+    try {
+      receive({ kind, data } as EditorEvent);
+    } catch (reason) {
+      const message = describe(reason);
+      if (!useWorkbench.getState().view) useWorkbench.setState({ failure: message });
+      else window.scidrawCanvas.tip(message, true);
+    }
+  };
+  window.scidrawUI = { project, zoom };
+  try {
+    await loadCanvas();
+    const unlisten = await listen<EditorEvent>('scidraw:event', ({ payload }) => {
+      window.receive(payload.kind, payload.data);
+    });
+    window.addEventListener('pagehide', () => unlisten(), { once: true });
+    window.post('ready');
+  } catch (reason) {
+    useWorkbench.setState({ failure: describe(reason) });
+  }
+}

@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SciDraw v1 工程的 document.json",
+  "description": "当前画板保持 v1 结构，其他画板按顺序保存在 pages 中。快照独立保存。宿主补验标识唯一、引用完整、参数关系、端口方向、资源锁、边界和实际布线。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "schemaVersion", "documentId", "revision", "title", "boards", "nodes", "edges", "order"],
+  "properties": {
+    "format": {"enum": ["scidraw", "sfig"], "description": "保存时写入 scidraw，旧版标识仅用于兼容读取。"},
+    "schemaVersion": {"const": 1},
+    "documentId": {"$ref": "#/$defs/id"},
+    "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "title": {"$ref": "#/$defs/label", "pattern": "\\S", "not": {"pattern": "[\\u0000-\\u001f]"}},
+    "pages": {
+      "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/page"},
+      "contains": {"not": {"required": ["content"]}}, "minContains": 1, "maxContains": 1
+    },
+    "groups": {"type": "array", "maxItems": 999, "items": {"$ref": "#/$defs/group"}},
+    "guides": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"$ref": "#/$defs/guide"}},
+    "boards": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/board"}},
+    "nodes": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/node"}},
+    "edges": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/edge"}},
+    "order": {"type": "array", "maxItems": 1000, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+  },
+  "$defs": {
+    "id": {
+      "type": "string", "maxLength": 80, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+      "not": {"enum": ["constructor", "prototype", "__proto__"]}
+    },
+    "label": {"type": "string", "maxLength": 200, "pattern": "^[^\\u0000-\\u001f]*$"},
+    "color": {"type": "string", "pattern": "^#[A-Fa-f0-9]{6}$"},
+    "coordinate": {"type": "number", "minimum": 0, "maximum": 1000},
+    "length": {"type": "number", "minimum": 0.05, "maximum": 1000},
+    "boardLength": {"type": "number", "minimum": 10, "maximum": 1000},
+    "page": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/label", "pattern": "\\S"},
+        "content": {
+          "type": "object", "additionalProperties": false, "required": ["boards", "nodes", "edges", "order"],
+          "properties": {
+            "boards": {"$ref": "#/properties/boards"}, "nodes": {"$ref": "#/properties/nodes"},
+            "edges": {"$ref": "#/properties/edges"}, "order": {"$ref": "#/properties/order"},
+            "groups": {"$ref": "#/properties/groups"}, "guides": {"$ref": "#/properties/guides"}
+          }
+        }
+      }
+    },
+    "group": {
+      "type": "object", "additionalProperties": false, "required": ["id", "members"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "members": {"type": "array", "minItems": 2, "maxItems": 1000, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+      }
+    },
+    "guide": {
+      "type": "object", "additionalProperties": false, "required": ["axis", "mm"],
+      "properties": {"axis": {"enum": ["x", "y"]}, "mm": {"$ref": "#/$defs/coordinate"}}
+    },
+    "board": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "widthMm", "heightMm", "profile"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "widthMm": {"$ref": "#/$defs/boardLength"},
+        "heightMm": {"$ref": "#/$defs/boardLength"},
+        "profile": {"$ref": "#/$defs/label"}
+      }
+    },
+    "frame": {
+      "type": "object", "additionalProperties": false, "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"}, "y": {"$ref": "#/$defs/coordinate"},
+        "w": {"$ref": "#/$defs/length"}, "h": {"$ref": "#/$defs/length"}
+      }
+    },
+    "locks": {
+      "type": "object", "additionalProperties": false, "required": ["position", "params", "style"],
+      "properties": {
+        "position": {"type": "boolean"}, "params": {"type": "boolean"}, "style": {"type": "boolean"}
+      }
+    },
+    "strokePt": {"type":"number","minimum":0.01,"maximum":60},
+    "overrides": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "fill": {"$ref": "#/$defs/color"}, "ink": {"$ref": "#/$defs/color"}, "accent": {"$ref": "#/$defs/color"},
+        "strokePt": {"$ref":"#/$defs/strokePt"},
+        "printScale": {"type":"number","minimum":0.01,"maximum":100},
+        "size": {"type": "number", "minimum": 3, "maximum": 96},
+        "weight": {"enum": [400, 500, 600, 700]}
+      }
+    },
+    "strip": {
+      "type": "object", "additionalProperties": false, "required": ["count", "highlight"],
+      "properties": {
+        "count": {"type": "integer", "minimum": 1, "maximum": 100},
+        "highlight": {"type": "integer", "minimum": 0, "maximum": 100}
+      }
+    },
+    "matrix": {
+      "type": "object", "additionalProperties": false, "required": ["rows", "columns", "layers"],
+      "properties": {
+        "rows": {"type": "integer", "minimum": 1, "maximum": 16},
+        "columns": {"type": "integer", "minimum": 1, "maximum": 16},
+        "layers": {"type": "integer", "minimum": 1, "maximum": 8}
+      }
+    },
+    "ports": {"type": "array", "uniqueItems": true, "maxItems": 8, "items": {"$ref": "#/$defs/id"}},
+    "block": {
+      "type": "object", "additionalProperties": false, "required": ["title"],
+      "properties": {
+        "title": {"$ref": "#/$defs/label", "minLength": 1, "maxLength": 80},
+        "inputs": {"$ref": "#/$defs/ports"}, "outputs": {"$ref": "#/$defs/ports"}
+      }
+    },
+    "operator": {
+      "type": "object", "additionalProperties": false, "required": ["title", "kind", "inputCount"],
+      "properties": {
+        "title": {"$ref": "#/$defs/label", "minLength": 1, "maxLength": 80},
+        "kind": {"enum": ["concat", "add", "multiply"]},
+        "inputCount": {"type": "integer", "minimum": 1, "maximum": 8}
+      }
+    },
+    "shape": {
+      "type": "object", "additionalProperties": false, "required": ["shape"],
+      "properties": {"shape": {"enum": ["rect", "ellipse"]}}
+    },
+    "text": {
+      "type": "object", "additionalProperties": false, "required": ["text"],
+      "properties": {"text": {"$ref": "#/$defs/label", "maxLength": 160, "pattern": "\\S", "not": {"pattern": "[\\u0000-\\u001f]"}}}
+    },
+    "tex": {
+      "type": "object", "additionalProperties": false, "required": ["text","tex"],
+      "properties": {
+        "text": {"type":"string","maxLength":2048,"pattern":"\\S","not":{"pattern":"[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"}},
+        "tex": {
+          "type":"object","additionalProperties":false,
+          "required":["engine","width","height","baseline","paths","labels"],
+          "properties": {
+            "engine":{"const":"MathJax 3.2.2"},
+            "width":{"type":"number","minimum":1,"maximum":300000},
+            "height":{"type":"number","minimum":1,"maximum":300000},
+            "baseline":{"type":"number","minimum":-300000,"maximum":300000},
+            "paths":{"type":"array","maxItems":512,"items":{"type":"string","maxLength":524288,"pattern":"^M[MLQCZ0-9 .-]+$"}},
+            "labels":{"type":"array","maxItems":512,"items":{
+              "type":"object","additionalProperties":false,"required":["x","y","size","text"],
+              "properties":{
+                "x":{"type":"number","minimum":-300000,"maximum":300000},
+                "y":{"type":"number","minimum":-300000,"maximum":300000},
+                "size":{"type":"number","minimum":1,"maximum":20000},
+                "text":{"type":"string","minLength":1,"maxLength":256,"not":{"pattern":"[\\u0000-\\u001f]"}}
+              }
+            }}
+          },
+          "anyOf":[{"properties":{"paths":{"minItems":1}}},{"properties":{"labels":{"minItems":1}}}]
+        }
+      }
+    },
+    "node": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "boardId", "parentId", "type", "name", "params", "frameMm", "rotationDeg", "locks", "styleRef", "overrides"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "boardId": {"$ref": "#/$defs/id"}, "parentId": {"type": "null"},
+        "name": {"$ref": "#/$defs/label"}, "type": {"type": "string", "maxLength": 200},
+        "params": {"type": "object"}, "frameMm": {"$ref": "#/$defs/frame"}, "rotationDeg": {"const": 0},
+        "locks": {"$ref": "#/$defs/locks"}, "styleRef": {"const": "paper"}, "overrides": {"$ref": "#/$defs/overrides"},
+        "snapshotRef": {"type": "string", "pattern": "^snapshots/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\\.json$"}
+      },
+      "if": {"properties": {"type": {"pattern": "^core\\."}}},
+      "then": {
+        "not": {"required": ["snapshotRef"]},
+        "oneOf": [
+          {"properties": {"type": {"const": "core.vector"}, "params": {
+            "type": "object", "additionalProperties": false, "required": ["d","w","h","sw","fill","stroke"],
+            "properties": {
+              "d": {"type":"string","minLength":1}, "w":{"type":"number","minimum":0.05,"maximum":1000},
+              "h":{"type":"number","minimum":0.05,"maximum":1000},"sw":{"type":"number","minimum":0,"maximum":20},
+              "fill":{"type":"boolean"},"stroke":{"type":"boolean"}
+            }
+          }}},
+          {"properties": {"type": {"const": "core.strip"}, "params": {"$ref": "#/$defs/strip"}}},
+          {"properties": {"type": {"pattern": "^core\\.lib-[a-z0-9_-]{1,64}$"}, "params": {
+            "type": "object", "additionalProperties": false, "required": ["title"],
+            "properties": {"title": {"type": "string", "maxLength": 160, "pattern": "^[^\\u0000-\\u001f]*$"}}
+          }}},
+          {"properties": {"type": {"const": "core.matrix"}, "params": {"$ref": "#/$defs/matrix"}}},
+          {"properties": {"type": {"const": "core.block"}, "params": {"$ref": "#/$defs/block"}}},
+          {"properties": {"type": {"const": "core.operator"}, "params": {"$ref": "#/$defs/operator"}}},
+          {"properties": {"type": {"const": "core.text"}, "params": {"$ref": "#/$defs/text"}}},
+          {"properties": {"type": {"const": "core.math"}, "params": {"oneOf":[{"$ref":"#/$defs/text"},{"$ref":"#/$defs/tex"}]}}},
+          {"properties": {"type": {"enum": ["core.shape", "core.ellipse"]}, "params": {"$ref": "#/$defs/shape"}}}
+        ]
+      },
+      "else": {
+        "required": ["snapshotRef"],
+        "properties": {
+          "type": {"pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+@[0-9]+\\.[0-9]+\\.[0-9]+/[a-z][a-z0-9_-]*$"},
+          "params": {"oneOf": [{"maxProperties": 0}, {"$ref": "#/$defs/strip"}]}
+        }
+      }
+    },
+    "endpoint": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/id"}},
+    "point": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/coordinate"}},
+    "edge": {
+      "type": "object", "additionalProperties": false, "required": ["id", "from", "to", "points", "routing", "locked"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "from": {"$ref": "#/$defs/endpoint"}, "to": {"$ref": "#/$defs/endpoint"},
+        "points": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/point"}},
+        "strokePt": {"$ref":"#/$defs/strokePt"},
+        "printScale": {"type":"number","minimum":0.01,"maximum":100},
+        "routing": {"enum": ["auto", "manual"]}, "locked": {"type": "boolean"}, "color": {"$ref": "#/$defs/color"}
+      },
+      "if": {"properties": {"routing": {"const": "auto"}}},
+      "then": {"properties": {"points": {"maxItems": 0}}},
+      "else": {"properties": {"points": {"minItems": 1}}}
+    }
+  }
+}
