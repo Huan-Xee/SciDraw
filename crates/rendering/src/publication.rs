@@ -81,7 +81,7 @@ pub fn preflight(input: &Value, profile: &Value) -> std::result::Result<Value, S
         if effective + 0.5 < minimum {
             issues.push(json!({"code":"LOW_PPI","severity":"warning","message":"刊印分辨率低于设定值","suggestion":"选择更高的导出分辨率，或改用 PDF / SVG","measured":effective,"threshold":minimum,"unit":"ppi"}));
         }
-        if image[0] * image[1] > 40_000_000. || image.iter().any(|&v| v > 16384.) {
+        if !super::bitmap_fits(image[0] as usize, image[1] as usize) {
             issues.push(json!({"code":"BITMAP_LIMIT","severity":"error","message":"位图超出导出限制","suggestion":"降低分辨率或改用矢量格式"}));
         }
     } else if format == "pdf" {

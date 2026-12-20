@@ -167,6 +167,7 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
         ("open", "打开…", "Cmd+O"),
         ("save", "保存", "Cmd+S"),
         ("saveAs", "另存为…", "Cmd+Shift+S"),
+        ("fork", "保存独立副本…", ""),
         ("export", "导出…", "Cmd+Shift+E"),
         ("versions", "历史版本…", ""),
     ] {

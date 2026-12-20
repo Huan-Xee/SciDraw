@@ -30,6 +30,12 @@ pub fn validate_artboard(mut doc: Value) -> Result<(), String> {
 pub trait Services {
     /// Durably replace the recovery snapshot. Failure leaves the engine unchanged.
     fn journal(&self, doc: &Value) -> bool;
+    /// Preserve useful file errors for the UI. In-memory hosts only need journal().
+    fn try_journal(&self, doc: &Value) -> Result<(), String> {
+        self.journal(doc)
+            .then_some(())
+            .ok_or_else(|| "请检查工程容量和磁盘空间".into())
+    }
     /// Return the native preflight issue array.
     fn check(&self, scene: &Value) -> Value;
     fn now_ms(&self) -> u64 {
@@ -455,12 +461,8 @@ impl<S: Services> Engine<S> {
         // This is the only fallible side effect. Do not move either history
         // cursor, change the selection or expose a revision before it succeeds.
         let list = pages.as_mut().unwrap_or(&mut self.pages);
-        if !pages::checkpoint(&self.services, &mut doc, list) {
-            return Err(reject(
-                "FILE_ERROR",
-                "恢复副本写入失败，已保留原图，请检查工程容量和磁盘空间",
-            ));
-        }
+        pages::checkpoint(&self.services, &mut doc, list)
+            .map_err(|e| reject("FILE_ERROR", &format!("未提交本次编辑，已保留原图。{e}")))?;
         if reset {
             self.reset_page_access();
         }

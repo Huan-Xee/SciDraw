@@ -120,14 +120,19 @@ static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
             "annotations":{"readOnlyHint":!write,"openWorldHint":false}
         })
     };
+    let paged = |mut props: Value| {
+        props["offset"] = json!({"type":"integer","minimum":0,"maximum":4000});
+        props["limit"] = json!({"type":"integer","minimum":1,"maximum":1000});
+        read(props, &[])
+    };
     let change = parse(include_bytes!(
         "../../../packages/contracts/change.schema.json"
     ))
     .expect("invalid bundled change.schema.json");
     vec![
-        tool("context","读取当前授权范围、对象、修订号和选区版本。首次使用须在桌面配对。",read(json!({}),&[]),false),
+        tool("context","读取当前授权范围、对象、修订号和选区版本。首次使用须在桌面配对。若 truncated 为真，以 nextOffset 和同一 revision 继续读取。",paged(json!({})),false),
         tool("catalog","按关键词查询可用组件。",read(json!({"query":{"type":"string"}}),&[]),false),
-        tool("read","读取授权对象的摘要。",read(json!({"ids":{"type":"array","minItems":0,"maxItems":1000,"items":text}}),&[]),false),
+        tool("read","读取授权对象的摘要。可指定 limit、offset；若 truncated 为真，保留相同 ids 与 revision，按 nextOffset 续读。",paged(json!({"ids":{"type":"array","minItems":0,"maxItems":1000,"items":text}})),false),
         tool("changes","读取指定修订之后的变更。",read(json!({"since":uint}),&["since"]),false),
         tool("change","一次预览或提交一批操作。先读 context，每批使用唯一 requestId，重试保持内容与 ID 不变。最多 200 项、1 MiB。",change,true),
         tool("result","按 requestId 查询本会话的请求结果。",read(json!({"requestId":text}),&["requestId"]),false),

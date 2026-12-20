@@ -349,6 +349,19 @@ impl Desktop {
                     }
                 }
             }
+            "fork" => {
+                if let Some(path) = self.destination("scidraw")? {
+                    self.work.fork(&path)?;
+                    emit(
+                        app,
+                        "toast",
+                        json!(format!(
+                            "独立副本已保存为 {}，当前仍在编辑原稿。",
+                            filename(&path)
+                        )),
+                    );
+                }
+            }
             "save" | "saveAs" => {
                 self.save(app, action == "saveAs")?;
             }
@@ -418,7 +431,7 @@ impl Desktop {
                 emit(
                     app,
                     "checks",
-                    json!({"issues":issues,"revision":self.work.revision(),"pageId":self.work.active_page_id(),"export":flag("export")}),
+                    json!({"issues":issues,"png":scidraw_rendering::png_options(scene["width"].as_f64().unwrap_or_default(),scene["height"].as_f64().unwrap_or_default()),"revision":self.work.revision(),"pageId":self.work.active_page_id(),"export":flag("export")}),
                 );
             }
             "export" => {
@@ -427,6 +440,17 @@ impl Desktop {
                     return Err("请选择 SVG、PDF 或 PNG。".into());
                 }
                 let rev = message["revision"].as_u64().ok_or("请先检查图稿。")?;
+                if self.work.revision() != rev {
+                    return Err("图稿已变化，请重新检查并导出。".into());
+                }
+                if format == "png" {
+                    let board = &self.work.active_document()["boards"][0];
+                    scidraw_rendering::check_png_size(
+                        board["widthMm"].as_f64().unwrap_or_default(),
+                        board["heightMm"].as_f64().unwrap_or_default(),
+                        message["ppi"].as_u64().unwrap_or(600),
+                    )?;
+                }
                 if let Some(path) = self.destination(format)? {
                     self.work
                         .export(&path, format, message["ppi"].as_u64().unwrap_or(600), rev)?;

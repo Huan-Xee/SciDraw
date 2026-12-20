@@ -157,7 +157,11 @@ pub fn checkpoint(path: &Path, doc: &Value) -> Res<()> {
     // Four archive entries are reserved for the document, styles, lock and
     // checksums. Snapshots are inline only in recovery, so let the archive
     // writer decide borderline byte/field counts after separating them.
-    if let Some(pages) = doc.get("pages").and_then(Value::as_array) {
+    {
+        let pages = doc
+            .get("pages")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice);
         let snapshots = std::iter::once(doc)
             .chain(pages.iter().filter_map(|p| p.get("content")))
             .filter_map(|page| page["nodes"].as_array())
@@ -165,7 +169,9 @@ pub fn checkpoint(path: &Path, doc: &Value) -> Res<()> {
             .filter(|node| node.get("snapshot").is_some())
             .count();
         if snapshots > 1000 - 4 {
-            return Err("工程的图元快照超过 996 份，请拆分画板。".into());
+            return Err(
+                "每个工程最多保存 996 份插件快照。请减少插件实例，或拆分到独立工程。".into(),
+            );
         }
         if body.len() > 8 << 20
             || (body.len() > 1 << 20 && body.iter().filter(|b| **b == b':').count() > 200_000)

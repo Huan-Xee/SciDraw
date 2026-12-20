@@ -231,6 +231,7 @@ function FileMenu() {
       <FileItem action="open" label="打开工程" shortcut="⌘O" />
       <FileItem action="save" label="保存工程" shortcut="⌘S" />
       <FileItem action="saveAs" label="另存为" shortcut="⇧⌘S" icon="save" />
+      <FileItem action="fork" label="保存独立副本" icon="save" />
       <hr />
       <FileItem action="rename" label="修改名称" icon="edit" />
       <FileItem action="pages" label="管理画板" />

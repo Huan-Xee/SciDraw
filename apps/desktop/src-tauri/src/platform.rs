@@ -248,6 +248,9 @@ impl Services for MacServices {
     fn journal(&self, doc: &Value) -> bool {
         storage::checkpoint(&self.recovery, doc).is_ok()
     }
+    fn try_journal(&self, doc: &Value) -> Res<()> {
+        storage::checkpoint(&self.recovery, doc)
+    }
     fn check(&self, scene: &Value) -> Value {
         scidraw_rendering::check(scene)
     }

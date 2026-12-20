@@ -6,7 +6,7 @@ import { createScene } from './scene';
 import { SciArrange } from './arrange';
 import { SciEquations } from './equations';
 import { createStudio } from './studio';
-import { agents, checks, plugins, validation } from './dialogs';
+import { agents, checks, plugins, validation, updateExportOptions } from './dialogs';
 import { library, inspector, stripMarkup } from './inspector';
 import {
   view,
@@ -253,6 +253,7 @@ function changeField(el: HTMLInputElement) {
     v = el.type === 'number' ? el.valueAsNumber : el.value;
   if (el.type === 'number' && !Number.isFinite(v)) {
     inspector();
+    draw();
     tip('请填写有效的数字', true);
     return;
   }
@@ -289,7 +290,7 @@ document.addEventListener('change', (e) => {
       ],
       '修改位置锁',
     );
-  else if (e.target.id === 'format') $<HTMLSelectElement>('#ppi').hidden = e.target.value !== 'png';
+  else if (e.target.id === 'format' || e.target.id === 'ppi') updateExportOptions();
   else if (e.target instanceof HTMLInputElement) changeField(e.target);
 });
 document.addEventListener('input', (e) => {
@@ -306,6 +307,11 @@ document.addEventListener('input', (e) => {
       $('.stripmini').innerHTML = stripMarkup(preview.colors);
       Object.assign(n, preview.node);
       draw(doc);
+    } else {
+      // Clear stale, uncommitted previews on blank or out-of-range input.
+      const original = graphics('art.strip', chosen()[0]!);
+      $('.stripmini').innerHTML = original ? stripMarkup(original.colors) : '';
+      draw();
     }
   }
 });
@@ -633,7 +639,7 @@ function command(k: string, el?: HTMLElement) {
   )
     return SciArrange.run(k);
   if (
-    ['save', 'saveAs', 'open', 'export', 'check', 'new'].includes(k) &&
+    ['save', 'saveAs', 'fork', 'open', 'export', 'check', 'new'].includes(k) &&
     document.activeElement instanceof HTMLElement &&
     document.activeElement.dataset.field
   )
@@ -763,6 +769,7 @@ function command(k: string, el?: HTMLElement) {
       break;
     case 'save':
     case 'saveAs':
+    case 'fork':
     case 'open':
       post(k);
       break;

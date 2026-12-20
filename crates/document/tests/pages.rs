@@ -380,3 +380,83 @@ fn fifty_deltas_round_trip_and_a_new_branch_clears_redo() {
     );
     assert_eq!(e.call(json!({"action":"redo"}))["code"], "NO_HISTORY");
 }
+
+fn many_texts(n: usize) -> Editor {
+    let (mut e, _) = demo();
+    let mut d = doc(&mut e);
+    let proto = d["nodes"][0].clone();
+    d["edges"] = json!([]);
+    d["boards"][0]["widthMm"] = 1000.into();
+    d["boards"][0]["heightMm"] = 1000.into();
+    d["nodes"] = json!([]);
+    d["order"] = json!([]);
+    for i in 0..n {
+        let mut node = proto.clone();
+        let key = format!("title{i}");
+        node["id"] = key.clone().into();
+        node["frameMm"] = json!({"x":2+i%32*30,"y":2+i/32*30,"w":28,"h":12});
+        d["nodes"].as_array_mut().unwrap().push(node);
+        d["order"].as_array_mut().unwrap().push(key.into());
+    }
+    ok(&mut e, json!({"action":"open","doc":d}));
+    e
+}
+fn preview_session(e: &mut Editor, ids: Value) -> Value {
+    ok(e, json!({"action":"select","ids":ids}));
+    ok(e, json!({"action":"bridge","enabled":true}));
+    let c = json!({"action":"remote","tool":"context","client":"paper","args":{}});
+    assert_eq!(e.call(c.clone())["code"], "PAIRING_REQUIRED");
+    ok(
+        e,
+        json!({"action":"allow","client":"paper","mode":"preview"}),
+    );
+    e.call(c)
+}
+#[test]
+fn reads_are_complete_or_explicitly_paged_inside_the_grant() {
+    let mut e = many_texts(51);
+    let ids: Vec<_> = (0..50).map(|i| format!("title{i}")).collect();
+    let ctx = preview_session(&mut e, json!(ids));
+    assert_eq!(ctx["selection"].as_array().unwrap().len(), 50);
+    let mut read =
+        |args: Value| e.call(json!({"action":"remote","client":"paper","tool":"read","args":args}));
+    let all = read(json!({"ids":ids}));
+    assert_eq!(all["objects"].as_array().unwrap().len(), 50);
+    assert_eq!(all["total"], 50);
+    assert_eq!(all["truncated"], false);
+    let page = read(json!({"limit":40}));
+    assert_eq!(page["nextOffset"], 40);
+    assert_eq!(page["truncated"], true);
+    let tail = read(json!({"limit":40,"offset":page["nextOffset"]}));
+    assert_eq!(tail["objects"][0]["id"], "title40");
+    assert_eq!(tail["objects"].as_array().unwrap().len(), 10);
+    assert!(tail["nextOffset"].is_null());
+    assert_eq!(read(json!({"limit":0}))["code"], "INVALID_INPUT");
+    assert_eq!(
+        read(json!({"ids":["title0","title50"],"limit":1}))["code"],
+        "SCOPE_DENIED"
+    );
+}
+#[test]
+fn approval_preview_survives_large_pages_and_expires_after_an_edit() {
+    for n in [100, 101, 400] {
+        let mut e = many_texts(n);
+        let ctx = preview_session(&mut e, json!(["title0"]));
+        let request = json!({"action":"remote","client":"paper","tool":"change","args":{
+          "documentId":ctx["documentId"],"apiVersion":1,"baseRevision":ctx["revision"],"requestId":"title",
+          "scope":ctx["scope"],"mode":"preview","ops":[{"op":"node.setText","id":"title0","text":"核对"}]}});
+        assert_eq!(e.call(request)["status"], "pending");
+        let s = state(&mut e);
+        let p = &s["proposals"][0];
+        assert_eq!(p["valid"], true);
+        assert_eq!(p["preview"]["nodes"][0]["params"]["text"], "核对");
+        assert_ne!(s["doc"]["nodes"][0]["params"]["text"], "核对");
+        ok(
+            &mut e,
+            json!({"action":"edit","ops":[{"op":"document.rename","title":"Changed"}]}),
+        );
+        let s = state(&mut e);
+        assert_ne!(s["proposals"][0]["valid"], true);
+        assert!(s["proposals"][0]["preview"].is_null());
+    }
+}

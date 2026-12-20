@@ -115,6 +115,23 @@ export function plugins() {
   refresh();
 }
 
+export function updateExportOptions() {
+  const png = $<HTMLSelectElement>('#format').value === 'png';
+  const picker = $<HTMLSelectElement>('#ppi');
+  const summary = $('#png-summary');
+  const selected = validation?.png?.find((item) => item.ppi === +picker.value);
+  picker.hidden = !png;
+  summary.hidden = !png || !selected;
+  if (png && selected) {
+    summary.textContent = selected.allowed
+      ? `${selected.width} × ${selected.height} px · RGBA 缓冲约 ${(selected.bytes / 1e6).toFixed(1)} MB`
+      : '此尺寸超过 4,000 万像素或单边 16,384 像素。请降低分辨率或切换 PDF、SVG。';
+    summary.classList.toggle('warn', !selected.allowed);
+  }
+  $<HTMLButtonElement>('#dialog [data-action=write]').disabled =
+    Boolean(validation?.issues.some((issue) => issue.severity === 'error') || (png && selected && !selected.allowed));
+}
+
 export function checks(r: CheckResult) {
   validation = r;
   const b = paper(),
@@ -125,7 +142,7 @@ export function checks(r: CheckResult) {
       ? `<div class="list">${r.issues.map((v) => `<div class="card"><b>${esc(v.message)}</b><small>${esc(v.suggestion)}</small>${find(v.objectId) ? button('locate', '定位 ' + esc(nodeTitle(find(v.objectId))), 'find', 'secondary', '', `data-id="${esc(v.objectId)}"`) : ''}</div>`).join('')}</div>`
       : '<div class="note positive">✓ 几何、端口、画板边界与基本字号检查通过</div>') +
     (r.export
-      ? `<select id="format" aria-label="文件格式"><option value="pdf">PDF · 矢量文档</option><option value="svg">SVG · 矢量图形</option><option value="png">PNG · 位图</option></select><select hidden id="ppi" aria-label="图像分辨率">${[600, 300].map((z) => `<option value="${z}">${z} ppi · ${Math.round((b.widthMm * z) / 25.4)} × ${Math.round((b.heightMm * z) / 25.4)} px</option>`).join('')}</select><p>仅导出画板中的图形。PDF 保留普通文字，SVG 使用本机字体。请在投稿前核对字体和标注位置。</p>`
+      ? `<select id="format" aria-label="文件格式"><option value="pdf">PDF · 矢量文档</option><option value="svg">SVG · 矢量图形</option><option value="png">PNG · 位图</option></select><select hidden id="ppi" aria-label="图像分辨率">${(r.png ?? [{ppi:600},{ppi:300}]).map((option) => `<option value="${option.ppi}">${option.ppi} ppi${'width' in option ? ` · ${option.width} × ${option.height} px${option.allowed?'':' · 超限'}` : ''}</option>`).join('')}</select><p id="png-summary" aria-live="polite" hidden></p><p>仅导出画板中的图形。PDF 保留普通文字，SVG 使用本机字体。请在投稿前核对字体和标注位置。</p>`
       : '<p>基础检查不判断研究内容。请人工复核文字重叠、样式和期刊要求。</p>');
   show(
     'check',

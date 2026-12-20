@@ -89,7 +89,7 @@ SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
 
 普通命令默认返回一份 JSON，接受 --json。也可用 --stdin 传完整参数对象。doctor、help、schema 只在 CLI 可用。退出码 0 表示成功，2 输入错误，3 待授权或待确认，4 版本与请求冲突，5 业务校验失败，6 连接失败，7 文件失败。
 
-校验范围以 [change.schema.json](../packages/contracts/change.schema.json) 和桌面文档服务为准。最多 200 个操作、1 MiB 参数，拒绝重复键。只开放 node.setParams、node.setText、node.move、node.create、edge.connect、edge.setWaypoints、layout.reflow。新增仅支持空白画板。文件保存、导出、安装、删除、解锁均在桌面执行。当前查询只返回前 40 项。空白图可按 [双分支预览](../resources/examples/branch-preview.json) 替换 documentId、画板编号和当前修订后提交。
+校验范围以 [change.schema.json](../packages/contracts/change.schema.json) 和桌面文档服务为准。最多 200 个操作、1 MiB 参数，拒绝重复键。只开放 node.setParams、node.setText、node.move、node.create、edge.connect、edge.setWaypoints、layout.reflow。新增仅支持空白画板。文件保存、导出、安装、删除、解锁均在桌面执行。`context` 和 `read` 按文档顺序返回授权对象的详情。每次最多 1,000 项，按字节预算也可能提前分页。`total` 是匹配数量。若 `truncated` 为真，保留原筛选条件、修订号和授权，使用 `nextOffset` 作为下次的 `offset`。可用 `scidraw read --limit 50 --offset 0 --json` 自定页长。空白图可按 [双分支预览](../resources/examples/branch-preview.json) 替换 documentId、画板编号和当前修订后提交。
 
 ## 开发与验证
 

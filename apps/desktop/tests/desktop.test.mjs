@@ -187,9 +187,19 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
   assert.equal(q('#canvas'), canvas);
   await send('command', 'export');
   await until(() => commands.at(-1) === 'check');
-  await send('checks', { issues: [], export: true, revision: 1 });
+  await send('checks', { issues: [], export: true, revision: 1, png: [
+    {ppi:600,width:7016,height:9921,allowed:false,bytes:278422944},
+    {ppi:300,width:3508,height:4961,allowed:true,bytes:69612752},
+  ] });
   assert.equal(q('#format').value, 'pdf');
   assert.equal(q('#ppi').value, '600');
+  for (const [selector,value,disabled] of [['#format','png',true],['#ppi','300',false],['#ppi','600',true],['#format','pdf',false]]) {
+    q(selector).value = value;
+    q(selector).dispatchEvent(new window.Event('change', { bubbles: true }));
+    assert.equal(q('#dialog [data-action=write]').disabled, disabled);
+    if (disabled) assert.match(q('#png-summary').textContent, /超/);
+    if (value === '300') assert.match(q('#png-summary').textContent, /3508 × 4961/);
+  }
   await send('exported', '图2.pdf');
   assert.equal(q('#dialog').open, false);
   assert.equal(q('#toast').textContent, '已导出 图2.pdf');

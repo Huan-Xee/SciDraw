@@ -23,7 +23,7 @@ plutil -replace CFBundleIdentifier -string "$(plutil -extract identifier raw "$c
 plutil -replace CFBundleExecutable -string scidraw-desktop "$plist"
 plutil -replace CFBundleDisplayName -string "SciDraw" "$plist"
 plutil -replace CFBundleShortVersionString -string "$(plutil -extract version raw "$config")" "$plist"
-plutil -replace CFBundleVersion -string 13 "$plist"
+test "$(plutil -extract CFBundleVersion raw "$plist")" -gt 0
 plutil -lint "$plist"
 codesign --force --sign - --timestamp=none "$contents/MacOS/scidraw"
 codesign --force --sign - --timestamp=none "$app"

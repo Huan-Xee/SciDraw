@@ -13,6 +13,36 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 pub use svg::parse_svg;
 
+/// Keep the standard export dialog, publication check and Quartz in sync.
+/// The byte estimate covers just the uncompressed RGBA surface.
+pub fn png_options(width: f64, height: f64) -> Value {
+    Value::Array(
+        [600, 300]
+            .into_iter()
+            .map(|ppi| {
+                let (w, h) = pixels(width, height, ppi);
+                json!({"ppi":ppi,"width":w,"height":h,"bytes":w.saturating_mul(h).saturating_mul(4),
+        "allowed":bitmap_fits(w,h)})
+            })
+            .collect(),
+    )
+}
+fn pixels(width: f64, height: f64, ppi: u64) -> (usize, usize) {
+    let px = |mm: f64| (mm * ppi as f64 / 25.4).round() as usize;
+    (px(width), px(height))
+}
+fn bitmap_fits(w: usize, h: usize) -> bool {
+    (1..=16_384).contains(&w) && (1..=16_384).contains(&h) && w * h <= 40_000_000
+}
+pub fn check_png_size(width: f64, height: f64, ppi: u64) -> std::result::Result<(), String> {
+    let (w, h) = pixels(width, height, ppi);
+    if !matches!(ppi, 300 | 600) || !bitmap_fits(w, h) {
+        return Err(format!(
+            "PNG 为 {w} × {h} 像素，超出导出范围。请选择可用的分辨率，或改用 PDF、SVG。"
+        ));
+    }
+    Ok(())
+}
 const PT_PER_MM: f64 = 72. / 25.4;
 const LIMIT: f64 = 10_000.;
 type Result<T> = std::result::Result<T, Failure>;

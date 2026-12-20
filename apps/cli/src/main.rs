@@ -74,6 +74,8 @@ fn flags(tokens: &[&str]) -> Option<Value> {
             "--revision" => "revision",
             "--profile" => "profile",
             "--ids" => "ids",
+            "--offset" => "offset",
+            "--limit" => "limit",
             "--request-id" => "requestId",
             "--transaction-id" => "transactionId",
             "--base-revision" => "baseRevision",
@@ -84,7 +86,7 @@ fn flags(tokens: &[&str]) -> Option<Value> {
             return None;
         }
         args[key] = match key {
-            "since" | "revision" | "baseRevision" | "selectionVersion" => {
+            "since" | "revision" | "baseRevision" | "selectionVersion" | "offset" | "limit" => {
                 pair[1].parse::<u64>().ok()?.into()
             }
             "ids" => json!(pair[1].split(',').collect::<Vec<_>>()),

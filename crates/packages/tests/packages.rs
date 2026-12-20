@@ -109,10 +109,13 @@ fn package_namespace_versions_and_registry_filenames() {
         "0.9.0",
         "0.99.4",
         "1.0.0",
+        "1.0.1",
+        "1.1.0",
+        env!("CARGO_PKG_VERSION"),
     ] {
         inspect(&edit(MANIFEST, |m| m["minAppVersion"] = v.into()), geometry).unwrap();
     }
-    for v in ["1.0.1", "1.1.0", "2.0.0", "0.3", "0.02.0", "0.3.0-beta"] {
+    for v in ["1.5.0", "2.0.0", "0.3", "0.02.0", "0.3.0-beta"] {
         assert!(inspect(&edit(MANIFEST, |m| m["minAppVersion"] = v.into()), geometry).is_err());
     }
 }

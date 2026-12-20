@@ -11,8 +11,11 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
 const MAX_RESOURCE: usize = 1_048_576;
-const APP_VERSION: [u32; 3] = [1, 0, 0];
-const METADATA: &str = "manifest.json 包标识、版本或作者信息无效。当前应用 1.0.0 支持 API 1。";
+const METADATA: &str = concat!(
+    "manifest.json 包标识、版本或作者信息无效。当前应用 ",
+    env!("CARGO_PKG_VERSION"),
+    " 支持 API 1。"
+);
 const REQUIRED: &str = "需要 manifest.json 和完整的 UTF-8 LICENSE.txt。";
 
 fn fields(value: &Value, allowed: &[&str]) -> bool {
@@ -108,7 +111,7 @@ fn metadata(manifest: &Value) -> Result<String, String> {
         ],
     ) || !valid_id(id)
         || version(release).is_none()
-        || min > APP_VERSION
+        || min > version(env!("CARGO_PKG_VERSION")).expect("stable release version")
         || manifest["apiVersion"].as_f64() != Some(1.0)
         || !["name", "author", "license"]
             .iter()

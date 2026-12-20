@@ -158,6 +158,16 @@
   expect(initialArtwork && initialArtwork === q('#canvas g[data-id="' + strip().id + '"]'),
     '只改变选区不应重建图形');
   expect(q('#canvas [data-grips] [data-id="' + strip().id + '"]'), '采样带缺少选中手柄');
+  const artwork = () => q('#canvas g[data-id="' + strip().id + '"]').innerHTML;
+  const savedArtwork = artwork();
+  const high = q('[data-field=highlight]');
+  high.value = '10';
+  high.dispatchEvent(new Event('input', {bubbles:true}));
+  expect(artwork() !== savedArtwork, '采样带预览未更新');
+  high.value = '';
+  high.dispatchEvent(new Event('input', {bubbles:true}));
+  high.dispatchEvent(new Event('change', {bubbles:true}));
+  expect(artwork() === savedArtwork && q('[data-field=highlight]').value === '12' && doc().revision === 0, '无效输入没有撤掉采样预览');
   change('[data-field=highlight]', 10);
   await revision(1);
   expect(strip().params.highlight === 10 && q('#normal').textContent === '15', '采样带参数更新失败');

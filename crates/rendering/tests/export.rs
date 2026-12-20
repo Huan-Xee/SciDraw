@@ -321,3 +321,16 @@ fn plugin_does_not_accept_scripts_curves_or_external_content() {
     let duplicate = xml.repeat(2);
     assert!(parse_svg(duplicate.as_bytes(), [18., 24.], "dup").is_err());
 }
+
+#[test]
+fn a3_png_limits_are_known_before_opening_a_file_dialog() {
+    let options = scidraw_rendering::png_options(297., 420.);
+    assert_eq!(options[0]["width"], 7016);
+    assert_eq!(options[0]["height"], 9921);
+    assert_eq!(options[0]["allowed"], false);
+    assert_eq!(options[1]["allowed"], true);
+    assert_eq!(options[1]["bytes"], 3508 * 4961 * 4);
+    assert!(scidraw_rendering::check_png_size(297., 420., 600).is_err());
+    assert!(scidraw_rendering::check_png_size(297., 420., 300).is_ok());
+    assert!(scidraw_rendering::check_png_size(1000., 10., 600).is_err());
+}

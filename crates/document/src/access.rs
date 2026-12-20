@@ -155,7 +155,7 @@ impl<S: Services> Engine<S> {
         let proposals: Vec<_> = self.proposals.iter().map(|p| {
             let valid = p.version == self.selection_version && p.revision == self.revision();
             let doc = &p.plan.doc;
-            let preview = (valid && array(&doc["nodes"]).len() <= 100 && array(&doc["edges"]).len() <= 150).then_some(doc);
+            let preview = valid.then_some(doc);
             json!({"client":p.client,"requestId":p.request_id(),"expires":p.expires,"revision":p.revision,
                 "summary":p.summary,"ops":p.request["ops"],"valid":valid,"preview":preview})
         }).collect();
@@ -164,24 +164,53 @@ impl<S: Services> Engine<S> {
             "events":self.events,"enabled":self.enabled,"pending":self.pending,"access":access,"proposals":proposals})
     }
 
-    fn visible(&self, session: &Session, ids: Option<&Value>) -> Reply {
-        let objects: Vec<_> = all(&self.doc)
-            .filter(|n| {
-                session.includes(id(n)) && ids.is_none_or(|ids| array(ids).contains(&n["id"]))
-            })
-            .take(40)
-            .collect();
-        let result=objects.into_iter().map(|n| {
-            if n.get("from").is_some() {
-                return Ok(json!({"id":n["id"], "points":n["points"],"locked":n["locked"],"routing":n["routing"]}));
+    // Validate every requested ID *before* slicing. Scope is always the whole
+    // selection. Paginate only the details, with a bounded payload for MCP.
+    fn visible(&self, session: &Session, args: &Value, out: &mut Value, field: &str) -> Reply<()> {
+        let grant: HashSet<_> = session.ids.iter().map(String::as_str).collect();
+        let ids = if let Some(ids) = args.get("ids") {
+            let ids: HashSet<_> = array(ids).iter().map(text).collect();
+            if !ids.is_subset(&grant) {
+                return Err(denied("访问超出授权"));
             }
-            let editable = n.get("snapshot").is_none() || array(&self.catalog).iter()
-                .any(|item| item["type"] == n["type"] && item["digest"] == n["snapshot"]["digest"]);
-            let ports = scidraw_geometry::ports(n)?;
-            Ok(json!({"id":n["id"],"type":n["type"],"name":n["name"],"frameMm":n["frameMm"],
-                "params":n["params"],"locks":n["locks"],"ports":ports,"editable":editable}))
-        }).collect::<Reply<Vec<_>>>()?;
-        Ok(Value::Array(result))
+            ids
+        } else {
+            grant
+        };
+        let offset = number(&args["offset"]).unwrap_or(0) as usize;
+        let limit = number(&args["limit"]).unwrap_or(1000) as usize;
+        let objects: Vec<_> = all(&self.doc).filter(|o| ids.contains(id(o))).collect();
+        let total = objects.len();
+        let mut output = Vec::new();
+        let mut bytes = 0usize;
+        for n in objects.into_iter().skip(offset).take(limit) {
+            let item = if n.get("from").is_some() {
+                json!({"id":n["id"],"points":n["points"],"locked":n["locked"],"routing":n["routing"]})
+            } else {
+                let editable = n.get("snapshot").is_none()
+                    || array(&self.catalog).iter().any(|item| {
+                        item["type"] == n["type"] && item["digest"] == n["snapshot"]["digest"]
+                    });
+                let ports = scidraw_geometry::ports(n)?;
+                json!({"id":n["id"],"type":n["type"],"name":n["name"],"frameMm":n["frameMm"],
+                  "params":n["params"],"locks":n["locks"],"ports":ports,"editable":editable})
+            };
+            bytes += item.to_string().len() + 1;
+            if bytes > 1024 * 1024 && !output.is_empty() {
+                break;
+            }
+            if bytes > 4 * 1024 * 1024 {
+                return Err(invalid("对象详情过大，请使用本地编辑器检查"));
+            }
+            output.push(item);
+        }
+        let next = offset.saturating_add(output.len());
+        out["offset"] = json!(offset);
+        out["total"] = json!(total);
+        out["truncated"] = json!(next < total);
+        out["nextOffset"] = json!((next < total).then_some(next));
+        out[field] = Value::Array(output);
+        Ok(())
     }
 
     pub(super) fn preflight(&self, doc: &Value, ids: &[String]) -> Reply {
@@ -259,9 +288,9 @@ impl<S: Services> Engine<S> {
             return Err(reject("SELECTION_CHANGED", "选区已变化，请重新配对"));
         }
         let fields = match tool {
-            "context" => "documentId revision",
+            "context" => "documentId revision offset limit",
             "catalog" => "documentId revision query",
-            "read" => "documentId revision ids",
+            "read" => "documentId revision ids offset limit",
             "changes" => "documentId revision since",
             "result" => "documentId revision requestId",
             "check" => "documentId revision profile",
@@ -273,6 +302,10 @@ impl<S: Services> Engine<S> {
             || a.get("query").is_some_and(|v| !v.is_string())
             || a.get("profile").is_some_and(|v| text(v).is_empty())
             || a.get("ids").is_some_and(|v| !strings(v, 1000))
+            || a.get("offset")
+                .is_some_and(|v| number(v).is_none_or(|x| x > 4000))
+            || a.get("limit")
+                .is_some_and(|v| number(v).is_none_or(|x| !(1..=1000).contains(&x)))
         {
             return Err(invalid("读取参数无效"));
         }
@@ -298,19 +331,14 @@ impl<S: Services> Engine<S> {
                 };
                 result["apiVersion"] = 1.into();
                 result["board"] = self.doc["boards"][0].clone();
-                result["selection"] = self.visible(s, None)?;
+                self.visible(s, a, &mut result, "selection")?;
                 result["scope"] = json!({"boardId":self.doc["boards"][0]["id"],
                     "nodeIds":ids("nodes"),"edgeIds":ids("edges"),"selectionVersion":self.selection_version,
                     "edgePolicy":"incident-routes","allowCreate":s.allow_create && all(&self.doc).next().is_none()});
                 result["permission"] = s.mode.clone().into();
                 result["expiresAt"] = s.until.into();
             }
-            "read" => {
-                if !array(&a["ids"]).iter().all(|x| s.includes(text(x))) {
-                    return Err(denied("访问超出授权"));
-                }
-                result["objects"] = self.visible(s, a.get("ids"))?;
-            }
+            "read" => self.visible(s, a, &mut result, "objects")?,
             "catalog" => {
                 result["items"] = project::query(&self.catalog, text(&a["query"]));
             }

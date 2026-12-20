@@ -90,9 +90,8 @@ impl Scene {
         if !matches!(ppi, 300 | 600) {
             return Err(Failure::new("支持 300 或 600 ppi", "INVALID_PPI"));
         }
-        let w = (self.width * ppi as f64 / 25.4).round() as usize;
-        let h = (self.height * ppi as f64 / 25.4).round() as usize;
-        if w > 16384 || h > 16384 || w * h > 40_000_000 {
+        let (w, h) = super::pixels(self.width, self.height, ppi);
+        if !super::bitmap_fits(w, h) {
             return Err(Failure::limit(
                 "PNG 太大，请缩小画板、降低分辨率或改用矢量格式",
             ));

@@ -185,6 +185,18 @@ impl Workspace {
         self.clear_recovery();
         Ok(())
     }
+    /// Leave the current file, grant, undo stack and journal untouched.
+    /// The fork starts its own history when opened and saved.
+    pub fn fork(&mut self, path: &Path) -> Res<()> {
+        if !has_extension(path, "scidraw") || self.location.as_deref() == Some(path) {
+            return Err("请为独立副本选择新的 .scidraw 文件名。".into());
+        }
+        let mut doc = self.doc();
+        doc["documentId"] = json!(Uuid::new_v4());
+        doc["revision"] = json!(0);
+        let data = storage::encode(&doc)?;
+        storage::save(path, &data, None)
+    }
     pub fn save(&mut self, path: &Path) -> Res<()> {
         if has_extension(path, legacy::PROJECT) {
             return Err("旧工程已保留，请另存为 .scidraw 工程。".into());
@@ -295,6 +307,35 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+    #[test]
+    fn independent_copy_keeps_all_pages_and_leaves_dirty_original_and_history_alone() -> Res<()> {
+        let dir = Scratch::new();
+        let mut work = Workspace::new(&dir.0)?;
+        let source = dir.0.join("source.scidraw");
+        let copy = dir.0.join("branch.scidraw");
+        work.save(&source)?;
+        work.call(json!({"action":"page","kind":"duplicate","revision":0,"name":"画板 B"}))?;
+        let base = work.doc();
+        let before = work.versions()?;
+        work.fork(&copy)?;
+        assert!(work.fork(&source).is_err() && work.fork(&copy).is_err());
+        assert_eq!(work.versions()?, before);
+        assert!(work.dirty);
+        assert_eq!(work.doc(), base);
+        assert_eq!(work.recovery()?.unwrap(), base);
+        assert_eq!(work.location.as_deref(), Some(source.as_path()));
+        let mut branch = storage::decode(&storage::read(&copy)?)?;
+        assert_ne!(branch["documentId"], base["documentId"]);
+        assert_eq!(branch["revision"], 0);
+        for key in ["documentId", "revision"] {
+            branch[key] = base[key].clone();
+        }
+        assert_eq!(branch, base);
+        work.save(&source)?;
+        work.open(&copy)?;
+        assert_eq!(work.versions()?, json!([]));
+        Ok(())
     }
     fn sample(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -686,6 +727,45 @@ mod tests {
         fs::write(&path, b"external").unwrap();
         assert!(work.save(&path).is_err());
         assert_eq!(storage::read(&path)?, b"external");
+        Ok(())
+    }
+
+    #[test]
+    fn reject_an_unsavable_single_board_before_journal_or_revision_change() -> Res<()> {
+        let tmp = Scratch::new();
+        let mut w = Workspace::new(&tmp.0)?;
+        let mut d = storage::decode(&storage::read(&sample("geology.scidraw"))?)?;
+        let proto = d["nodes"][0].clone();
+        d["edges"] = json!([]);
+        d["boards"][0]["widthMm"] = 1000.into();
+        d["boards"][0]["heightMm"] = 1000.into();
+        d["nodes"] = json!([]);
+        d["order"] = json!([]);
+        for i in 0..995 {
+            let mut node = proto.clone();
+            let key = format!("layer{i}");
+            node["id"] = key.clone().into();
+            node["snapshotRef"] = format!("snapshots/{key}.json").into();
+            node["frameMm"]["x"] = (2 + i % 32 * 30).into();
+            node["frameMm"]["y"] = (2 + i / 32 * 30).into();
+            d["nodes"].as_array_mut().unwrap().push(node);
+            d["order"].as_array_mut().unwrap().push(key.into());
+        }
+        w.call(json!({"action":"open","doc":d}))?;
+        let op = json!([{"op":"group.duplicate","ids":["layer0"]}]);
+        w.call(json!({"action":"edit","revision":w.revision(),"ops":op}))?;
+        let before = w.doc();
+        assert!(before.get("pages").is_none());
+        assert_eq!(before["nodes"].as_array().unwrap().len(), 996);
+        let err = w
+            .call(json!({"action":"edit","revision":w.revision(),"ops":op}))
+            .unwrap_err();
+        assert!(err.contains("996"), "{err}");
+        assert_eq!(w.doc(), before);
+        assert_eq!(w.recovery()?.unwrap(), before);
+        let out = tmp.0.join("boundary.scidraw");
+        w.save(&out)?;
+        assert_eq!(storage::decode(&storage::read(&out)?)?, before);
         Ok(())
     }
 }

@@ -73,12 +73,12 @@ pub(super) fn checkpoint(
     services: &impl Services,
     doc: &mut Value,
     pages: &mut Vec<Value>,
-) -> bool {
+) -> Result<(), String> {
     if standalone(pages) {
-        return services.journal(doc);
+        return services.try_journal(doc);
     }
     doc["pages"] = Value::Array(std::mem::take(pages));
-    let saved = services.journal(doc);
+    let saved = services.try_journal(doc);
     let Some(Value::Array(restored)) = doc.as_object_mut().unwrap().remove("pages") else {
         unreachable!("journal receives an immutable document")
     };

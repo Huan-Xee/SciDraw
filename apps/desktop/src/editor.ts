@@ -48,6 +48,7 @@ export interface Panels {
 export type Icons = Readonly<Record<string, string>>;
 export type SnapshotEvent = 'state' | 'reset' | 'tick' | 'pair' | 'installed';
 export interface CheckResult {
+  png?: { ppi: number; width: number; height: number; bytes: number; allowed: boolean }[];
   pageId: string;
   revision: number;
   export: boolean;
