@@ -2,12 +2,14 @@ import type { Card, Op, Point, Rect, Shape } from './model';
 import type { TexData, TexOperations } from './tex';
 
 export type Artwork = {
+  routeToken?: number;
   markup: string;
   width: number;
   height: number;
   bounds: Rect | null;
 };
 export type SelectionPatch = {
+  expired?: boolean;
   edges: [string, string][];
   handles: string;
   bounds: Rect | null;

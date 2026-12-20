@@ -1052,9 +1052,20 @@ function applySnapshot(type: SnapshotEvent, data: EditorSnapshot) {
     innerWidth <= 1000
   )
     $('#left').hidden = true;
-  frame();
-  library();
-  inspector();
+  const onlySelection = type === 'selection' && !reset;
+  frame({ statusOnly: onlySelection });
+  if (onlySelection) {
+    if (view.slot === 'layers') {
+      const selected = new Set(state.selected);
+      for (const row of document.querySelectorAll<HTMLElement>('.layers [data-select]')) {
+        row.classList.toggle('on', selected.has(row.dataset.select!));
+      }
+    }
+    if (view.panel !== 'history') inspector(true);
+  } else {
+    library();
+    inspector();
+  }
   if (
     reset ||
     (autofit &&
@@ -1062,7 +1073,7 @@ function applySnapshot(type: SnapshotEvent, data: EditorSnapshot) {
   )
     fit();
   else if (!view.drag || !view.drag.moved) {
-    position();
+    if (!onlySelection) position();
     draw();
   }
   if (reset)

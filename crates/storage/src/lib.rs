@@ -1,5 +1,7 @@
 //! Project I/O. Archive members are never extracted to the filesystem.
 //! All persistent writes are staged and flushed in the destination directory.
+mod journal;
+pub use journal::{clear_recovery, quarantine_delta, read_recovery, Recovery};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -148,38 +150,42 @@ fn write(path: &Path, data: &[u8], mode: Commit) -> Res<()> {
 pub fn save(path: &Path, data: &[u8], expected: Option<&str>) -> Res<()> {
     write(path, data, expected.map_or(Commit::New, Commit::Replace))
 }
-pub fn checkpoint(path: &Path, doc: &Value) -> Res<()> {
+fn field_bound(bytes: &[u8]) -> usize {
+    bytes.iter().filter(|b| **b == b':').count()
+}
+
+fn validate_budget(doc: &Value, bytes: usize, fields: usize) -> Res<()> {
+    let pages = doc
+        .get("pages")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    let snapshots = std::iter::once(doc)
+        .chain(pages.iter().filter_map(|p| p.get("content")))
+        .filter_map(|page| page["nodes"].as_array())
+        .flatten()
+        .filter(|node| node.get("snapshot").is_some())
+        .count();
+    if snapshots > 1000 - 4 {
+        return Err("每个工程最多保存 996 份插件快照。请减少插件实例，或拆分到独立工程。".into());
+    }
+    if bytes > 8 << 20 || (bytes > 1 << 20 && fields > 200_000) {
+        encode(doc)?;
+    }
+    Ok(())
+}
+
+fn checked_body(doc: &Value) -> Res<Vec<u8>> {
     let body = serde_json::to_vec(doc).map_err(err)?;
     if body.len() as u64 > MAX {
         return Err("恢复记录过大。".into());
     }
-    // Page-local limits alone cannot ensure a multi-page edit is savable.
-    // Four archive entries are reserved for the document, styles, lock and
-    // checksums. Snapshots are inline only in recovery, so let the archive
-    // writer decide borderline byte/field counts after separating them.
-    {
-        let pages = doc
-            .get("pages")
-            .and_then(Value::as_array)
-            .map_or(&[][..], Vec::as_slice);
-        let snapshots = std::iter::once(doc)
-            .chain(pages.iter().filter_map(|p| p.get("content")))
-            .filter_map(|page| page["nodes"].as_array())
-            .flatten()
-            .filter(|node| node.get("snapshot").is_some())
-            .count();
-        if snapshots > 1000 - 4 {
-            return Err(
-                "每个工程最多保存 996 份插件快照。请减少插件实例，或拆分到独立工程。".into(),
-            );
-        }
-        if body.len() > 8 << 20
-            || (body.len() > 1 << 20 && body.iter().filter(|b| **b == b':').count() > 200_000)
-        {
-            encode(doc)?;
-        }
-    }
-    write(path, &body, Commit::Journal)
+    validate_budget(doc, body.len(), field_bound(&body))?;
+    Ok(body)
+}
+pub fn checkpoint(path: &Path, doc: &Value) -> Res<()> {
+    write(path, &checked_body(doc)?, Commit::Journal)?;
+    let _ = fs::remove_file(path.with_extension("delta"));
+    Ok(())
 }
 
 fn lock_record(mut snapshot: Value, node: &Value) -> Res<Value> {

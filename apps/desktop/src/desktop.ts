@@ -8,6 +8,44 @@ const describe = (reason: unknown) => (reason instanceof Error ? reason.message 
 function receive(event: EditorEvent) {
   const surface = window.scidrawCanvas;
   switch (event.kind) {
+    case 'selectionDelta':
+    case 'accessDelta': {
+      const old = window.snapshot;
+      const { documentId, revision, statuses, ...change } = event.data;
+      // A queued remote transaction or window reload can overtake a delta.
+      // Never combine two revisions. Ask the single writer for a full projection.
+      if (
+        !old ||
+        old.activePage !== change.activePage ||
+        old.doc.documentId !== documentId ||
+        old.doc.revision !== revision ||
+        old.selectionVersion > change.selectionVersion
+      ) {
+        window.post('syncState');
+        return;
+      }
+      const proposals = [];
+      for (const record of statuses) {
+        const item = old.proposals.find(
+          (plan) =>
+            plan.client === record.client &&
+            plan.requestId === record.requestId &&
+            plan.revision === record.revision,
+        );
+        if (!item || (record.valid && !item.valid)) {
+          window.post('syncState');
+          return;
+        }
+        proposals.push({ ...item, valid: record.valid, preview: record.valid ? item.preview : undefined });
+      }
+      surface.applySnapshot(event.kind === 'selectionDelta' ? 'selection' : 'tick', {
+        ...old,
+        ...change,
+        proposals,
+      });
+      break;
+    }
+    case 'selection':
     case 'state':
     case 'reset':
     case 'installed':

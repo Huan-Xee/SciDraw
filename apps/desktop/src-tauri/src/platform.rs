@@ -22,7 +22,8 @@ use std::path::PathBuf;
 const INVALID: &str = "平台服务输入无效。";
 const EDITOR: &str = "local.scidraw.editor";
 const APP: &str = "SciDraw";
-const PREFERENCES: [(&str, &str); 3] = [
+const PREFERENCES: [(&str, &str); 4] = [
+    ("compact", "CompactWindow"),
     ("smart", "SmartAlignmentEnabled"),
     ("grid", "GridPreferences"),
     ("shapes", "ShapePreferences"),
@@ -237,19 +238,21 @@ pub fn invoke(op: &str, request: Value) -> Res<Value> {
 }
 
 pub struct MacServices {
-    recovery: PathBuf,
+    recovery: storage::Recovery,
 }
 impl MacServices {
     pub fn new(recovery: PathBuf) -> Res<Self> {
-        Ok(Self { recovery })
+        Ok(Self {
+            recovery: storage::Recovery::new(recovery),
+        })
     }
 }
 impl Services for MacServices {
     fn journal(&self, doc: &Value) -> bool {
-        storage::checkpoint(&self.recovery, doc).is_ok()
+        self.recovery.commit(None, doc).is_ok()
     }
-    fn try_journal(&self, doc: &Value) -> Res<()> {
-        storage::checkpoint(&self.recovery, doc)
+    fn try_journal(&self, previous: Option<&Value>, doc: &Value) -> Res<()> {
+        self.recovery.commit(previous, doc)
     }
     fn check(&self, scene: &Value) -> Value {
         scidraw_rendering::check(scene)

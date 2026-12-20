@@ -279,6 +279,26 @@ impl Desktop {
     }
     pub fn menu(&mut self, app: &AppHandle, id: &str) -> Res<()> {
         let message = match id {
+            "compact" => {
+                let result = (|| -> Res<()> {
+                    let win = app.get_webview_window("main").ok_or("找不到画布窗口")?;
+                    if win.is_fullscreen().map_err(|e| e.to_string())? {
+                        return Err("请退出全屏后再调整窗口。".into());
+                    }
+                    let conf = &app.config().app.windows[0];
+                    let compact = !self.prefs.compact;
+                    let size = menu::window_size(
+                        compact,
+                        (conf.width, conf.height),
+                        win.current_monitor().map_err(|e| e.to_string())?.as_ref(),
+                    );
+                    win.set_size(size).map_err(|e| e.to_string())?;
+                    self.prefs.compact = compact;
+                    self.prefs.remember()
+                })();
+                self.checks.refresh(&self.prefs);
+                return result;
+            }
             "smart" => json!({"action":"snap","enabled":!self.prefs.smart}),
             "rulers" | "visible" | "snap" => {
                 json!({"action":"gridPrefs",(id):json!(self.prefs.grid)[id]!=true})
@@ -460,7 +480,12 @@ impl Desktop {
             "busy" => {
                 self.work.call(message)?;
             }
-            "select" | "edit" | "page" | "undo" | "redo" | "allow" | "deny" | "decide" => {
+            "syncState" => self.publish(app, "state")?,
+            "select" => {
+                self.work.call(message)?;
+                send_event(app, "selectionDelta", &self.work.selection_delta())?;
+            }
+            "edit" | "page" | "undo" | "redo" | "allow" | "deny" | "decide" => {
                 self.work.call(message.clone())?;
                 if action == "edit" {
                     self.prefs.recent(&message)?

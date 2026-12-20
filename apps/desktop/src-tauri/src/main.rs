@@ -126,6 +126,7 @@ fn start() -> Res<()> {
         .setup(move |app| {
             let handle = app.handle().clone();
             let checks = menu::install(&handle, &prefs)?;
+            let compact = prefs.compact;
             let host = Desktop::new(work, prefs, checks, testing);
             app.manage(Mutex::new(host));
             let mut config = app.config().app.windows[0].clone();
@@ -138,11 +139,13 @@ fn start() -> Res<()> {
                 config.focusable = false;
                 config.always_on_bottom = true;
             }
-            if let Some(monitor) = app.primary_monitor()? {
-                let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
-                config.width = config.width.min((size.width - 32.).max(830.));
-                config.height = config.height.min((size.height - 95.).max(560.));
-            }
+            let size = menu::window_size(
+                compact,
+                (config.width, config.height),
+                app.primary_monitor()?.as_ref(),
+            );
+            config.width = size.width;
+            config.height = size.height;
             let window = WebviewWindowBuilder::from_config(app, &config)?
                 .on_navigation(|url| {
                     let bundled = url.scheme() == "tauri" && url.host_str() == Some("localhost");
@@ -166,8 +169,8 @@ fn start() -> Res<()> {
                 if handle
                     .run_on_main_thread(move || {
                         let _ = with_host(&a, |host| {
-                            if host.bridge.is_some() {
-                                host.publish(&a, "tick")
+                            if host.bridge.is_some() && host.work.expire_access() {
+                                send_event(&a, "accessDelta", &host.work.selection_delta())
                             } else {
                                 Ok(())
                             }

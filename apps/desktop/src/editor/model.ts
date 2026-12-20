@@ -66,7 +66,20 @@ export interface Card {
   definition?: { category?: string; format?: string };
 }
 
+export interface SelectionDelta {
+  activePage: string;
+  documentId: string;
+  revision: number;
+  selected: string[];
+  selectionVersion: number;
+  access: EditorSnapshot['access'];
+  pending: string[];
+  enabled: boolean;
+  statuses: Pick<EditorSnapshot['proposals'][number], 'client' | 'requestId' | 'revision' | 'valid'>[];
+}
+
 export interface EditorSnapshot extends Snapshot {
+  selectionVersion: number;
   doc: Diagram;
   catalog: Card[];
   stencilDelta?: unknown;

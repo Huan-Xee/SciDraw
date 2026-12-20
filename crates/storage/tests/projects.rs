@@ -269,3 +269,44 @@ fn one_recovery_lease_at_a_time() {
     drop(first);
     let _next = lease(&root).unwrap();
 }
+
+#[test]
+fn compact_incremental_edits_and_never_apply_a_foreign_step() {
+    use scidraw_storage::{quarantine_delta, read_recovery, Recovery};
+    let scratch = Scratch::create();
+    let file = scratch.path("Recovery.json");
+    let log = file.with_extension("delta");
+    let writer = Recovery::new(file.clone());
+    let mut doc = decode(GEOLOGY).unwrap();
+    doc["revision"] = 1.into();
+    writer.commit(None, &doc).unwrap();
+    let first = read(&file).unwrap();
+    let mut oldest = None;
+    for i in 2..=52 {
+        let previous = doc.clone();
+        doc["nodes"][0]["name"] = format!("岩层 {i}").into();
+        doc["nodes"][0]["frameMm"]["x"] = json!(10.0 + (i % 8) as f64);
+        doc["revision"] = i.into();
+        if i % 2 == 1 {
+            doc["edges"][0]["color"] = "#123456".into();
+        } else {
+            doc["edges"][0].as_object_mut().unwrap().remove("color");
+        }
+        writer.commit(Some(&previous), &doc).unwrap();
+        if i == 2 {
+            let step = read(&log).unwrap();
+            assert!(step.len() * 3 < first.len());
+            assert_eq!(first, read(&file).unwrap());
+            oldest = Some(step);
+        }
+        assert_eq!(read_recovery(&file).unwrap(), Some(doc.clone()));
+    }
+    assert_ne!(first, read(&file).unwrap());
+    writer.commit(None, &doc).unwrap();
+    assert!(!log.exists());
+    fs::write(&log, oldest.unwrap()).unwrap();
+    assert!(read_recovery(&file).is_err());
+    assert!(quarantine_delta(&file).unwrap().unwrap().exists());
+    assert_eq!(read_recovery(&file).unwrap(), Some(doc));
+    scratch.no_staging_files();
+}

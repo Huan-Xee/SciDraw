@@ -287,7 +287,20 @@ pub(super) fn node_handles(
     Ok(())
 }
 
+// One cache per editor instance, replaced atomically with every mounted SVG.
+// Transient drag previews and reference draws never overwrite the live routes.
+#[derive(Default)]
+struct RoutedLayer {
+    stamp: u32,
+    links: Vec<(V, g::EdgeRoute)>,
+}
+thread_local! {
+    static ROUTES: std::cell::RefCell<RoutedLayer> = std::cell::RefCell::default();
+}
 pub(super) fn draw(doc: &V, sel: &V, unit: f64, active: bool, from: &V) -> Result<V> {
+    draw_layer(doc, sel, unit, active, from, false)
+}
+fn draw_layer(doc: &V, sel: &V, unit: f64, active: bool, from: &V, mounted: bool) -> Result<V> {
     let zoom = zoom(unit)?;
     let board = &doc["boards"][0];
     let nodes: HashMap<_, _> = array(&doc["nodes"])
@@ -339,6 +352,13 @@ pub(super) fn draw(doc: &V, sel: &V, unit: f64, active: bool, from: &V) -> Resul
     html.push_str(&handles);
     html.push_str("</g></g>");
     let mut result = json!({"width":board["widthMm"],"height":board["heightMm"],"bounds":alignment::selection(doc,sel,false)});
+    if mounted {
+        result["routeToken"] = ROUTES.with_borrow_mut(|saved| {
+            saved.stamp = saved.stamp.wrapping_add(1).max(1);
+            saved.links = array(&doc["edges"]).iter().cloned().zip(paths).collect();
+            saved.stamp.into()
+        });
+    }
     result["markup"] = html.into();
     Ok(result)
 }
@@ -346,7 +366,7 @@ pub(super) fn draw(doc: &V, sel: &V, unit: f64, active: bool, from: &V) -> Resul
 // When the underlying drawing hasn't changed, only handles and edge hit
 // targets can depend on the selection, tool and scale. For a node-only
 // selection the caller supplies selected frames in paint order, no paths.
-// A zoom or connector selection supplies the complete routing context.
+// A zoom or connector selection reuses the mounted paths by generation.
 fn selection(args: &V) -> Result<V> {
     let (doc, sel, previous) = (&args[0], &args[1], &args[5]);
     let unit = num(&args[2]);
@@ -355,20 +375,38 @@ fn selection(args: &V) -> Result<V> {
     let selected: HashSet<_> = array(sel).iter().map(text).collect();
     let mut handles = String::new();
     let mut edges = Vec::new();
-    if !array(&doc["edges"]).is_empty() {
+    if doc.get("routeToken").is_some() || !array(&doc["edges"]).is_empty() {
         let changed_scale = unit != num(&args[6]);
         let before: HashSet<_> = array(previous).iter().map(text).collect();
-        let routes = g::board_routes(doc)?;
-        for (edge, path) in array(&doc["edges"]).iter().zip(&routes) {
+        let mut paint = |edge: &V, path: &g::EdgeRoute| {
             let id = text(&edge["id"]);
             let chosen = selected.contains(id);
             if changed_scale || chosen != before.contains(id) {
                 let mut markup = String::new();
                 edge_svg(&mut markup, edge, path, chosen, zoom);
-                edges.push((id, markup));
+                edges.push((id.to_owned(), markup));
             }
             if chosen {
                 edge_handles(&mut handles, edge, path, zoom);
+            }
+        };
+        if let Some(token) = doc.get("routeToken") {
+            let current = ROUTES.with_borrow(|saved| {
+                if token.as_u64() != Some(saved.stamp as u64) || saved.stamp == 0 {
+                    return false;
+                }
+                for (edge, path) in &saved.links {
+                    paint(edge, path);
+                }
+                true
+            });
+            if !current {
+                return Ok(json!({"expired":true}));
+            }
+        } else {
+            let routes = g::board_routes(doc)?;
+            for (edge, path) in array(&doc["edges"]).iter().zip(&routes) {
+                paint(edge, path);
             }
         }
     }
@@ -435,7 +473,14 @@ pub(super) fn invoke(tag: &str, args: &V) -> Result<V> {
     match tag {
         "strip" => strip_preview(args),
         "selection" => selection(args),
-        "draw" => draw(&args[0], &args[1], num(&args[2]), args[3] == true, &args[4]),
+        "draw" => draw_layer(
+            &args[0],
+            &args[1],
+            num(&args[2]),
+            args[3] == true,
+            &args[4],
+            args[5] == true,
+        ),
         "candidate" => candidate(&args[0]),
         "thumb" => thumb(&args[0]),
         "primitive" => {

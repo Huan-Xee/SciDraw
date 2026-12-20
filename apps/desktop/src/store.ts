@@ -47,6 +47,16 @@ export function project(snapshot: Snapshot, panels: Panels, percent: number, ico
     pending: snapshot.pending.length,
     proposals: snapshot.proposals.length,
   };
+  const last = useWorkbench.getState();
+  const previous = last.view;
+  if (
+    previous &&
+    !last.failure &&
+    last.zoom === percent &&
+    last.icons === icons &&
+    (Object.keys(view) as (keyof View)[]).every((key) => view[key] === previous[key])
+  )
+    return;
   // The native gesture handler measures the toolbar and grid immediately
   // after a reset. Finish only this projection before returning to it.
   flushSync(() => useWorkbench.setState({ view, zoom: percent, icons, failure: undefined }));

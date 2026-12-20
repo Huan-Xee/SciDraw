@@ -3,6 +3,7 @@ import type { Artwork, SelectionPatch } from './graphics';
 
 interface Layer {
   page: string;
+  routeToken?: number;
   documentId: string;
   revision: number;
   unit: number;
@@ -14,11 +15,17 @@ interface Layer {
   edges: Map<string, Element>;
 }
 
-// Only the mounted SVG is retained. No second document or copy of the
-// geometry is kept between edits.
+// The mounted SVG owns a Rust route generation, never a second document.
 export function createScene(
   canvas: SVGSVGElement,
-  draw: (doc: Diagram, ids: string[], unit: number, connect: boolean, from: Port | null) => Artwork,
+  draw: (
+    doc: Diagram,
+    ids: string[],
+    unit: number,
+    connect: boolean,
+    from: Port | null,
+    mounted: boolean,
+  ) => Artwork,
   focus: (...args: unknown[]) => SelectionPatch,
   highlight: (bounds: Artwork['bounds'], unit: number) => void,
 ) {
@@ -46,7 +53,7 @@ export function createScene(
       old.grips.parentElement !== old.root
     ) {
       invalidate();
-      const art = draw(doc, selected, unit, connect, from);
+      const art = draw(doc, selected, unit, connect, from, true);
       canvas.innerHTML = art.markup;
       const root = canvas.firstElementChild!;
       const edges = new Map<string, Element>();
@@ -56,6 +63,7 @@ export function createScene(
       }
       layer = {
         page,
+        routeToken: art.routeToken,
         documentId,
         revision,
         unit,
@@ -86,12 +94,14 @@ export function createScene(
       (old.unit !== unit ||
         old.selected.some((id) => old.edges.has(id)) ||
         selected.some((id) => old.edges.has(id)));
-    const context = routes
-      ? doc
-      : connect
-        ? { nodes: doc.nodes, order: doc.order }
-        : selectionFrames(doc, selected);
+    const frames = connect ? { nodes: doc.nodes, order: doc.order } : selectionFrames(doc, selected);
+    const context = !routes ? frames : old.routeToken ? { ...frames, routeToken: old.routeToken } : doc;
     const patch = focus(context, selected, unit, connect, from, old.selected, old.unit);
+    if (patch.expired) {
+      invalidate();
+      render(doc, page, selected, unit, connect, from);
+      return;
+    }
     for (const [id, html] of patch.edges) old.edges.get(id)!.innerHTML = html;
     old.grips.innerHTML = patch.handles;
     highlight(patch.bounds, unit);

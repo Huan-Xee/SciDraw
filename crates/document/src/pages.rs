@@ -71,14 +71,15 @@ pub(super) fn assemble(doc: &Value, pages: &[Value]) -> Value {
 /// failure. Moving one node must not clone every snapshot on every page.
 pub(super) fn checkpoint(
     services: &impl Services,
+    previous: Option<&Value>,
     doc: &mut Value,
     pages: &mut Vec<Value>,
 ) -> Result<(), String> {
     if standalone(pages) {
-        return services.try_journal(doc);
+        return services.try_journal(previous, doc);
     }
     doc["pages"] = Value::Array(std::mem::take(pages));
-    let saved = services.try_journal(doc);
+    let saved = services.try_journal(previous, doc);
     let Some(Value::Array(restored)) = doc.as_object_mut().unwrap().remove("pages") else {
         unreachable!("journal receives an immutable document")
     };

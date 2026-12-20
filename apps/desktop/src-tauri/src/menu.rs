@@ -6,6 +6,20 @@ use tauri::{
     AppHandle, Wry,
 };
 
+// Use fewer backing pixels without changing display scale or output quality.
+pub fn window_size(
+    compact: bool,
+    normal: (f64, f64),
+    monitor: Option<&tauri::Monitor>,
+) -> tauri::LogicalSize<f64> {
+    let (mut w, mut h) = if compact { (1016., 600.) } else { normal };
+    if let Some(m) = monitor {
+        let size = m.size().to_logical::<f64>(m.scale_factor());
+        w = w.min((size.width - 32.).max(830.));
+        h = h.min((size.height - 95.).max(560.));
+    }
+    tauri::LogicalSize::new(w, h)
+}
 pub const STEPS: [f64; 7] = [0.5, 1., 2., 2.5, 5., 10., 20.];
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -33,6 +47,7 @@ pub struct Shapes {
 #[derive(Serialize)]
 pub struct Prefs {
     pub smart: bool,
+    pub compact: bool,
     pub grid: Grid,
     pub shapes: Shapes,
     #[serde(skip)]
@@ -68,6 +83,8 @@ impl Prefs {
             result
         };
         Self {
+            compact: !test
+                && (std::env::args_os().any(|arg| arg == "--compact") || p["compact"] == true),
             smart: p["smart"].as_bool().unwrap_or(true),
             grid,
             shapes: Shapes {
@@ -138,7 +155,8 @@ impl Checks {
                 1 => p.grid.rulers,
                 2 => p.grid.visible,
                 3 => p.grid.snap,
-                _ => p.grid.step == STEPS[i - 4],
+                4 => p.compact,
+                _ => p.grid.step == STEPS[i - 5],
             };
             let _ = item.set_checked(value);
         }
@@ -251,6 +269,9 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
         view.append(&item)?;
         check.0.push(item);
     }
+    let compact =
+        CheckMenuItem::with_id(app, "compact", "紧凑窗口", true, false, Some("Cmd+Alt+0"))?;
+    check.0.push(compact.clone());
     let space = group("网格间距")?;
     for (i, step) in STEPS.iter().enumerate() {
         let item = CheckMenuItem::with_id(
@@ -270,6 +291,7 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     command(&view, "guideVisible", "显示或隐藏参考线", "")?;
     command(&view, "guideClear", "清空当前画板参考线", "")?;
     view.append(&PredefinedMenuItem::separator(app)?)?;
+    view.append(&compact)?;
     command(&view, "find", "查找组件", "Cmd+K")?;
     command(&view, "check", "检查图稿", "")?;
     let science = SubmenuBuilder::new(app, "科研")

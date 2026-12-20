@@ -321,6 +321,7 @@ nav button.icon {
   width: 24px;
 }
 aside section {
+  contain: layout paint;
   min-height: 0;
   overflow: auto;
   flex: 1;
@@ -588,6 +589,8 @@ section::-webkit-scrollbar-thumb {
   }
 }
 .layer {
+  /* Selection is instantaneous and never starts overlapping color animations. */
+  transition: none;
   width: 100%;
   justify-content: flex-start;
   text-align: left;
@@ -607,6 +610,7 @@ section::-webkit-scrollbar-thumb {
   color: var(--blue);
 }
 #desk {
+  contain: layout paint;
   position: relative;
   flex: 1;
   min-width: 0;

@@ -31,7 +31,7 @@ pub trait Services {
     /// Durably replace the recovery snapshot. Failure leaves the engine unchanged.
     fn journal(&self, doc: &Value) -> bool;
     /// Preserve useful file errors for the UI. In-memory hosts only need journal().
-    fn try_journal(&self, doc: &Value) -> Result<(), String> {
+    fn try_journal(&self, _previous: Option<&Value>, doc: &Value) -> Result<(), String> {
         self.journal(doc)
             .then_some(())
             .ok_or_else(|| "请检查工程容量和磁盘空间".into())
@@ -460,8 +460,9 @@ impl<S: Services> Engine<S> {
             "transactionId":format!("tx-{revision}"),"revision":revision});
         // This is the only fallible side effect. Do not move either history
         // cursor, change the selection or expose a revision before it succeeds.
+        let previous = (pages.is_none() && !reset).then_some(&self.doc);
         let list = pages.as_mut().unwrap_or(&mut self.pages);
-        pages::checkpoint(&self.services, &mut doc, list)
+        pages::checkpoint(&self.services, previous, &mut doc, list)
             .map_err(|e| reject("FILE_ERROR", &format!("未提交本次编辑，已保留原图。{e}")))?;
         if reset {
             self.reset_page_access();

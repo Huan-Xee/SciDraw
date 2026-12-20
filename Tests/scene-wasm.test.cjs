@@ -96,3 +96,29 @@ test('300 个节点的画板切换选区，原有 585 个图形和连线全部�
   children.forEach((node, i) => assert.equal(canvas.firstElementChild.children[i], node));
   assert.deepEqual(counts, { full: 1, patch: 2 });
 });
+
+test('跨画板路由代号失效后回退重绘，选线和缩放与整图计算一致', (t) => {
+  const doc = linkedBoard();
+  const { paint, counts } = harness(t);
+  paint(doc);
+  paint(doc, ['e3']);
+  paint(doc, ['e1'], 8);
+  assert.equal(counts.full, 1);
+  call('art.draw', drawing(), [], 4, false, null, true);
+  paint(doc, ['e3'], 2);
+  assert.equal(counts.full, 2);
+  const mounted = call('art.draw', doc, [], 4, false, null, true);
+  const cached = call(
+    'art.selection',
+    { routeToken: mounted.routeToken, nodes: [] },
+    ['e17'],
+    4,
+    false,
+    null,
+    [],
+    4,
+  );
+  const slow = call('art.selection', doc, ['e17'], 4, false, null, [], 4);
+  assert.deepEqual(cached, slow);
+  assert.equal(cached.edges.length, 1);
+});

@@ -1,4 +1,4 @@
-import type { EditorSnapshot } from './editor/model';
+import type { EditorSnapshot, SelectionDelta } from './editor/model';
 import { invoke } from '@tauri-apps/api/core';
 import { bindCanvas } from './editor/runtime';
 export interface GridPreferences {
@@ -46,7 +46,7 @@ export interface Panels {
 }
 
 export type Icons = Readonly<Record<string, string>>;
-export type SnapshotEvent = 'state' | 'reset' | 'tick' | 'pair' | 'installed';
+export type SnapshotEvent = 'state' | 'reset' | 'tick' | 'pair' | 'installed' | 'selection';
 export interface CheckResult {
   png?: { ppi: number; width: number; height: number; bytes: number; allowed: boolean }[];
   pageId: string;
@@ -55,6 +55,8 @@ export interface CheckResult {
   issues: { severity: string; message: string; suggestion: string; objectId?: string }[];
 }
 type EventData = Record<SnapshotEvent, EditorSnapshot> & {
+  selectionDelta: SelectionDelta;
+  accessDelta: SelectionDelta;
   gridSetting: GridPreferences;
   snapSetting: boolean;
   shapePrefs: ShapePreferences;

@@ -147,11 +147,39 @@ impl<S: Services> Engine<S> {
         });
     }
 
+    /// A timer needs to wake the WebView only when something actually expired.
+    pub fn expire_access(&mut self) -> bool {
+        let old = (self.sessions.len(), self.proposals.len());
+        self.expire(false);
+        old != (self.sessions.len(), self.proposals.len())
+    }
+
+    fn access_summary(&self) -> Vec<Value> {
+        self.sessions.iter().map(|(client,s)| json!({
+            "client":client,"mode":s.mode,"ids":s.ids,"until":s.until,"valid":s.version == self.selection_version,
+        })).collect()
+    }
+
+    /// No artwork, history, catalog or proposed documents on selection-only updates.
+    pub fn selection_delta(&mut self) -> Value {
+        self.expire(false);
+        let statuses: Vec<_> = self
+            .proposals
+            .iter()
+            .map(|p| {
+                json!({"client":p.client, "requestId":p.request_id(), "revision":p.revision,
+            "valid":p.version==self.selection_version && p.revision==self.revision()})
+            })
+            .collect();
+        json!({"documentId":self.doc["documentId"],"revision":self.revision(),
+            "activePage":self.active_page_id(),"selected":self.selected,
+            "selectionVersion":self.selection_version,"access":self.access_summary(),
+            "pending":self.pending,"enabled":self.enabled,"statuses":statuses})
+    }
+
     pub(super) fn state(&mut self) -> Value {
         self.expire(false);
-        let access: Vec<_> = self.sessions.iter().map(|(client,s)| json!({
-            "client":client,"mode":s.mode,"ids":s.ids,"until":s.until,"valid":s.version == self.selection_version,
-        })).collect();
+        let access = self.access_summary();
         let proposals: Vec<_> = self.proposals.iter().map(|p| {
             let valid = p.version == self.selection_version && p.revision == self.revision();
             let doc = &p.plan.doc;

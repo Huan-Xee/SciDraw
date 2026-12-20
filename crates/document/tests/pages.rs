@@ -460,3 +460,20 @@ fn approval_preview_survives_large_pages_and_expires_after_an_edit() {
         assert!(s["proposals"][0]["preview"].is_null());
     }
 }
+
+#[test]
+fn selection_delta_is_independent_of_unselected_content_and_expires_grants() {
+    let mut e = many_texts(500);
+    let c = preview_session(&mut e, json!(["title0"]));
+    assert!(!e.expire_access());
+    ok(&mut e, json!({"action":"select","ids":["title1"]}));
+    let s = e.selection_delta();
+    assert_eq!(s["access"][0]["valid"], false);
+    assert_ne!(s["selectionVersion"], c["selectionVersion"]);
+    assert_eq!(s["selected"], json!(["title1"]));
+    for key in ["catalog", "events", "doc", "proposals"] {
+        assert!(s.get(key).is_none());
+    }
+    assert!(s.to_string().len() < 512);
+    assert!(state(&mut e).to_string().len() > 100_000);
+}

@@ -35,11 +35,48 @@ const chk = (k: string, label: string, flag?: boolean) =>
   `<label class="checkrow"><input type="checkbox" ${flag ? 'checked' : ''} data-lock="${k}">${label}</label>`;
 const pair = (k: string, v: number, extra = '') =>
   `<label class="box">${k.toUpperCase()}${field(k, v, k, 'step=".1" ' + extra)}</label>`;
-export function inspector() {
+// Reusing native text fields avoids rebuilding the accessibility tree and all
+// action icons every time a neighbouring label is selected. A changed form,
+// lock state or panel takes the normal rendering path.
+let form: { key: string; root: Element } | undefined;
+function reusable(n: Item | undefined, count: number) {
+  if (count !== 1 || !n || n.from || n.snapshot || !['core.text', 'core.block'].includes(n.type)) return '';
+  return JSON.stringify([n.type, n.locks, Object.keys(n.params).sort()]);
+}
+function updateForm(el: HTMLElement, n: Extract<Item, { frameMm: unknown }>) {
+  const fields: Record<string, unknown> = { ...n.params, ...n.frameMm, size: n.overrides.size || 8 };
+  for (const input of el.querySelectorAll<HTMLInputElement>('input[data-field]')) {
+    const value = String(fields[input.dataset.field!]);
+    if (input.value !== value) input.value = value;
+    if (input.defaultValue !== value) input.defaultValue = value;
+  }
+  const title = el.querySelector('.titlebox .ellipsis b');
+  if (title && title.textContent !== n.name) title.textContent = n.name;
+  const text = n.type === 'core.text';
+  const selected = text ? n.overrides.ink || G.ink : n.overrides.accent || G.blue;
+  for (const btn of el.querySelectorAll<HTMLElement>('[data-color]')) {
+    btn.classList.toggle('active', btn.dataset.color === selected);
+  }
+}
+export function inspector(selectionOnly = false) {
   const el = $('#right section'),
     ns = chosen(),
     n = ns[0],
     b = paper();
+  const key = view.panel === 'history' ? '' : reusable(n, ns.length);
+  if (
+    selectionOnly &&
+    key &&
+    n &&
+    !n.from &&
+    form?.key === key &&
+    form.root === el.firstElementChild &&
+    !el.contains(document.activeElement)
+  ) {
+    updateForm(el, n);
+    return;
+  }
+  form = undefined;
   if (view.panel === 'history') {
     el.innerHTML =
       button('versions', '历史版本', 'recent') +
@@ -127,6 +164,7 @@ export function inspector() {
   else
     html += `<div class="block sci-actions">${button('journal', '期刊尺寸', 'pages')}${button('workshop', '科研工具', 'workshop')}</div>`;
   el.innerHTML = html;
+  if (key && el.firstElementChild) form = { key, root: el.firstElementChild };
   if (el.querySelector('#arrange-panel')) SciArrange.render();
 }
 

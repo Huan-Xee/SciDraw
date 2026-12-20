@@ -94,6 +94,12 @@ impl Workspace {
     pub fn active_page_id(&self) -> &str {
         self.engine.active_page_id()
     }
+    pub fn selection_delta(&mut self) -> Value {
+        self.engine.selection_delta()
+    }
+    pub fn expire_access(&mut self) -> bool {
+        self.engine.expire_access()
+    }
     pub fn state(&mut self) -> Res<Value> {
         let mut state = self.call(json!({"action":"state"}))?;
         state["filename"] = json!(self.location.as_deref().map(filename).unwrap_or_default());
@@ -107,16 +113,10 @@ impl Workspace {
         Ok(state)
     }
     pub fn clear_recovery(&self) {
-        let _ = fs::remove_file(&self.recovery);
+        storage::clear_recovery(&self.recovery)
     }
     pub fn recovery(&self) -> Res<Option<Value>> {
-        if !self.recovery.try_exists().map_err(|e| e.to_string())? {
-            return Ok(None);
-        }
-        Ok(Some(
-            serde_json::from_slice(&storage::read(&self.recovery)?)
-                .map_err(|_| "恢复记录无法解析，已保留原文件。")?,
-        ))
+        storage::read_recovery(&self.recovery)
     }
     // Never let a truncated journal lock the user out of the editor, or
     // let the next edit silently replace the unreadable original.
@@ -134,6 +134,19 @@ impl Workspace {
         match checked {
             Ok(doc) => Ok((doc, None)),
             Err(problem) => {
+                if let Some(log) = storage::quarantine_delta(&self.recovery)? {
+                    if let Ok(Some(doc)) = self.recovery() {
+                        if let Ok(valid) = self.validate_version(doc) {
+                            return Ok((
+                                Some(valid),
+                                Some(format!(
+                                    "最近的增量损坏，已保留在 {}。可恢复至最近的完整检查点。",
+                                    log.display()
+                                )),
+                            ));
+                        }
+                    }
+                }
                 let file = self
                     .recovery
                     .with_file_name(format!("Recovery-damaged-{}.json", Uuid::new_v4()));
@@ -766,6 +779,64 @@ mod tests {
         let out = tmp.0.join("boundary.scidraw");
         w.save(&out)?;
         assert_eq!(storage::decode(&storage::read(&out)?)?, before);
+        Ok(())
+    }
+
+    #[test]
+    fn atomic_delta_restarts_with_all_pages_and_falls_back_on_corruption() -> Res<()> {
+        let dir = Scratch::new();
+        let mut work = Workspace::new(&dir.0)?;
+        work.call(json!({"action":"page","kind":"duplicate","revision":0,"name":"Second"}))?;
+        let base = work.doc();
+        let backup = work.recovery.clone();
+        let delta = backup.with_extension("delta");
+        let archive = storage::read(&backup)?;
+        let rename = |w: &mut Workspace, title: &str| {
+            w.call(json!({"action":"edit","revision":w.revision(),"ops":[{"op":"document.rename","title":title}]}))
+        };
+        rename(&mut work, "Figure A")?;
+        let first = work.doc();
+        assert_eq!(storage::read(&backup)?, archive);
+        assert!(storage::read(&delta)?.len() * 2 < archive.len());
+        assert_eq!(work.recovery()?.unwrap(), first);
+        rename(&mut work, "Figure B")?;
+        work.call(json!({"action":"undo"}))?;
+        assert_eq!(work.recovery()?.unwrap(), work.doc());
+        work.call(json!({"action":"redo"}))?;
+        let latest = work.doc();
+        drop(work);
+        let mut work = Workspace::new(&dir.0)?;
+        let (draft, warning) = work.startup_draft()?;
+        assert!(warning.is_none());
+        assert_eq!(draft.unwrap(), latest);
+        let mut partial = storage::read(&delta)?;
+        partial.pop();
+        fs::write(&delta, &partial).unwrap();
+        let (draft, warning) = work.startup_draft()?;
+        assert!(warning.is_some());
+        assert_eq!(draft.unwrap(), base);
+        assert!(!delta.exists());
+        assert!(fs::read_dir(backup.parent().unwrap())
+            .unwrap()
+            .flatten()
+            .any(|f| f
+                .file_name()
+                .to_string_lossy()
+                .starts_with("Recovery-damaged-")
+                && fs::read(f.path()).unwrap() == partial));
+        work.recover(base)?;
+        assert!(work.dirty);
+        let rev = work.revision();
+        rename(&mut work, "Stable")?;
+        let stable = work.doc();
+        fs::create_dir(&delta).unwrap();
+        assert!(rename(&mut work, "Rejected").is_err());
+        assert_eq!(work.doc(), stable);
+        assert_eq!(work.revision(), rev + 1);
+        fs::remove_dir(&delta).unwrap();
+        assert_eq!(work.recovery()?.unwrap(), stable);
+        work.save(&dir.0.join("recovered.scidraw"))?;
+        assert!(!delta.exists() && !backup.exists());
         Ok(())
     }
 }

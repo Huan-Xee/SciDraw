@@ -7,6 +7,10 @@ import { graphics } from './graphics';
 // viewport and in-progress input are mutable before the next snapshot.
 export let state: EditorSnapshot;
 export function installSnapshot(snapshot: EditorSnapshot) {
+  if (indexed && indexed !== snapshot.doc) {
+    indexed = undefined;
+    byId.clear();
+  }
   state = window.snapshot = snapshot;
 }
 export const view: Panels & {
@@ -20,7 +24,16 @@ let toastTimer: number | undefined;
 export const current = () => state.doc,
   paper = () => current().boards[0];
 export const objs = () => [...current().nodes, ...current().edges];
-export const find = (k?: string) => objs().find((x) => x.id === k);
+let indexed: Diagram | undefined;
+let byId = new Map<string, Item>();
+export function find(k?: string) {
+  if (!k) return;
+  if (indexed !== current()) {
+    indexed = current();
+    byId = new Map(objs().map((item) => [item.id, item]));
+  }
+  return byId.get(k);
+}
 export const chosen = () => state.selected.map(find).filter((n): n is Item => !!n);
 export const nodeTitle = (n?: Item) => (!n ? '' : n.from ? '端口连线' : n.name);
 export const post = (action: string, fields: Record<string, unknown> = {}) =>
