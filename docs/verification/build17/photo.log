@@ -1,0 +1,19 @@
+pdfimages -list
+page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio
+--------------------------------------------------------------------------------------------
+   1     0 image    1024   683  icc     3   8  image  yes        6  0   176   176  295K  14%
+   1     1 image    1024   683  icc     3   8  image  yes        6  0    88    88  295K  14%
+
+pdffonts
+name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+AAAAAB+HelveticaNeue-Bold            TrueType          MacRoman         yes yes no       8  0
+AAAAAC+HelveticaNeue-Bold            TrueType          WinAnsi          yes yes yes      9  0
+AAAAAD+PingFangSC-Semibold           CID Type 0C       Identity-H       yes yes yes     10  0
+
+pdftotext -layout
+                2×
+
+        观察区 A
+
+50 µm

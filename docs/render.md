@@ -1,4 +1,10 @@
-# 导出与预检 · 1.0.0
+# 导出与预检 · 1.4.0
+
+## 图表与实验照片
+
+数据图表按几何图元绘制。在 PDF 和 SVG 中，坐标轴、曲线、散点、箱线、色块以及文字保留矢量形式。实验照片以栅格图像嵌入，比例尺、箭头和文字是单独的图元。PDF 复查图像对象是否与画板中有无照片相符。SVG 带有内嵌图片数据，无需从原路径加载。导出文件不保存可编辑的整份表格，后续修改请保留 `.scidraw`。
+
+[照片有效分辨率](../crates/rendering/src/photo.rs)按**实际嵌入像素**与目标刊印尺寸计算。局部放大区域按裁切后的像素单独计算。即使导出为 PDF 或 SVG，也可能出现分辨率提示。比例尺始终按**原始像素**标定。PNG 导出前会预估像素尺寸与 RGBA 缓冲区占用，尺寸超限时可降低 ppi 或选择其他格式。
 
 [格式刷](../crates/document/src/brush.rs)和「设置外观」可以指定 0.01 至 60 pt 的描边宽度。图形与连线各自保存磅值，未指定线宽的工程继续使用原有默认值。组合图在新画板导出，编号仍为可编辑文字。可对照[示例工程](verification/v10/composition.scidraw)、[PDF](verification/v10/composition.pdf)、[SVG](verification/v10/composition.svg) 和 [PNG](verification/v10/composition.png)。
 
@@ -19,7 +25,7 @@
 | 文件 | 实现 | 输出后检查 |
 | --- | --- | --- |
 | [SVG](../crates/rendering/src/svg.rs) | 根元素设置毫米宽高和等值 viewBox。图元按绘制顺序编号。重写路径和纯色属性，转义文字中的 XML 特殊字符。 | 用 Rust 的 quick-xml 重新读入，检查输出结构。 |
-| [PDF](../crates/rendering/src/quartz.rs) | Quartz 绘制单页矢量图，毫米乘以 72/25.4 得到页框磅值。Core Text 在相同基线上测量并绘制文字。 | 用 CGPDFDocument 复测页数和介质框。偏差达到 0.1 mm 时拒绝输出。递归检查页面和表单资源，发现图像对象时拒绝输出。 |
+| [PDF](../crates/rendering/src/quartz.rs) | Quartz 绘制单页矢量图，毫米乘以 72/25.4 得到页框磅值。Core Text 在相同基线上测量并绘制文字。 | 用 CGPDFDocument 复测页数和介质框。偏差达到 0.1 mm 时拒绝输出。递归检查页面和表单资源，纯矢量图出现位图或照片丢失时拒绝输出。 |
 | PNG | 按 300 或 600 ppi 四舍五入计算像素大小，用 sRGB 画布栅格化，写出分辨率。默认白底，渲染 API 可用 `transparent: true` 指定透明底。 | ImageIO 读回实际像素宽高和两个方向的分辨率。 |
 
 ## 输入边界

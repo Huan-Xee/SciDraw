@@ -4,7 +4,18 @@
 
 SciDraw is a desktop editor for scientific figures. You can draw a model architecture, typeset equations and assemble panels for a paper offline. If you use an AI assistant, you can let it propose edits to the figure you already have open. You review the changes on the canvas and keep editing the same objects.
 
-![SciDraw editing a two-branch model diagram with a LaTeX equation selected](docs/verification/v08/result.png)
+![A scoped redraw awaiting approval, with added, changed and removed items marked on the canvas](docs/verification/build17/review.png)
+
+## Try the four-board example
+
+[Open the editable project](resources/examples/science.scidraw) in SciDraw 1.4. It includes a synthetic micrograph, a heatmap, a reconstructed flowchart and a sampling diagram. All measurements and calibrations are for practice.
+
+- **Start from a figure.** Under 科研, choose AI 论文识图. Crop a PDF page or image and run offline recognition. Check the Chinese or English labels and arrow directions before committing a [new board](docs/verification/build17/recognition.png). Simple boxes and straight connections work best. You can explicitly send the crop to a compatible local vision model. With no crop this sends the whole page.
+- **Plot a table.** Open 数据图表 and load the [Excel workbook](resources/examples/measurements.xlsx) or [CSV](resources/examples/measurements.csv). Switch between [line](docs/verification/build17/line.png), [scatter](docs/verification/build17/scatter.png), [box](docs/verification/build17/box.png) and [heatmap](docs/verification/build17/heat.png) views. Check missing values and cached formula results. A new chart stores the plotted columns by default. Any columns you keep in the document are included in authorized reads of that chart.
+- **Annotate a photo.** In 实验照片与显微图, enter the physical length of one original pixel from your instrument. Add a [scale bar, magnified inset and arrows](docs/verification/build17/photo.png). Check the image resolution at the target print size. Keep the original measurement file for analysis.
+- **Review a redraw.** Select the relevant objects and links. Grant 局部重绘 to allow structural edits. Check new objects in green, changes in blue, deletions in dashed red and rerouted links in dashed purple. Each redraw requires approval. Press ⌘Z to undo the batch.
+
+[Two-branch model with editable equation](docs/verification/v08/result.png) · [Model project](docs/verification/v08/publication.scidraw)
 
 ## Try one edit
 
@@ -18,7 +29,7 @@ Approve **preview** (预览) access for the requesting client in SciDraw. Have t
 
 ## Control what the assistant can change
 
-The bridge starts disabled. You can grant read-only, preview or restricted direct editing access. Changing the selection requires fresh authorization. If you edit the figure while a proposal is pending, SciDraw rejects the stale revision. Saving, exporting, installing plugins and unlocking objects stay in the desktop app.
+The bridge starts disabled. You can grant read-only, preview, restricted direct editing or reviewed redraw access. Changing the selection requires fresh authorization. If you edit the figure while a proposal is pending, SciDraw rejects the stale revision. Saving, exporting, installing plugins and unlocking objects stay in the desktop app.
 
 The bundled CLI also runs an MCP server over stdio. Its [nine tools](docs/bridge.md#mcp-stdio) cover context, component search, reading objects, tracking changes, proposing edits, checking results, preflight, undo and cancellation. The bridge runs locally. An external client may send the content it reads to its model provider.
 
@@ -46,4 +57,4 @@ Rust handles the document, layout, text and export. Rust compiled to WebAssembly
 
 The editor uses strict TypeScript throughout. Selecting a different object keeps the underlying SVG shapes mounted. [The regression tests](Tests/scene-wasm.test.cjs) compare each update with a full redraw. The [migration notes](docs/migration.md) cover older projects and plug-in snapshots.
 
-The [verified 1.0.0 build 13](docs/acceptance.md) measured **21.89 MB** across the files in the app bundle, including the CLI. To run the test suite, use `./Scripts/test.sh` in a macOS desktop session with Python 3, rustfmt and Clippy installed.
+The [verified 1.4.0 build 17](docs/acceptance.md) measured **23.27 MB** across the files in the app bundle, including the CLI. Press ⌥⌘0 for a compact window. The editor reuses connector routes when you select or zoom and records incremental changes between recovery checkpoints. The build uses a local ad hoc signature and has not been notarized. To run the test suite, use `./Scripts/test.sh` in a macOS desktop session with Python 3, rustfmt and Clippy installed.

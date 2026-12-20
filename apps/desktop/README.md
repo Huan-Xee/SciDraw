@@ -13,7 +13,7 @@ npm run tauri -- dev
 
 `npm run dev` 只启动 127.0.0.1 上的 Vite 服务，端口为 1420。完整工作台依赖 Tauri 注入的 IPC。运行 `npm run build` 会生成 `dist/`，原生构建由 `src-tauri/tauri.conf.json` 使用该目录。应用打包、CLI 和桥接安装请参阅[项目说明](../../README.md)。
 
-从项目根目录执行 `./Scripts/test.sh` 会依次启动五轮隔离实窗测试。最后一轮调试命令 `target/debug/scidraw-desktop --qa-production` 调用 [Tests/tauri-production.js](../../Tests/tauri-production.js)，覆盖格式刷、布尔运算、多图组合、历史版本和恢复，再验证保存重开及导出。
+从项目根目录执行 `./Scripts/test.sh` 会依次启动六轮隔离实窗测试。第五轮调试命令 `target/debug/scidraw-desktop --qa-production` 调用 [Tests/tauri-production.js](../../Tests/tauri-production.js)，覆盖格式刷、布尔运算、多图组合、历史版本和恢复，再验证保存重开及导出。第六轮 `--qa-figures` 调用 [Tests/tauri-figures.js](../../Tests/tauri-figures.js)，从合成 PDF 识图，逐次审批重绘，导入 Excel，编辑四种图表和照片，检查最小窗口、刊印提示以及列映射。
 
 ## 代码分工
 

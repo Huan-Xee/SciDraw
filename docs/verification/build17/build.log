@@ -1,0 +1,76 @@
+Source a5ebce1568e901124cfc98995e7518fd81ece782
+Apple Silicon / macOS 27.0.1 / version 1.4.0 (17)
+> @scidraw/desktop@1.4.0 build
+> npm run typecheck && node scripts/prepare-canvas.mjs && vite build
+
+> @scidraw/desktop@1.4.0 typecheck
+> tsc --noEmit
+
+    Finished `release` profile [optimized] target(s) in 0.07s
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 72 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.41 kB │ gzip:  0.30 kB
+dist/assets/charts-N8lR57T6.css        1.37 kB │ gzip:  0.67 kB
+dist/assets/photos-BuaPu-rR.css        1.62 kB │ gzip:  0.72 kB
+dist/assets/media-XUnNwLmc.css         2.57 kB │ gzip:  1.00 kB
+dist/assets/index-BCM6Ny4a.css        31.97 kB │ gzip:  7.89 kB
+dist/assets/media-Ctb72NNq.js          4.69 kB │ gzip:  2.33 kB
+dist/assets/recognition-Fy2tRmpQ.js    7.14 kB │ gzip:  3.39 kB
+dist/assets/charts-CCQjoYco.js         8.08 kB │ gzip:  3.87 kB
+dist/assets/photos-CZ3rVU4w.js         8.61 kB │ gzip:  3.98 kB
+dist/assets/interaction-CC1vFgFB.js  120.69 kB │ gzip: 48.83 kB
+dist/assets/index-CdQqQryh.js        238.99 kB │ gzip: 75.23 kB
+✓ built in 360ms
+    Finished `release` profile [optimized] target(s) in 49.59s
+[test]/release/SciDraw.app/Contents/Info.plist: OK
+[test]/release/SciDraw.app/Contents/MacOS/scidraw: replacing existing signature
+[test]/release/SciDraw.app: replacing existing signature
+完成构建  [test]/release/SciDraw.app
+应用文件合计  23.27 MB (22.19 MiB)
+
+created: [temporary]
+hdiutil: WARNING: 'hdiutil create -volname -format ...' is deprecated. Please use 'diskutil image create from/blank --volumeName --format ...' instead.
+
+正在检查“Protective Master Boot Record（MBR：0）”的校验和…
+Protective Master Boot Record（MBR：0）：已验证CRC32 $7FCD33F4
+正在检查“GPT Header（Primary GPT Header：1）”的校验和…
+    GPT Header（Primary GPT Header：1）：已验证CRC32 $7C379A5F
+正在检查“GPT Partition Data（Primary GPT Table：2）”的校验和…
+GPT Partition Data（Primary GPT Table：已验证CRC32 $A19A613F
+正在检查“（Apple_Free：3）”的校验和…
+                      （Apple_Free：3）：已验证CRC32 $00000000
+正在检查“disk image（Apple_HFS：4）”的校验和…
+             disk image（Apple_HFS：4）：已验证CRC32 $7E5AAA6E
+正在检查“（Apple_Free：5）”的校验和…
+                      （Apple_Free：5）：已验证CRC32 $00000000
+正在检查“GPT Partition Data（Backup GPT Table：6）”的校验和…
+GPT Partition Data（Backup GPT Table：：已验证CRC32 $A19A613F
+正在检查“GPT Header（Backup GPT Header：7）”的校验和…
+     GPT Header（Backup GPT Header：7）：已验证CRC32 $D114ABC1
+已验证CRC32 $4F8545EE
+hdiutil: verify: checksum of "[temporary]" is VALID
+SciDraw-1.4.0-macOS-arm64.dmg: OK
+完成打包  [test]/release/SciDraw-1.4.0-macOS-arm64.dmg
+预计CRC32 $4F8545EE
+hdiutil: WARNING: 'hdiutil attach -mountpoint -readonly -nobrowse ...' is deprecated. Please use 'diskutil image attach --mountPoint --readOnly --mountOptions nobrowse ...' instead.
+[device]          	GUID_partition_scheme
+[device]        	Apple_HFS                      	[test]/mount
+hdiutil: WARNING: 'hdiutil detach ...' is deprecated. Please use 'diskutil eject ...' instead.
+"disk6" ejected.
+Mounted copy and all example files match the originals.
+--prepared:[test]/check/SciDraw.app/Contents/MacOS/scidraw
+--validated:[test]/check/SciDraw.app/Contents/MacOS/scidraw
+[test]/check/SciDraw.app: valid on disk
+[test]/check/SciDraw.app: satisfies its Designated Requirement
+17306418
+Release cold start OK. Isolated workspace, editable sample visible.
+App bundle files 23268560 bytes
+Distribution image 17306418 bytes
+SHA-256 e9f858620845ca4da5ab52f960483187eb9c001dd688e98a6cccce1cfccfccd4
+
+Production dist verification
+Release cold start OK. Isolated workspace, editable sample visible.
+SciDraw-1.4.0-macOS-arm64.dmg: OK

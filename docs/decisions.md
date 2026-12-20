@@ -1,4 +1,10 @@
-# SciDraw 1.3.0 · 桌面应用架构
+# SciDraw 1.4.0 · 桌面应用架构
+
+### 构建 17 的图表与照片
+
+- [表格读取](../crates/data/src/lib.rs)通过 Rust 的 csv 和 calamine 读取所选工作表。图表的数据列、系列和横坐标在[生成候选图稿](../apps/desktop/src-tauri/src/charts.rs)时统一映射。预览、保存、重开和再次编辑使用同一组列编号。更改输入会立即停用旧预览的确认按钮。
+- [图表几何](../crates/geometry/src/chart.rs)和[照片标注](../crates/geometry/src/photo.rs)由 Rust 原生端和 WASM 共用。图表保存数据与绘制选项。缩放、重排、导出时再计算轴标、分位数、比例尺和局部放大区域。工作簿和图片在后台读取，输入面板会核对来源句柄和图稿修订。
+- [照片资源](../apps/desktop/src-tauri/src/stencils.rs)按内容摘要传送。画布更新使用引用，前端释放不再显示的 Blob URL。常规 WASM 文档和 Agent 响应不携带 `photoData`。存盘时将图像单独写入工程，重开时核对摘要、像素尺寸与引用。[存储约定](storage.md) · [刊印检查](render.md)
 
 ### 构建 16 的局部重绘与识图
 

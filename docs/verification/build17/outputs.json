@@ -1,0 +1,52 @@
+{
+  "editor": {
+    "pngIdentical": true,
+    "pngSHA256": "da21e4bd82b1d377eb5a9bc403fff8227159ac10585587e1075f82d74bd2ce8d",
+    "svgIdentical": true,
+    "svgSHA256": "13cf85dbc000acedea24df7d5e62878c4dcdb8b6c244301aaf7f69e6e475d399",
+    "pdfWordBoxesIdentical": true,
+    "pdfWordCount": 0,
+    "pdfPixelsIdenticalAt144ppi": true,
+    "pdfSHA256": "5ac0f505a65d5f9e1db2f7052f0ad6e9dae316f07276399ab19cf1424da37fbd"
+  },
+  "handoff": {
+    "pngIdentical": true,
+    "pngSHA256": "19d491bcb98f2b1553db34a9a4475c117be8d3d421fe561a6fad34f4458a6db8",
+    "svgIdentical": true,
+    "svgSHA256": "49fe9438d222a8c252c28ba078df194452d6ef26a8ee03ead64471a92bf13c8f",
+    "pdfWordBoxesIdentical": true,
+    "pdfWordCount": 26,
+    "pdfPixelsIdenticalAt144ppi": true,
+    "pdfSHA256": "8118df03f2cb99f92dff3b4382435217afa5cdb221f6f5131d682d4dee48d40f"
+  },
+  "workspace": {
+    "pngIdentical": true,
+    "pngSHA256": "411b2596ff6f70fc2ee20a46494db0829850cd9efe58da417681808efbc9a2e5",
+    "svgIdentical": true,
+    "svgSHA256": "dcfb3b8b5ad35c07fdeeafd234298e360cf69d8092134ecea6c59e9e546f99e6",
+    "pdfWordBoxesIdentical": true,
+    "pdfWordCount": 0,
+    "pdfPixelsIdenticalAt144ppi": true,
+    "pdfSHA256": "08142d57e37bde0137d4074fc1bd00b0635821009427d796a1979106e4d6e542"
+  },
+  "publication": {
+    "pngIdentical": true,
+    "pngSHA256": "5ed47e14c3304280694c42eddf28f648b03143a12b10637feaf716a5948a58e9",
+    "svgIdentical": true,
+    "svgSHA256": "9768e5d26034468c6ab6108f81e747f7effb76f81aaee137eaebfc63cd6a5be3",
+    "pdfWordBoxesIdentical": true,
+    "pdfWordCount": 6,
+    "pdfPixelsIdenticalAt144ppi": true,
+    "pdfSHA256": "d032451c3e7629c2080ba9e524dde0f6ea35f66041b11ceac83dd92077c96b39"
+  },
+  "composition": {
+    "pngIdentical": true,
+    "pngSHA256": "80be731b9231d24aa3d606854b6cd09a11773c3dc714df6c7355144bdd3ac15a",
+    "svgIdentical": true,
+    "svgSHA256": "613629aded3a678b375caa24b7ab43a1aa4692d501935a8216abc0e63f7a1c72",
+    "pdfWordBoxesIdentical": true,
+    "pdfWordCount": 37,
+    "pdfPixelsIdenticalAt144ppi": true,
+    "pdfSHA256": "6afa3760fd096c9d5ece57677aad655e9f4946c6c457f28be223cb48919d1c89"
+  }
+}

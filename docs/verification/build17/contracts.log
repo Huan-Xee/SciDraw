@@ -1,0 +1,20 @@
+Source 2de2cfefaf812b36083041431804a76a0635c585
+PaperPrompt PASS, paper-demo.scidrawpack, 3293 bytes, SHA-256 2c7cb949b78e4830206842cfbddd987cbfffd05d1b1055ccd8728444c3e9bd23
+protocol: 3 valid fixtures accepted, 11 invalid requests and receipts rejected
+{"accepted": 19, "rejected": 60}
+{"accepted": 21, "rejected": 60}
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.04s
+     Running tests/studio.rs (target/debug/build/scidraw-packages/6f5244063e1a46ae/out/studio-6f5244063e1a46ae)
+
+running 9 tests
+test invalid_metadata_and_changed_selection_are_rejected ... ok
+test data_chart_templates_reopen_with_source_and_require_v14 ... ok
+test cropped_connectors_resolve_plugin_ports_without_unselected_obstacles ... ok
+test local_pack_keeps_only_the_selection_and_preserves_editable_resources ... ok
+test vector_and_typeset_math_remain_editable_and_validate_their_contents ... ok
+test two_insertions_are_independent_and_each_undo_is_atomic ... ok
+test pen_width_round_trip_requires_current_reader ... ok
+test ids_are_stable_for_remapping_and_distinct_for_different_content ... ok
+test reject_bad_fragments_even_with_correct_checksums ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s

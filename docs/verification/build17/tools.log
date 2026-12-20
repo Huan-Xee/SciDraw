@@ -1,0 +1,68 @@
+Finished `test` profile [unoptimized + debuginfo] target(s) in 11.46s
+     Running unittests src/lib.rs (tools/scidraw-dev/target/debug/build/scidraw-dev/4d35f669d563a921/out/scidraw_dev-4d35f669d563a921)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/audit-shapes.rs (tools/scidraw-dev/target/debug/build/scidraw-dev/a8a902e47d64608a/out/audit_shapes-a8a902e47d64608a)
+
+running 2 tests
+test tests::white_blank_is_rejected_and_malformed_scene_fails ... ok
+test tests::both_catalogs_render_nonblank_on_white ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+
+     Running unittests src/bin/icon.rs (tools/scidraw-dev/target/debug/build/scidraw-dev/27e252c6fbee4532/out/icon-27e252c6fbee4532)
+
+running 1 test
+test tests::small_and_large_marks_use_requested_bitmap_size ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/bin/palette-host.rs (tools/scidraw-dev/target/debug/build/scidraw-dev/8122d4d181fdf021/out/palette_host-8122d4d181fdf021)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/host.rs (tools/scidraw-dev/target/debug/build/scidraw-dev/f6f036d7c33f700c/out/host-f6f036d7c33f700c)
+
+running 1 test
+test main_frame_sends_entries_before_svg_and_cannot_replace_outputs ... ignored, requires a macOS desktop session
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests scidraw_dev
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `release` profile [optimized] target(s) in 11.23s
+     Running `tools/scidraw-dev/target/release/audit-shapes [test]/rejected.json`
+Inspected 12751, rejected 0, render errors 0, low contrast 0
+[test]/rejected.json [test]/rejected.report.json
+{
+  "errors": [],
+  "faint": [],
+  "imported": 12505,
+  "rejected": 0,
+  "total": 12751
+}
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running tests/host.rs (tools/scidraw-dev/target/debug/build/scidraw-dev/f6f036d7c33f700c/out/host-f6f036d7c33f700c)
+
+running 1 test
+test main_frame_sends_entries_before_svg_and_cannot_replace_outputs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.13s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `tools/scidraw-dev/target/debug/icon [test]/icons`
+[test]/icons/resources/SciDraw.icns
+[test]/icons/apps/desktop/src-tauri/icons/SciDraw.icns
+[test]/icons/docs/icon.png
+docs/icon.png OK
+resources/SciDraw.icns OK
+apps/desktop/src-tauri/icons/SciDraw.icns OK
