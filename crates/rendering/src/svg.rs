@@ -38,9 +38,19 @@ impl Scene {
 <rect width="{w}" height="{h}" fill="#FFFFFF"/>
 "##
         );
+        let mut images = std::collections::HashSet::new();
         for (i, p) in self.parts.iter().enumerate() {
             let attrs = format!(r#"id="part-{i}" fill="{}""#, p.fill.name);
             match &p.shape {
+                Shape::Image(photo) => {
+                    let key = &photo.asset.key;
+                    let frame = photo.frame;
+                    let [x, y, w, h] = photo.crop.map(num);
+                    if images.insert(key) {
+                        writeln!(xml,r#"<defs><image id="img-{key}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,{}"/></defs>"#,photo.asset.data).unwrap();
+                    }
+                    writeln!(xml,r##"<svg {attrs} x="{}" y="{}" width="{}" height="{}" viewBox="{x} {y} {w} {h}" preserveAspectRatio="none" overflow="hidden"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#img-{key}"/></svg>"##,num(frame.origin.x),num(frame.origin.y),num(frame.w),num(frame.h)).unwrap();
+                }
                 Shape::Label(t) => {
                     let text = t
                         .value

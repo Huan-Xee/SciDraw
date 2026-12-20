@@ -2,6 +2,7 @@
 //! Input is always a validated snapshot, never a WebView capture or a URL.
 mod ffi;
 mod geometry;
+mod photo;
 mod publication;
 mod quartz;
 pub mod raster;
@@ -77,6 +78,8 @@ impl Failure {
     }
 }
 struct Budget {
+    images: std::collections::HashMap<String, std::rc::Rc<photo::Asset>>,
+    image_bytes: usize,
     path_bytes: usize,
     path_commands: usize,
     text_bytes: usize,
@@ -85,6 +88,8 @@ struct Budget {
 impl Default for Budget {
     fn default() -> Self {
         Self {
+            images: std::collections::HashMap::new(),
+            image_bytes: 32 << 20,
             path_bytes: 8 << 20,
             path_commands: 300_000,
             text_bytes: 1 << 20,

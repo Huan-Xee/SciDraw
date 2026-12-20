@@ -2,6 +2,7 @@
 //! archive into a directory. Local records must exactly partition the bytes
 //! before the central directory, including their headers and names.
 mod object;
+pub mod photo;
 pub use object::object;
 
 use flate2::{write::DeflateEncoder, Compression, Decompress, FlushDecompress, Status};

@@ -5,6 +5,7 @@ import type * as session from './session';
 
 interface EquationHost {
   dlg: HTMLDialogElement;
+  onDismiss?: typeof session.onDismiss;
   graphics: typeof graphics;
   params(text: string): Promise<TexData>;
   activePage(): string;
@@ -17,7 +18,7 @@ interface EquationHost {
 }
 
 export function openEquation(
-  { dlg, graphics, params, activePage, current, paper, show, cancel, edit, tip }: EquationHost,
+  { dlg, onDismiss, graphics, params, activePage, current, paper, show, cancel, edit, tip }: EquationHost,
   node: Item | null = null,
 ) {
   const document = dlg.ownerDocument;
@@ -165,7 +166,8 @@ export function openEquation(
     edit(pending, node ? '编辑 LaTeX 公式' : '插入 LaTeX 公式');
     dlg.close();
   };
-  dlg.addEventListener('close', () => clearTimeout(timer), { once: true });
+  if (onDismiss) onDismiss(() => clearTimeout(timer));
+  else dlg.addEventListener('close', () => clearTimeout(timer), { once: true });
   input.focus();
   input.select();
   update(true);

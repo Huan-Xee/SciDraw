@@ -83,6 +83,7 @@ export interface EditorSnapshot extends Snapshot {
   doc: Diagram;
   catalog: Card[];
   stencilDelta?: unknown;
+  photoDelta?: import('./graphics').PhotoDelta;
   events: { diff: Record<string, string[]>; label: string; revision: number; author: string }[];
   installed: { name: string; key: string; license: string }[];
   access: {

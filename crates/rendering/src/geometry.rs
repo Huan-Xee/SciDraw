@@ -36,6 +36,7 @@ impl Ink {
     }
 }
 pub enum Shape {
+    Image(crate::photo::Photo),
     Label(Label),
     Path { raw: Owned, svg: String },
 }
@@ -70,6 +71,7 @@ impl Part {
             _ => return Err(Failure::invalid("虚线样式无效")),
         };
         let shape = match kind {
+            "image" => Shape::Image(crate::photo::Photo::parse(fields, budget)?),
             "text" => {
                 if stroke.color.is_some() || fill.color.is_none() {
                     return Err(Failure::invalid("文字需要填色且不支持描边"));
@@ -147,6 +149,7 @@ impl Part {
             _ => return Err(Failure::new("不支持此图元类型", "UNSUPPORTED_PART")),
         };
         let bounds = match &shape {
+            Shape::Image(img) => img.frame,
             Shape::Label(line) => line.bounds,
             // SAFETY: all Path handles own a valid CGPathRef.
             Shape::Path { raw, .. } => {

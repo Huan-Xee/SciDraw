@@ -1,7 +1,7 @@
 import type { GridPreferences, Panels, ShapePreferences, SnapshotEvent } from '../editor';
 import type { EditGesture, EditorSnapshot, Point, Port } from './model';
 import { $, desk, board, canvas, menu, dlg, esc, iconPaths, button } from './elements';
-import { graphics, type DragPatch } from './graphics';
+import { graphics, updatePhotos, type DragPatch } from './graphics';
 import { review } from './review';
 import { createScene } from './scene';
 import { SciArrange } from './arrange';
@@ -593,6 +593,8 @@ desk.addEventListener('dblclick', (e) => {
     focusMember = k;
     post('select', { ids: [k] });
   } else if (k && find(k)?.type === 'core.math') SciEquations.open(find(k));
+  else if (k && find(k)?.type === 'core.photo') SciStudio.run('editPhoto');
+  else if (k && find(k)?.type === 'core.chart') SciStudio.run('editChart');
   else if (k) focusInspector();
 });
 let focusMember: string | null = null;
@@ -1008,7 +1010,11 @@ function setShapePrefs(data: ShapePreferences) {
 }
 
 function applySnapshot(type: SnapshotEvent, data: EditorSnapshot) {
-  if (type === 'reset' || type === 'installed' || data.stencilDelta) scene.invalidate();
+  if (type === 'reset' || type === 'installed' || data.stencilDelta || data.photoDelta) scene.invalidate();
+  if (data.photoDelta) {
+    updatePhotos(data.photoDelta);
+    delete data.photoDelta;
+  }
   if (data.stencilDelta) {
     graphics('ShapeLibrary.sync', data.stencilDelta);
     delete data.stencilDelta;

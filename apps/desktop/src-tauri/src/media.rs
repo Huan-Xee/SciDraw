@@ -10,13 +10,17 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct Source {
     pub id: String,
-    bytes: Arc<Vec<u8>>,
+    pub(super) bytes: Arc<Vec<u8>>,
+    pub photos: crate::photos::Photos,
+    pub format: Option<String>,
 }
 impl Source {
     pub fn new(bytes: Vec<u8>) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
             bytes: Arc::new(bytes),
+            format: None,
+            photos: Default::default(),
         }
     }
     fn image(&self, request: &Value, limit: usize) -> Res<Raster> {
@@ -35,13 +39,27 @@ impl Source {
         raster::read(&self.bytes, page as usize, crop, limit)
     }
     pub fn read(&self, request: &Value) -> Res<Value> {
+        if let Some(format) = &self.format {
+            if request["kind"] != "table" || request["ticket"] != self.id {
+                return Err("请重新打开表格。".into());
+            }
+            let index = request["sheet"].as_u64().ok_or("请选择工作表。")?;
+            return scidraw_data::read(&self.bytes, format, index as usize);
+        }
         match request["kind"].as_str() {
+            Some("preparePhoto") if request["ticket"] == self.id => {
+                self.photos.prepare(&self.bytes, request)
+            }
             Some("preview") => {
                 let img = self.image(request, 1280)?;
-                let data = STANDARD.encode(img.jpeg()?);
+                let (format, data) = if request["photo"] == true {
+                    ("png", STANDARD.encode(img.png()?))
+                } else {
+                    ("jpeg", STANDARD.encode(img.jpeg()?))
+                };
                 Ok(
                     json!({"page":request["page"],"pages":img.pages,"source":img.source,
-                   "width":img.width,"height":img.height,"url":format!("data:image/jpeg;base64,{data}")}),
+                   "width":img.width,"height":img.height,"url":format!("data:image/{format};base64,{data}")}),
                 )
             }
             Some("ocr") => {

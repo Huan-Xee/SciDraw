@@ -57,7 +57,17 @@ export function tip(t: string, error = false) {
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => (el.hidden = true), error ? 4500 : 2500);
 }
+// WebKit may deliver a queued close event after the next dialog has opened.
+const releases = new Set<() => void>();
+export function onDismiss(release: () => void) {
+  releases.add(release);
+}
+function dismiss() {
+  for (const release of releases) release();
+  releases.clear();
+}
 export function show(type: string, title: string, body: string, actions = '') {
+  dismiss();
   dialogType = type;
   dlg.innerHTML = `<div class="spread"><h2>${esc(title)}</h2>${ib('close', '关闭')}</div><div class="body">${body}</div><div id="problem" role="alert"></div>${actions ? `<div class="foot">${actions}</div>` : ''}`;
   if (!dlg.open) dlg.showModal();
@@ -72,6 +82,7 @@ export function pointer(e: MouseEvent) {
 }
 dlg.addEventListener('close', () => {
   if (dlg.open) return;
+  dismiss();
   dialogType = '';
   dlg.replaceChildren();
 });

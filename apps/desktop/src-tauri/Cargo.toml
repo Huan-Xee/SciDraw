@@ -8,13 +8,15 @@ build = "build.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+scidraw-archive = { path = "../../../crates/archive" }
+scidraw-data = {path = "../../../crates/data"}
 scidraw-interop = {path = "../../../crates/interop"}
 reqwest = { version = "0.13", default-features=false,features=["json"] }
 scidraw-geometry = {path = "../../../crates/geometry"}
 scidraw-rendering = {path = "../../../crates/rendering"}
 objc2 = "0.6"
 objc2-core-foundation = {version="0.3",default-features=false,features=["std","CFCGTypes","objc2"]}
-base64 = "0.22"
+base64 = "0.23"
 objc2-foundation = {version = "0.3", default-features = false, features = [
     "std", "NSString", "NSData", "NSArray", "NSURL", "NSJSONSerialization",
     "NSUserDefaults", "NSDictionary", "NSError", "NSValue", "NSPropertyList", "NSEnumerator"
@@ -36,9 +38,6 @@ scidraw-bridge = {path = "../../../crates/bridge"}
 serde_json = {version = "1", features = ["float_roundtrip"]}
 serde = {version = "1", features = ["derive"]}
 uuid = {version = "1",features=["v4"]}
-
-[dev-dependencies]
-scidraw-archive = { path = "../../../crates/archive" }
 
 [features]
 default = ["custom-protocol"]

@@ -1,0 +1,92 @@
+#sci-chart .chart-grid {
+  grid-template-columns: 0.88fr 1.12fr;
+}
+.chart-paste,
+.chart-visibility,
+#chart-series {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.chart-paste {
+  justify-content: space-between;
+}
+#chart-source {
+  margin: 0;
+  resize: vertical;
+  font:
+    12px/1.65 'SF Mono',
+    Menlo,
+    monospace;
+  tab-size: 11;
+  white-space: pre;
+  overflow: auto;
+}
+.chart-caption {
+  font-size: 12px;
+  color: var(--soft);
+}
+#chart-series {
+  max-height: 112px;
+  overflow: auto;
+  margin-top: 6px;
+}
+#sci-chart .sci-toggle {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#sci-chart .sci-toggle input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  margin-top: 0;
+  flex: none;
+  accent-color: var(--blue);
+}
+.chart-kind {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--muted);
+  border-radius: 9px;
+  padding: 3px;
+}
+.chart-kind button {
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 500;
+}
+.chart-kind [aria-pressed='true'] {
+  color: var(--blue);
+  box-shadow: 0 1px 4px #20304a20;
+  background: var(--paper);
+  font-weight: 600;
+}
+#chart-stats {
+  min-width: 0;
+  overflow: auto;
+}
+#chart-stats table {
+  width: 100%;
+  font-size: 11px;
+  text-align: right;
+  border-collapse: collapse;
+}
+#chart-stats td,
+#chart-stats th {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+#chart-stats td:first-child,
+#chart-stats th:first-child {
+  text-align: left;
+}
+#sci-chart .sci-preview img {
+  height: clamp(170px, 29vh, 330px);
+  max-height: unset;
+}
+@media (max-width: 935px) {
+  #sci-chart .chart-grid {
+    grid-template-columns: 1fr;
+  }
+}

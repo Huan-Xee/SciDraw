@@ -1,6 +1,6 @@
 import { SciPackStudio } from './dialogs';
 import { $, $$, button, dlg, esc, fmt, icon } from './elements';
-import { cancel, chosen, find, paper, post, show, state, tip } from './session';
+import { cancel, chosen, current, find, paper, post, show, state, tip } from './session';
 import { pageLabel } from './workspace';
 import { SciEquations } from './equations';
 import { createComposition } from './composition';
@@ -17,6 +17,8 @@ export function createStudio(setTool: Parameters<typeof createComposition>[0]) {
     ['palette', 'palette', '科研配色', '按选区或整张画板套用'],
     ['importFigure', 'open', '导入图形', 'SVG、draw.io 与 XML'],
     ['saveDrawio', 'export', '导出 draw.io', '将所有画板写入同一文件'],
+    ['photo', 'photo', '实验照片与显微图', '添加比例尺、局部放大和箭头标注'],
+    ['chart', 'chart', '数据图表', 'CSV、Excel 与粘贴数据'],
     ['recognize', 'grid', 'AI 论文识图', '框选 PDF 或图片，重建节点与连线'],
     ['aiDraw', 'matrix', 'AI 论文绘图', '从论文生成流程图或模型结构图'],
     ['packStudio', 'plugin', '从选区制作插件', '保存为可重复使用的模板'],
@@ -167,8 +169,10 @@ export function createStudio(setTool: Parameters<typeof createComposition>[0]) {
       button('journal', '期刊尺寸'),
     );
     const mode = () => {
-      $<HTMLSelectElement>('#sci-ppi').disabled = $<HTMLInputElement>('#sci-minppi').disabled =
-        val('sci-format') !== 'png';
+      const vector = val('sci-format') !== 'png';
+      $<HTMLSelectElement>('#sci-ppi').disabled = vector;
+      $<HTMLInputElement>('#sci-minppi').disabled =
+        vector && !current().nodes.some((n) => n.type === 'core.photo');
     };
     $('#sci-format').oninput = mode;
     mode();
@@ -201,6 +205,7 @@ export function createStudio(setTool: Parameters<typeof createComposition>[0]) {
         ];
         $('#sci-result').innerHTML =
           `<div class="sci-stats">${stats.map(([key, v]) => `<div><small>${key}</small><b>${v}</b></div>`).join('')}</div>
+       ${r.photoPpi != null ? `<p id="sci-photo-ppi">照片与局部放大图的最低有效分辨率为 ${fmt(r.photoPpi)} ppi。PDF 和 SVG 内嵌照片，文字与标注保留为矢量。</p>` : ''}
        <p id="sci-paths">转曲公式 ${r.formulaCount} 项 · 数学符号保留矢量路径</p>
        ${r.format === 'png' ? `<p>输出像素　${r.pixels.join(' × ')}</p>` : ''}
        ${r.issues.length ? `<p>请复核 ${r.issues.length} 项</p><div class="list">${r.issues.map((i) => `<div class="card"><b>${esc(i.message)}${typeof i.measured === 'number' ? ` · ${fmt(i.measured)} ${esc(i.unit)}` : ''}</b><small>${esc(i.suggestion)}</small>${i.objectId && find(i.objectId) ? button('locate', '定位', 'find', 'secondary', '', 'data-id="' + esc(i.objectId) + '"') : ''}</div>`).join('')}</div>` : '<p class="note positive">当前设置下未发现问题</p>'}`;
@@ -347,6 +352,18 @@ ${val('sci-paper').trim() || '请使用我随附的论文。'}`;
     preflight,
     importFigure: () => intake(false),
     aiDraw: () => intake(true),
+    photo: () => void import('./photos').then((m) => m.photos()).catch((e) => tip(String(e), true)),
+    editPhoto: () => {
+      const target = chosen()[0];
+      if (target?.type === 'core.photo')
+        void import('./photos').then((m) => m.photos(target)).catch((e) => tip(String(e), true));
+    },
+    chart: () => void import('./charts').then((m) => m.chart()).catch((e) => tip(String(e), true)),
+    editChart: () => {
+      const target = chosen()[0];
+      if (target?.type === 'core.chart')
+        void import('./charts').then((m) => m.chart(target)).catch((e) => tip(String(e), true));
+    },
     recognize: () =>
       void import('./recognition').then((m) => m.recognition()).catch((e) => tip(String(e), true)),
     equation: () => SciEquations.open(),
@@ -356,7 +373,7 @@ ${val('sci-paper').trim() || '请使用我随附的论文。'}`;
       show(
         'saveDrawio',
         '导出 draw.io',
-        `<p>将 ${state.pages.length} 张画板写入一个可编辑的 .drawio 文件。常见形状、文字和连线可继续编辑，矢量路径保留轮廓。科研组件、公式和插件可能简化为图块，参数和源式不会随文件保留。请同时保留 .scidraw 原稿。</p>`,
+        `<p>将 ${state.pages.length} 张画板写入一个可编辑的 .drawio 文件。常见形状、文字和连线可继续编辑，矢量路径保留轮廓。照片、数据图表、科研组件、公式和插件可能简化为图块。原始像素、表格、参数和源式不会随文件保留。请同时保留 .scidraw 原稿。</p>`,
         cancel() + button('writeDrawio', '选择位置并导出', 'export', 'primary'),
       ),
     writeDrawio: () => post('drawio'),

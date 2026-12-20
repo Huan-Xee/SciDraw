@@ -11,6 +11,8 @@ export const esc = (v: unknown) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 export const iconPaths: Record<string, string> = {
+  photo: 'M3 4H21V20H3Z M3 17L9 11L14 16L17 13L21 17 M16 7A1.5 1.5 0 1 0 16.1 7Z',
+  chart: 'M3 3V21H21 M6 15L11 9L15 13L21 5 M6 18V17 M11 18V13 M16 18V16 M21 18V9',
   brush: 'M4 4H17V10H4ZM17 7H21V13H11V16M9 16H13V22H9Z',
   boolean: 'M13 8A6 6 0 1 0 8 14 M21 15A6 6 0 1 0 9 15A6 6 0 1 0 21 15Z',
   workshop: 'M8 3H16M10 3V10L4 19Q3 21 6 21H18Q21 21 20 19L14 10V3M8 14H16',

@@ -76,6 +76,21 @@ pub fn preflight(input: &Value, profile: &Value) -> std::result::Result<Value, S
         (s.height * ppi / 25.4).round(),
     ];
     let effective = image[0] * 25.4 / width;
+    let mut photo_ppi: Option<f64> = None;
+    for part in &s.parts {
+        if let geometry::Shape::Image(photo) = &part.shape {
+            let ppi = photo.ppi(ratio);
+            photo_ppi = Some(photo_ppi.map_or(ppi, |x| x.min(ppi)));
+            if ppi + 0.5 < minimum {
+                let name = if photo.crop == crate::raster::FULL {
+                    "照片"
+                } else {
+                    "局部放大图"
+                };
+                issues.push(json!({"objectId":part.id,"code":"LOW_PHOTO_PPI","severity":"warning","message":format!("{name}的实际分辨率低于设定值"),"suggestion":"使用更多原始像素、减小刊印尺寸或降低放大倍数","measured":ppi,"threshold":minimum,"unit":"ppi"}));
+            }
+        }
+    }
     let mut fonts = Value::Null;
     if format == "png" {
         if effective + 0.5 < minimum {
@@ -98,7 +113,7 @@ pub fn preflight(input: &Value, profile: &Value) -> std::result::Result<Value, S
         issues.push(json!({"code":"SVG_FONTS","severity":"warning","message":"SVG 保留文本，未嵌入字体","suggestion":"确认接收方具备对应字体，或使用 PDF 并检查嵌入状态。"}));
     }
     Ok(
-        json!({"widthMm":width,"heightMm":s.height*ratio,"factor":ratio,"fonts":fonts,"pixels":image,"effectivePpi":effective,
+        json!({"widthMm":width,"heightMm":s.height*ratio,"factor":ratio,"fonts":fonts,"pixels":image,"effectivePpi":effective,"photoPpi":photo_ppi,
         "minFont":minimum_text,"minStroke":minimum_sw,"issues":warnings,"format":format,"formulaCount":metrics["formulaCount"]}),
     )
 }

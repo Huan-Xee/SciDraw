@@ -206,6 +206,21 @@ pub fn page(offset: usize, limit: usize) -> Vec<V> {
     lib.rows[offset..end].iter().map(Row::descriptor).collect()
 }
 pub fn get(ty: &str) -> Option<&'static V> {
+    if ty == "core.photo" {
+        static PHOTO: OnceLock<V> = OnceLock::new();
+        return Some(PHOTO.get_or_init(||json!({
+            "type":"core.photo","kind":"component","label":"实验照片","tags":["显微图","照片","photo"],
+            "sizeMm":[120,80],"defaults":{"scale":null,"inset":null,"marks":[],"tone":"light"}
+        })));
+    }
+    if ty == "core.chart" {
+        static CHART: OnceLock<V> = OnceLock::new();
+        return Some(CHART.get_or_init(||json!({
+            "type":"core.chart","kind":"component","label":"数据图表","tags":["数据","表格","chart"],
+            "sizeMm":[148,88],"defaults":{"kind":"line","data":[["X","Y"],["0","1"],["1","2"]],"header":true,
+            "x":0,"series":[1],"title":"","xLabel":"","yLabel":"","palette":"ocean","legend":true,"markers":true,"values":true}
+        })));
+    }
     if ty == "core.vector" {
         static PATH: OnceLock<V> = OnceLock::new();
         return Some(PATH.get_or_init(|| json!({

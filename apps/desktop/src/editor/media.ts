@@ -1,10 +1,10 @@
-import { $, dlg, fmt, icon } from './elements';
-import { graphics } from './graphics';
-import { post, tip } from './session';
+import { $, fmt, icon } from './elements';
+import { graphics, photoUrl } from './graphics';
+import { onDismiss, post, tip } from './session';
 import { number, type panel } from './panel';
 import './styles/media.css';
 
-type Area = [number, number, number, number];
+export type Area = [number, number, number, number];
 interface Preview {
   width: number;
   height: number;
@@ -38,7 +38,8 @@ export const mediaForm = (photo = false) => `<div class="media-pane">
 export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean, selected: boolean) => void) {
   let ticket = '',
     page: Preview | undefined,
-    version = 0;
+    version = 0,
+    previewUrl = '';
   const full: Area = [0, 0, 1, 1];
   let area: Area = full;
   const photoBox = $('#media-photo'),
@@ -90,8 +91,9 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
     ticket = '';
     page = undefined;
     img.removeAttribute('src');
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
   };
-  dlg.addEventListener('close', release, { once: true });
+  onDismiss(release);
   async function load(n: number, choose = false) {
     if (!p.valid()) return;
     const seq = ++version;
@@ -110,8 +112,19 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
       $('#media-precise').hidden = true;
       $('#media-empty').hidden = false;
       say('正在读取…');
-      const result = (await window.sciMedia({ ...p.token, ticket, kind: 'preview', page: n })) as Preview;
+      const result = (await window.sciMedia({
+        ...p.token,
+        ticket,
+        kind: 'preview',
+        page: n,
+        photo,
+      })) as Preview;
       if (!current(seq)) return;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (photo) {
+        previewUrl = photoUrl(result.url.slice(result.url.indexOf(',') + 1));
+        result.url = previewUrl;
+      }
       img.src = result.url;
       await img.decode();
       if (!current(seq)) return;
@@ -153,10 +166,27 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
       [number('area-0') / 100, number('area-1') / 100, number('area-2') / 100, number('area-3') / 100],
       true,
     );
+  let point: ((x: number, y: number) => void) | undefined;
   let drag: { x: number; y: number; id: number; initial: Area } | undefined;
   photoBox.onpointerdown = (e) => {
     if (!page || e.button !== 0) return;
     e.preventDefault();
+    if (point) {
+      const b = img.getBoundingClientRect();
+      const region = graphics(
+        'view.region',
+        e.clientX,
+        e.clientY,
+        e.clientX,
+        e.clientY,
+        b.left,
+        b.top,
+        b.width,
+        b.height,
+      );
+      point(region[0], region[1]);
+      return;
+    }
     if (e.isTrusted) photoBox.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, initial: area };
   };
@@ -177,6 +207,16 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
   };
   return {
     source: () => page,
+    ticket: () => ticket,
+    pick: (fn?: typeof point) => {
+      point = fn;
+    },
+    restore: async (id: string, area: Area = full) => {
+      ticket = id;
+      open.hidden = true;
+      await load(1);
+      if (p.alive() && page) update(area);
+    },
     area: () => area,
     request: <T>(fields: Record<string, unknown>) => {
       if (!page || !ticket || !p.valid()) return Promise.reject(Error('请先打开图片。'));

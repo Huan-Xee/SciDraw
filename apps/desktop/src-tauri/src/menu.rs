@@ -302,6 +302,8 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
         .separator()
         .text("aiDraw", "AI 论文绘图…")
         .text("recognize", "AI 论文识图…")
+        .text("photo", "实验照片与显微图…")
+        .text("chart", "数据图表 · CSV / Excel…")
         .text("importFigure", "导入 SVG / draw.io…")
         .text("saveDrawio", "导出 draw.io…")
         .text("packStudio", "从选区制作插件…")

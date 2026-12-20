@@ -71,6 +71,9 @@ pub(super) fn resolve(body: &mut Value) -> Result<(), String> {
         return Err(BAD.into());
     };
     for node in body["nodes"].as_array_mut().unwrap() {
+        if node["type"] == "core.photo" || node.get("photoData").is_some() {
+            return Err("模板不能包含原始照片，请将照片另存为工程。".into());
+        }
         if node.get("snapshot").is_some() {
             return Err(BAD.into());
         }
@@ -182,6 +185,9 @@ fn selection(doc: &Value, selected: &Value, category: &Value) -> Result<Value, S
         if !ids.contains(key) {
             continue;
         }
+        if n["type"] == "core.photo" {
+            return Err("插件不包含照片。请仅选择模板图形，或另存工程以保留照片。".into());
+        }
         let mut node = n.clone();
         let f = &node["frameMm"];
         let x = mm(&f["x"])?;
@@ -251,6 +257,11 @@ fn selection(doc: &Value, selected: &Value, category: &Value) -> Result<Value, S
 
 /// Construct a deterministic pack from the active page and the actual selected
 /// IDs. The caller checks the page and revision before passing the document.
+pub(super) fn has_chart(value: &Value) -> bool {
+    entries(&value["nodes"])
+        .iter()
+        .any(|n| n["type"] == "core.chart")
+}
 pub(super) fn has_pen_width(value: &Value) -> bool {
     entries(&value["nodes"])
         .iter()
@@ -305,7 +316,9 @@ pub fn create_template(doc: &Value, selected: &Value, spec: &Value) -> Result<Ve
     let identity = digest(
         &serde_json::to_vec(&json!([terms, tags, digest(&payload)])).map_err(|e| e.to_string())?,
     );
-    let minimum = if has_pen_width(&resource) {
+    let minimum = if has_chart(&resource) {
+        "1.4.0"
+    } else if has_pen_width(&resource) {
         "1.0.0"
     } else {
         "0.8.0"

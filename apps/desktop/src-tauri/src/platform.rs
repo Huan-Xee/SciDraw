@@ -141,6 +141,7 @@ fn file_panel(mtm: MainThreadMarker, request: &Value, open: bool) -> Res<Value> 
     // panel's NSArray<UTType *> property, which is copied by AppKit.
     unsafe {
         let mut exts = match ext {
+            "table" => vec!["csv", "tsv", "txt", "xlsx", "xls", "xlsm"],
             "figure" => vec!["png", "jpg", "jpeg", "tif", "tiff", "heic", "webp", "pdf"],
             "photo" => vec!["png", "jpg", "jpeg", "tif", "tiff", "heic", "webp"],
             _ => vec![ext],

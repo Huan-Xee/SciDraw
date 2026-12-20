@@ -35,7 +35,7 @@ export function review(el?: Element) {
   const control = slot.querySelector('button')!;
   if (pair.childElementCount) {
     const all = pair.classList.toggle('full');
-    for (const svg of pair.querySelectorAll('svg'))
+    for (const svg of pair.querySelectorAll('figure > svg'))
       svg.setAttribute('viewBox', all ? pair.dataset.full! : pair.dataset.focus!);
     control.textContent = all ? '聚焦改动' : '查看全图';
     return;

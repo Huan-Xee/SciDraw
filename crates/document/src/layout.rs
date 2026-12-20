@@ -252,10 +252,19 @@ impl Map {
         if scale_text
             && node["locks"]["style"] != true
             && (node["type"] == "core.strip"
+                || (node["type"] == "core.photo"
+                    && (!node["params"]["scale"].is_null()
+                        || !node["params"]["inset"].is_null()
+                        || !array(&node["params"]["marks"]).is_empty()))
                 || node["params"].get("text").is_some()
                 || node["params"].get("title").is_some())
         {
-            let size = round(node["overrides"]["size"].as_f64().unwrap_or(8.) * self.sx);
+            let default_size = if node["type"] == "core.photo" {
+                8.5
+            } else {
+                8.
+            };
+            let size = round(node["overrides"]["size"].as_f64().unwrap_or(default_size) * self.sx);
             if !(3.0..=96.).contains(&size) {
                 return Err(blocked("缩放后字号超出 3 到 96 pt"));
             }

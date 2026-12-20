@@ -62,6 +62,44 @@ pub(super) fn attach(
     Ok(needed)
 }
 
+// Deliver a PNG once per visible digest, including any before/after views.
+// Pixels must never flow back through the WASM document on each pointer event.
+pub(super) fn attach_photos(
+    state: &mut Value,
+    sent: &BTreeSet<String>,
+    reset: bool,
+) -> Res<BTreeSet<String>> {
+    let mut next = BTreeSet::new();
+    let mut add = serde_json::Map::new();
+    let mut visit = |doc: &mut Value| -> Res<()> {
+        if let Some(nodes) = doc.get_mut("nodes").and_then(Value::as_array_mut) {
+            for n in nodes.iter_mut().filter(|n| n["type"] == "core.photo") {
+                let data = n
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("photoData")
+                    .ok_or("照片像素缺失")?;
+                let key = n["params"]["key"].as_str().ok_or("照片标识缺失")?;
+                if next.insert(key.to_owned()) && (reset || !sent.contains(key)) {
+                    add.insert(key.to_owned(), data);
+                }
+            }
+        }
+        Ok(())
+    };
+    visit(&mut state["doc"])?;
+    if let Some(list) = state.get_mut("proposals").and_then(Value::as_array_mut) {
+        for entry in list {
+            visit(&mut entry["preview"])?;
+        }
+    }
+    if reset || &next != sent {
+        state["photoDelta"] =
+            json!({"reset":reset,"drop":sent.difference(&next).collect::<Vec<_>>(),"add":add});
+    }
+    Ok(next)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

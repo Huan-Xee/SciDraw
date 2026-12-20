@@ -1,10 +1,12 @@
 //! Shared, deterministic board geometry, callable natively and via WebAssembly.
 //! Coordinates are millimetres. Text positions use alphabetic baselines.
+pub mod chart;
 mod components;
 mod drawing;
 mod formula;
 mod library;
 mod paths;
+pub mod photo;
 mod routing;
 mod vector;
 pub use components::{catalog, make_node, ports, refresh, validate_params, validate_snapshot};

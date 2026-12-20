@@ -354,3 +354,30 @@ fn pen_width_round_trip_requires_current_reader() {
         assert!(load(&mislabeled).is_err());
     }
 }
+
+#[test]
+fn data_chart_templates_reopen_with_source_and_require_v14() {
+    let mut doc = board();
+    let chart = geometry::make_node(
+        geometry::get("core.chart").unwrap(),
+        &json!([10, 10]),
+        &json!({"title":"可编辑测量结果"}),
+        "measurements",
+        "elsewhere",
+    )
+    .unwrap();
+    doc["nodes"] = json!([chart]);
+    doc["order"] = json!(["measurements"]);
+    doc["edges"] = json!([]);
+    doc.as_object_mut().unwrap().remove("groups");
+    let data = create_template(&doc, &doc["order"], &json!({"name":"测量结果"})).unwrap();
+    let pack = load(&data).unwrap();
+    assert_eq!(pack["minAppVersion"], "1.4.0");
+    assert!(pack.to_string().contains("可编辑测量结果"));
+    let old = tamper(&data, "manifest.json", |m| {
+        m["minAppVersion"] = "1.3.0".into()
+    });
+    assert!(load(&old).is_err());
+    doc["nodes"][0]["type"] = "core.photo".into();
+    assert!(create_template(&doc, &doc["order"], &json!({"name":"照片"})).is_err());
+}

@@ -4,6 +4,7 @@ version.workspace = true
 edition = "2021"
 
 [dependencies]
+scidraw-archive = { path = "../archive" }
 i_overlay = "9.3"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 scidraw-geometry = { path = "../geometry" }

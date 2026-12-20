@@ -99,7 +99,11 @@ impl Candidate {
         self.doc["nodes"].as_array_mut().unwrap().push(node);
     }
     fn create(&mut self, catalog: &Value, op: &Value) -> Reply<()> {
-        keys(op, "op bind type atMm params")?;
+        if op["type"] == "core.photo" {
+            keys(op, "op bind type atMm params photoData")?;
+        } else {
+            keys(op, "op bind type atMm params")?;
+        }
         let def = item(catalog, text(&op["type"]))
             .filter(|d| d["kind"] != "template")
             .ok_or_else(|| reject("PLUGIN_MISSING", "组件不可用"))?;
@@ -116,13 +120,30 @@ impl Candidate {
             return Err(invalid("请检查位置与参数"));
         }
         let key = uid();
-        let node = g::make_node(
+        let mut node = g::make_node(
             def,
             &xy,
             op.get("params").unwrap_or(&json!({})),
             &key,
             id(b),
         )?;
+        if node["type"] == "core.photo" {
+            let image = op
+                .get("photoData")
+                .or_else(|| {
+                    array(&self.doc["nodes"])
+                        .iter()
+                        .find(|n| {
+                            n["type"] == "core.photo"
+                                && ["key", "pixels", "original"]
+                                    .iter()
+                                    .all(|k| n["params"][k] == node["params"][k])
+                        })
+                        .and_then(|n| n.get("photoData"))
+                })
+                .ok_or_else(|| invalid("请重新打开原始照片"))?;
+            node["photoData"] = image.clone();
+        }
         self.record(op, &key)?;
         self.add(node);
         Ok(())
@@ -312,6 +333,13 @@ impl Candidate {
                     if !p.as_object().is_some_and(|m| !m.is_empty()) {
                         return Err(invalid("缺少参数"));
                     }
+                    if n["type"] == "core.photo"
+                        && ["key", "pixels", "original"]
+                            .iter()
+                            .any(|k| p.get(k).is_some_and(|v| v != &n["params"][k]))
+                    {
+                        return Err(invalid("不可修改原始照片或像素尺寸"));
+                    }
                     patch(&mut n["params"], p)?;
                 }
                 g::refresh(n, def)?;
@@ -463,6 +491,11 @@ fn palette(doc: &mut Value, op: &Value) -> Reply<()> {
                 "accent"
             };
             if matches!(ty, "core.text" | "core.math") && target != "ink" {
+                continue;
+            }
+            if (ty == "core.photo" && target != "accent")
+                || (ty == "core.chart" && target == "fill")
+            {
                 continue;
             }
             if ty == "core.vector"

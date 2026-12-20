@@ -154,6 +154,7 @@ pub fn inspect(
         .ok_or(REQUIRED)?;
     let mut manifest = decode(raw, "manifest.json")?;
     let key = metadata(&manifest)?;
+    let charts = manifest["minAppVersion"].as_str().and_then(version) >= Some([1, 4, 0]);
     let pen_width = manifest["minAppVersion"].as_str().and_then(version) >= Some([1, 0, 0]);
     let fragments = manifest["minAppVersion"].as_str().and_then(version) >= Some([0, 8, 0]);
     let entries = manifest["contributes"]
@@ -226,6 +227,9 @@ pub fn inspect(
             }
             if !pen_width && studio::has_pen_width(&entry["definition"]) {
                 return Err("自定义线宽模板要求 minAppVersion 至少为 1.0.0。".into());
+            }
+            if !charts && studio::has_chart(&entry["definition"]) {
+                return Err("数据图表模板要求 minAppVersion 至少为 1.4.0。".into());
             }
             studio::resolve(&mut entry["definition"])?;
             continue;

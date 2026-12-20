@@ -2,6 +2,7 @@
 //! All persistent writes are staged and flushed in the destination directory.
 mod journal;
 pub use journal::{clear_recovery, quarantine_delta, read_recovery, Recovery};
+use scidraw_archive::photo;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -159,16 +160,30 @@ fn validate_budget(doc: &Value, bytes: usize, fields: usize) -> Res<()> {
         .get("pages")
         .and_then(Value::as_array)
         .map_or(&[][..], Vec::as_slice);
-    let snapshots = std::iter::once(doc)
+    let nodes = std::iter::once(doc)
         .chain(pages.iter().filter_map(|p| p.get("content")))
         .filter_map(|page| page["nodes"].as_array())
-        .flatten()
-        .filter(|node| node.get("snapshot").is_some())
-        .count();
+        .flatten();
+    let mut snapshots = 0;
+    let mut photos = std::collections::HashSet::new();
+    let mut payload = 0;
+    for node in nodes {
+        snapshots += usize::from(node.get("snapshot").is_some());
+        if node["type"] == "core.photo" {
+            photos.insert(node["params"]["key"].as_str().ok_or("照片缺少标识。")?);
+            payload += node["photoData"].as_str().ok_or("照片缺少数据。")?.len();
+        }
+    }
     if snapshots > 1000 - 4 {
         return Err("每个工程最多保存 996 份插件快照。请减少插件实例，或拆分到独立工程。".into());
     }
-    if bytes > 8 << 20 || (bytes > 1 << 20 && fields > 200_000) {
+    if snapshots + photos.len() > 1000 - 4 {
+        return Err("每个工程的照片与插件快照合计最多 996 份。".into());
+    }
+    // PNG bytes live in separate members. Do not repack large photographic
+    // projects on a move if every member is already safely below the limits.
+    let body = bytes.saturating_sub(payload);
+    if bytes > 30 << 20 || body > 8 << 20 || (body > 1 << 20 && fields > 200_000) {
         encode(doc)?;
     }
     Ok(())
@@ -222,6 +237,12 @@ pub fn encode(doc: &Value) -> Res<Vec<u8>> {
     let mut files = BTreeMap::new();
     let mut locks = vec![];
     visit_nodes(&mut body, |node| {
+        if node["type"] == "core.photo" {
+            let bytes = photo::bytes(&node["photoData"], &node["params"])?;
+            let path = photo_path(node)?;
+            files.entry(path).or_insert(bytes);
+            node.as_object_mut().unwrap().remove("photoData");
+        }
         if let Some(snapshot) = node
             .as_object_mut()
             .ok_or("工程节点无效。")?
@@ -258,6 +279,13 @@ pub fn encode(doc: &Value) -> Res<Vec<u8>> {
     }
     Ok(data)
 }
+fn photo_path(node: &Value) -> Res<String> {
+    let id = node["params"]["key"]
+        .as_str()
+        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .ok_or("照片标识无效。")?;
+    Ok(format!("media/{id}.png"))
+}
 pub fn decode(data: &[u8]) -> Res<Value> {
     let mut files = scidraw_archive::unpack(data)?;
     let mut take = |name: &str| {
@@ -273,7 +301,23 @@ pub fn decode(data: &[u8]) -> Res<Value> {
         return Err("工程样式损坏。".into());
     }
     let mut records = vec![];
+    let mut used = std::collections::BTreeSet::new();
+    let mut expanded = 0usize;
     visit_nodes(&mut body, |node| {
+        if node.get("photoData").is_some() {
+            return Err("工程内含未声明的图片。".into());
+        }
+        if node["type"] == "core.photo" {
+            let path = photo_path(node)?;
+            let bytes = files.get(&path).ok_or("工程缺少引用的照片。")?;
+            expanded += bytes.len().div_ceil(3) * 4;
+            if expanded > MAX as usize {
+                return Err("照片展开后的总容量超过 32 MiB，请拆分工程。".into());
+            }
+            photo::verify(bytes, &node["params"])?;
+            node["photoData"] = photo::encode(bytes).into();
+            used.insert(path);
+        }
         if !node.is_object() || node.get("snapshot").is_some() {
             return Err("工程内含未声明快照。".into());
         }
@@ -292,6 +336,9 @@ pub fn decode(data: &[u8]) -> Res<Value> {
         }
         Ok(())
     })?;
+    for path in used {
+        files.remove(&path);
+    }
     if !files.is_empty() || locks["plugins"].as_array() != Some(&records) {
         return Err("图元快照与资源清单不匹配。".into());
     }

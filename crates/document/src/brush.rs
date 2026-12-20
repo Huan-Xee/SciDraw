@@ -28,6 +28,26 @@ fn slots(obj: &Value) -> Reply<Value> {
         }
         "core.matrix" => json!({"fill":"#F7FAFF","accent":g::BLUE,"strokePt":null}),
         "core.shape" | "core.ellipse" => json!({"fill":"#EDF3FA","accent":g::BLUE,"strokePt":null}),
+        "core.chart" => {
+            let primary = match text(&obj["params"]["palette"]) {
+                "contrast" => "#0072B2",
+                "mono" => "#1D2936",
+                _ => "#225F9F",
+            };
+            json!({"ink":g::INK,"accent":primary,"size":8,"strokePt":null})
+        }
+        "core.photo" => {
+            let accent = if obj["params"]["tone"] == "dark" {
+                "#121923"
+            } else {
+                "#FFFFFF"
+            };
+            let mut fields = json!({"accent":accent,"size":8.5});
+            if !obj["params"]["inset"].is_null() || !array(&obj["params"]["marks"]).is_empty() {
+                fields["strokePt"] = Value::Null;
+            }
+            fields
+        }
         "core.vector" => {
             let mut roles = json!({});
             if obj["params"]["fill"] == true {

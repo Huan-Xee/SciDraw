@@ -250,6 +250,8 @@ pub fn validate_params(n: &V, item: Option<&V>) -> Result<()> {
                 "图形或标签无效",
             )?;
         }
+        "core.photo" => photo::validate(n)?,
+        "core.chart" => chart::validate(n)?,
         "core.vector" => vector::validate(n)?,
         "core.shape" | "core.ellipse" => {
             keys(p, "shape")?;

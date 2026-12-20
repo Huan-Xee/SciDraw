@@ -36,6 +36,12 @@ pub fn node_parts(n: &V) -> Result<V> {
     let scale = n["overrides"]["printScale"].as_f64().unwrap_or(1.);
     ensure((0.01..=100.).contains(&scale), "版面比例无效")?;
     let ty = text(&n["type"]);
+    if ty == "core.photo" {
+        return photo::parts(n);
+    }
+    if ty == "core.chart" {
+        return chart::parts(n);
+    }
     if ty == "core.vector" {
         return vector::parts(n);
     }

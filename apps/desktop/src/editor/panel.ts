@@ -1,6 +1,6 @@
 import { $, dlg, esc, fmt } from './elements';
 import { cancel, current, edit, show, state, tip } from './session';
-import type { Op } from './model';
+import type { Op, Diagram } from './model';
 
 // Each host request resolves to the particular payload returned by
 // Desktop::workshop. The document token travels with every request.
@@ -32,6 +32,7 @@ interface Proof extends PrintMetrics {
   factor: number;
   formulaCount: number;
   effectivePpi: number;
+  photoPpi: number | null;
   pixels: [number, number];
   fonts: { total: number; embedded: number } | null;
   issues: {
@@ -77,11 +78,59 @@ type Request =
   | { kind: 'styleSample'; id: string }
   | { kind: 'import'; format: string; source?: string }
   | { kind: 'diagram'; source?: string; mode: string }
+  | { kind: 'tableOpen' }
+  | { kind: 'tablePaste'; source: string }
+  | { kind: 'chart'; params: Record<string, unknown>; id?: string; current: boolean; selectedOnly: boolean }
+  | { kind: 'photoExisting'; id: string }
+  | ({ kind: 'photoDraft' } & PhotoRequest)
   | { kind: 'mediaOpen'; photo: boolean }
   | { kind: 'paper' }
   | { kind: 'outline'; text: string; mode: string };
 
+export interface PhotoInfo {
+  pixels: [number, number];
+  original: [number, number];
+  key: string;
+  bytes: number;
+}
+export interface PhotoRequest {
+  id?: string;
+  key: string;
+  ticket: string;
+  settings: Record<string, unknown>;
+  current: boolean;
+}
+export interface TableData {
+  data: string[][];
+  names: string[];
+  sheet: number;
+  formulas: number;
+}
+export interface ChartResult extends ImportResult {
+  ops: Op[] | null;
+  stats: {
+    series: number;
+    rows: number;
+    missing: number;
+    numericX: boolean;
+    min: number;
+    max: number;
+    groups?: {
+      name: string;
+      n: number;
+      median: number;
+      q1: number;
+      q3: number;
+      lower: number;
+      upper: number;
+      outliers: number;
+    }[];
+  };
+}
 interface Replies {
+  tableOpen: { ticket: string } | null;
+  tablePaste: TableData;
+  chart: ChartResult;
   draft: Preview;
   original: Preview;
   check: Proof;
@@ -93,6 +142,13 @@ interface Replies {
   import: ImportResult | null;
   diagram: ImportResult;
   mediaOpen: { ticket: string } | null;
+  photoExisting: PhotoInfo & { ticket: string };
+  photoDraft: {
+    board: Pick<Diagram, 'boards' | 'nodes' | 'edges' | 'order'>;
+    ppi: number;
+    zoomPpi: number | null;
+    bytes: number;
+  };
   paper: { text: string; pages: number; truncated: boolean } | null;
   outline: string;
 }

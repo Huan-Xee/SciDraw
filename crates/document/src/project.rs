@@ -8,7 +8,7 @@ pub(super) fn uid() -> String {
     Uuid::new_v4().to_string()
 }
 pub(super) fn item<'a>(catalog: &'a Value, key: &str) -> Option<&'a Value> {
-    if key == "core.vector" || key.starts_with("core.lib-") {
+    if matches!(key, "core.vector" | "core.chart" | "core.photo") || key.starts_with("core.lib-") {
         return g::get(key);
     }
     array(catalog).iter().find(|c| c["type"] == key)
@@ -183,7 +183,13 @@ fn portable(node: &Value) -> Reply<()> {
 }
 
 fn validate_node(n: &Value, b: &Value, catalog: &Value) -> Reply<()> {
-    keys(n,"id boardId parentId type name params frameMm rotationDeg locks styleRef overrides snapshotRef snapshot")?;
+    keys(n,"id boardId parentId type name params frameMm rotationDeg locks styleRef overrides snapshotRef snapshot photoData")?;
+    if n["type"] == "core.photo" {
+        scidraw_archive::photo::bytes(&n["photoData"], &n["params"])
+            .map_err(|msg| invalid(&msg))?;
+    } else if n.get("photoData").is_some() {
+        return Err(invalid("不允许附带照片数据"));
+    }
     if n["boardId"] != b["id"]
         || n.get("parentId") != Some(&Value::Null)
         || n["rotationDeg"] != 0

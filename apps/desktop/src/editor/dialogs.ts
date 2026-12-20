@@ -31,10 +31,14 @@ export function agents() {
     : objs().length
       ? '当前没有选区，无法改动已有图形'
       : '空白画板 · 允许新增对象';
+  const included = [
+    ns.some((n) => n.type === 'core.chart') ? '图表会提供工程内保存的整张表格。' : '',
+    ns.some((n) => n.type === 'core.photo') ? '实验照片仅提供尺寸、位置和标注参数，不提供像素。' : '',
+  ].join('');
   const pending = state.pending
     .map(
       (client) =>
-        `<div class="card"><b>${esc(client)} 请求连接</b><small>进程来源未验证 · ${esc(current().title)}</small><p>${description}</p><select aria-label="访问方式"><option value="preview">预览后确认</option>${ns.length ? '<option value="redraw">局部重绘 · 可增删，逐次确认</option>' : ''}<option value="read">只读</option><option value="apply">受限直改</option></select><div class="row">${button('deny', '拒绝', '', 'secondary', '', `data-client="${esc(client)}"`)}${button('allow', '允许本次连接', '', 'primary', '', `data-client="${esc(client)}"`)}</div></div>`,
+        `<div class="card"><b>${esc(client)} 请求连接</b><small>进程来源未验证 · ${esc(current().title)}</small><p>${description}</p>${included ? `<p class="warn">${included}</p>` : ''}<select aria-label="访问方式"><option value="preview">预览后确认</option>${ns.length ? '<option value="redraw">局部重绘 · 可增删，逐次确认</option>' : ''}<option value="read">只读</option><option value="apply">受限直改</option></select><div class="row">${button('deny', '拒绝', '', 'secondary', '', `data-client="${esc(client)}"`)}${button('allow', '允许本次连接', '', 'primary', '', `data-client="${esc(client)}"`)}</div></div>`,
     )
     .join('');
   const access = state.access

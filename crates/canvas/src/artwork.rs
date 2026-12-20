@@ -34,6 +34,14 @@ fn primitive(out: &mut String, p: &V) {
     let (x, y, w, h) = (num(&p["x"]), num(&p["y"]), num(&p["w"]), num(&p["h"]));
     let kind = text(&p["kind"]);
     match kind {
+        "image" => {
+            let key = text(&p["key"]);
+            if key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()) {
+                let [a, b, c, d] = [0, 1, 2, 3].map(|i| num(&p["crop"][i]));
+                write!(out,r#"<svg x="{x}" y="{y}" width="{w}" height="{h}" viewBox="{a} {b} {c} {d}" preserveAspectRatio="none" overflow="hidden"><image data-photo="{key}" href="scidraw-photo:{key}" width="1" height="1" preserveAspectRatio="none"/></svg>"#).unwrap();
+            }
+            return;
+        }
         "path" => write!(out, r#"<path d="{}""#, escape(text(&p["d"]))).unwrap(),
         "text" => {
             let size = num(&p["size"]);

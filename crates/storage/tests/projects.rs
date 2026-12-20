@@ -38,6 +38,29 @@ impl Drop for Scratch {
 }
 
 #[test]
+fn bundled_science_project_keeps_editable_data_and_one_embedded_photo() {
+    let data = include_bytes!("../../../resources/examples/science.scidraw");
+    let doc = decode(data).unwrap();
+    assert_eq!(doc["pages"].as_array().unwrap().len(), 4);
+    assert_eq!(
+        doc["pages"][1]["content"]["edges"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let plot = &doc["pages"][2]["content"]["nodes"][0];
+    assert_eq!(plot["type"], "core.chart");
+    assert_eq!(plot["params"]["kind"], "heat");
+    assert_eq!(plot["params"]["data"][5], json!(["R5", "14", "", "21"]));
+    assert_eq!(doc["nodes"][0]["params"]["scale"]["length"], 50);
+    let saved = encode(&doc).unwrap();
+    let files = unpack(&saved).unwrap();
+    assert_eq!(files.keys().filter(|k| k.starts_with("media/")).count(), 1);
+    assert_eq!(decode(&saved).unwrap(), doc);
+}
+
+#[test]
 fn opens_edits_and_saves_all_legacy_projects() {
     let scratch = Scratch::create();
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/examples");

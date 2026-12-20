@@ -178,7 +178,16 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             }
             host.publish(app, "pair")?;
         }
-        "capture-recognition"
+        "capture-photo"
+        | "capture-micrograph"
+        | "capture-photomin"
+        | "capture-photo-edit"
+        | "capture-line"
+        | "capture-heat"
+        | "capture-box"
+        | "capture-scatter"
+        | "capture-plot"
+        | "capture-recognition"
         | "capture-review"
         | "capture"
         | "capture-small"

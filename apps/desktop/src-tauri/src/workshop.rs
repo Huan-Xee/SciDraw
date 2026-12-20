@@ -88,14 +88,73 @@ impl Desktop {
         }
         Ok(())
     }
+    pub(super) fn photo_action(&self, r: &Value, apply: bool) -> Res<Value> {
+        self.ensure_context(r)?;
+        self.media
+            .as_ref()
+            .filter(|s| s.id == r["ticket"])
+            .ok_or("照片已变化，请重新预览。")?
+            .photos
+            .draft(self.work.active_document(), r, apply)
+    }
     pub fn workshop(&mut self, mut r: Value) -> Res<Value> {
         self.ensure_context(&r)?;
         let mut result = match r["kind"].as_str().unwrap_or_default() {
+            "tableOpen" => {
+                let (bytes, format) = if self.testing {
+                    #[cfg(debug_assertions)]
+                    {
+                        (
+                            include_bytes!("../../../../resources/examples/measurements.xlsx")
+                                .to_vec(),
+                            "xlsx".to_owned(),
+                        )
+                    }
+                    #[cfg(not(debug_assertions))]
+                    {
+                        return Err("未启用测试数据".into());
+                    }
+                } else {
+                    let Some(path) = choose("table")? else {
+                        return Ok(Value::Null);
+                    };
+                    let ext = path
+                        .extension()
+                        .and_then(|v| v.to_str())
+                        .unwrap_or_default()
+                        .to_ascii_lowercase();
+                    (storage::read(&path)?, ext)
+                };
+                let mut source = crate::media::Source::new(bytes);
+                source.format = Some(format);
+                let id = source.id.clone();
+                self.media = Some(source);
+                return Ok(json!({"ticket":id}));
+            }
+            "tablePaste" => {
+                return scidraw_data::read(
+                    r["source"].as_str().unwrap_or_default().as_bytes(),
+                    "csv",
+                    0,
+                )
+            }
+            "chart" => crate::charts::draft(self.work.active_document(), &r)?,
+            "photoExisting" => {
+                let (source, reply) =
+                    crate::photos::Photos::existing(self.work.active_document(), &r)?;
+                self.media = Some(source);
+                return Ok(reply);
+            }
+            "photoDraft" => return self.photo_action(&r, false),
             "mediaOpen" => {
                 let bytes = if self.testing {
                     #[cfg(debug_assertions)]
                     {
-                        crate::vision::example(if r["photo"] == true { "png" } else { "pdf" })?
+                        if r["photo"] == true {
+                            crate::photos::example()?
+                        } else {
+                            crate::vision::example("pdf")?
+                        }
                     }
                     #[cfg(not(debug_assertions))]
                     {

@@ -33,6 +33,7 @@ impl Scene {
                 CGContextSetFillColorWithColor(c, color.ptr());
             }
             match &part.shape {
+                Shape::Image(photo) => photo.draw(c),
                 Shape::Label(label) => label.draw(c, self.height),
                 Shape::Path { raw, .. } => {
                     if let Some(color) = part.stroke.color.as_ref().filter(|_| part.sw > 0.) {
@@ -82,7 +83,11 @@ impl Scene {
             CGPDFContextEndPage(context.ptr());
             CGPDFContextClose(context.ptr());
         }
-        let report = verify_pdf(&data, frame)?;
+        let photos = self
+            .parts
+            .iter()
+            .any(|p| matches!(p.shape, Shape::Image(_)));
+        let report = verify_pdf(&data, frame, photos)?;
         Ok((data, report))
     }
 
@@ -178,7 +183,7 @@ fn verify_png(data: &Output, w: usize, h: usize, ppi: u64) -> Result<()> {
     }
     Ok(())
 }
-fn verify_pdf(data: &Output, frame: Rect) -> Result<FontReport> {
+fn verify_pdf(data: &Output, frame: Rect, photos: bool) -> Result<FontReport> {
     let invalid = || Failure::new("PDF 页数或结构校验未通过", "EXPORT_INVALID");
     // SAFETY: PDF pages and dictionaries are borrowed from the retained
     // document, and checked before traversal. No external PDF is opened.
@@ -202,7 +207,11 @@ fn verify_pdf(data: &Output, frame: Rect) -> Result<FontReport> {
                 "EXPORT_INVALID",
             ));
         }
-        if contains_image(CGPDFPageGetDictionary(page), 0) {
+        let embedded = contains_image(CGPDFPageGetDictionary(page), 0);
+        if photos && !embedded {
+            return Err(Failure::new("PDF 未能保留照片", "EXPORT_INVALID"));
+        }
+        if embedded && !photos {
             return Err(Failure::new(
                 "PDF 包含位图，请检查彩色字形",
                 "PDF_RASTERIZED",

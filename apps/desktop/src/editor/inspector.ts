@@ -140,6 +140,10 @@ export function inspector(selectionOnly = false) {
         if (p.tex) fields = `<p class="tex-label">${esc(p.text)}</p>`;
         fields += button('editEquation', '编辑 LaTeX 公式', 'math', 'secondary', '', disabled);
       }
+      if (n.type === 'core.photo')
+        fields += button('editPhoto', '比例尺、放大与标注', 'photo', 'secondary', '', disabled);
+      if (n.type === 'core.chart')
+        fields += button('editChart', '编辑数据与图表', 'chart', 'secondary', '', disabled);
       if (n.type === 'core.operator')
         fields += row('输入端口', field('inputCount', p.inputCount, '输入端口', disabled));
       if (fields)
@@ -150,10 +154,13 @@ export function inspector(selectionOnly = false) {
       html += `<div class="block"><div class="spread"><h3>位置与尺寸</h3><small>mm</small></div><div class="twocol">${pair('x', x, off)}${pair('y', y, off)}${pair('w', w, fixed)}${pair('h', h, fixed)}</div>${chk('position', '固定位置和尺寸', locked)}</div>`;
       const isText = ['core.text', 'core.math'].includes(n.type),
         key = isText ? 'ink' : n.type === 'core.vector' && !p.stroke ? 'fill' : 'accent',
-        base = s[key] || (isText ? G.ink : G.blue);
+        base =
+          s[key] ||
+          (isText ? G.ink : n.type === 'core.photo' ? (p.tone === 'light' ? '#FFFFFF' : '#121923') : G.blue);
       const colors = [G.blue, '#267F76', '#BE673E', '#7654AD', '#AA476B', G.ink, '#15191F'];
+      if (n.type === 'core.photo') colors.push('#FFFFFF', '#121923');
       if (!missing && def?.kind !== 'illustration')
-        html += `<div class="block"><div class="spread"><h3>外观</h3>${button('lockStyle', '', n.locks.style ? 'lock' : 'unlock', 'small' + (n.locks.style ? ' on' : ''), '锁定或解锁外观')}</div><h4>${isText ? '文字颜色' : key === 'fill' ? '填充色' : '强调色'}</h4><div class="colors">${colors.map((c) => `<button title="${c}" data-color="${c}" data-key="${key}" class="${c === base ? 'active' : ''}" style="background:${c}" ${styleOff}></button>`).join('')}</div>${isText || 'title' in p || n.type === 'core.strip' ? row('字号 · pt', field('size', s.size || 8, '字号', 'step=".5" ' + styleOff)) : ''}</div>`;
+        html += `<div class="block"><div class="spread"><h3>外观</h3>${button('lockStyle', '', n.locks.style ? 'lock' : 'unlock', 'small' + (n.locks.style ? ' on' : ''), '锁定或解锁外观')}</div><h4>${isText ? '文字颜色' : key === 'fill' ? '填充色' : n.type === 'core.photo' ? '箭头与选框颜色' : '强调色'}</h4><div class="colors">${colors.map((c) => `<button title="${c}" data-color="${c}" data-key="${key}" class="${c === base ? 'active' : ''}" style="background:${c}" ${styleOff}></button>`).join('')}</div>${isText || 'title' in p || n.type === 'core.strip' || n.type === 'core.photo' ? row('字号 · pt', field('size', s.size || (n.type === 'core.photo' ? 8.5 : 8), '字号', 'step=".5" ' + styleOff)) : ''}</div>`;
     }
     html += `<div class="actionicons">${n.from ? '' : button('duplicate', '复制', 'duplicate', 'padded')}${button('delete', '删除', 'trash', 'padded danger')}</div>`;
   }

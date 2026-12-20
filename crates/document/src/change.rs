@@ -119,6 +119,15 @@ impl<S: Services> Engine<S> {
             if kind.is_empty() {
                 return Err(invalid("操作格式无效"));
             }
+            if op["type"] == "core.photo"
+                || op.get("photoData").is_some()
+                || (matches!(kind, "node.setParams" | "node.setText")
+                    && array(&self.doc["nodes"])
+                        .iter()
+                        .any(|n| n["type"] == "core.photo" && n["id"] == op["id"]))
+            {
+                return Err(denied("请在本机照片面板中设置图片和标定"));
+            }
             if matches!(kind, "node.create" | "edge.connect") && !creating {
                 return Err(denied("在已有图稿中新增图形需要单独授权局部重绘"));
             }

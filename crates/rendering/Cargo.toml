@@ -4,6 +4,7 @@ version.workspace = true
 edition = "2021"
 
 [dependencies]
+scidraw-archive = { path = "../archive" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 quick-xml = "0.42"
 core-foundation-sys = "0.8"

@@ -52,12 +52,13 @@ def original(heading):
 
 def inspect_archive(filename):
     # Only run on the developer's own example projects. ZIP validity and integrity
-    # are independently checked by SciDrawStorage and the native XCTest suite.
+    # are independently checked by scidraw-storage and the native Rust suite.
     with ZipFile(filename) as archive:
         if len(archive.infolist()) > 1000 or sum(row.file_size for row in archive.infolist()) > 128 * 1024 * 1024:
             raise ValueError("Fixture outside archive budget")
         doc = json.loads(archive.read("document.json"))
         check(document, doc)
+        photos = set()
         active = doc["boards"][0]["id"]
         boards = set()
         objects = set()
@@ -75,8 +76,19 @@ def inspect_archive(filename):
             for node in content["nodes"]:
                 if node["boardId"] != board["id"]:
                     raise ValueError("Invalid board reference")
+                if node["type"] == "core.photo":
+                    p = node["params"]
+                    path = "media/" + p["key"] + ".png"
+                    photos.add(path)
+                    image = archive.read(path)
+                    dims = [int.from_bytes(image[i:i+4], "big") for i in (16, 20)]
+                    if (not image.startswith(b"\x89PNG\r\n\x1a\n") or len(image) > 6 * 1024 * 1024
+                            or sha256(image).hexdigest() != p["key"] or dims != p["pixels"]):
+                        raise ValueError("Invalid photo payload")
                 if "snapshotRef" in node:
                     check(snapshot, json.loads(archive.read(node["snapshotRef"])))
+        if photos != {path for path in archive.namelist() if path.startswith("media/")}:
+            raise ValueError("Unreferenced photo")
 
 
 if __name__ == "__main__":

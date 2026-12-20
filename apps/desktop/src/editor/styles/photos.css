@@ -1,0 +1,98 @@
+#sci-photo .photo-grid {
+  grid-template-columns: 1.1fr 1fr;
+}
+#sci-photo .photo-options {
+  position: sticky;
+  top: 0;
+  gap: 10px;
+}
+#sci-photo #media-photo img {
+  max-height: 32vh;
+}
+.photo-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.photo-setting,
+.photo-annotations {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  min-width: 0;
+}
+#sci-photo .photo-setting .sci-toggle {
+  color: var(--fg);
+  font-weight: 600;
+}
+#sci-photo .sci-toggle input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--blue);
+  flex: none;
+}
+.photo-setting > div {
+  margin-top: 8px;
+}
+#sci-photo .photo-setting p,
+#sci-photo #photo-pick {
+  margin: 8px 0 0;
+}
+.photo-annotations b {
+  font-size: 13px;
+  font-weight: 600;
+}
+#photo-result {
+  min-height: clamp(165px, 27vh, 260px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--muted);
+  overflow: hidden;
+  border-radius: 8px;
+}
+#photo-result:empty::before {
+  content: '预览';
+  color: var(--soft);
+  font-size: 12px;
+}
+#photo-result .media-placeholder {
+  width: 100%;
+  min-height: inherit;
+}
+#photo-result > svg {
+  max-height: clamp(165px, 27vh, 260px) !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+#sci-photo #photo-info:empty {
+  display: none;
+}
+.photo-mark-row {
+  display: grid;
+  grid-template-columns: minmax(78px, 1.35fr) repeat(2, minmax(63px, 0.82fr)) minmax(70px, 0.95fr) auto auto;
+  gap: 6px;
+  align-items: end;
+  margin: 10px 0 0;
+}
+#sci-photo .photo-mark-row button {
+  padding: 0 8px;
+  height: 30px;
+  font-size: 12px;
+}
+#sci-photo .photo-mark-row [aria-pressed='true'] {
+  background: var(--blue);
+  color: #fff;
+}
+#sci-photo #photo-pick.active {
+  color: var(--blue);
+  font-weight: 500;
+}
+@media (max-width: 935px) {
+  #sci-photo .photo-grid {
+    grid-template-columns: 1fr;
+  }
+  #sci-photo .photo-options {
+    position: static;
+  }
+}

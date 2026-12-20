@@ -26,6 +26,7 @@ pub struct Desktop {
     waiting: Option<PathBuf>,
     pub media: Option<crate::media::Source>,
     sent_stencils: BTreeSet<String>,
+    sent_photos: BTreeSet<String>,
     #[cfg(debug_assertions)]
     pub driver: Option<u32>,
 }
@@ -54,6 +55,7 @@ impl Desktop {
             waiting: None,
             media: None,
             sent_stencils: BTreeSet::new(),
+            sent_photos: BTreeSet::new(),
             #[cfg(debug_assertions)]
             driver: None,
         }
@@ -77,7 +79,9 @@ impl Desktop {
         // Only this local WebView receives the artwork. The engine, project
         // archive and CLI/MCP callbacks keep their original representations.
         let next = stencils::attach(&mut s, &self.sent_stencils, kind == "reset")?;
+        let photos = stencils::attach_photos(&mut s, &self.sent_photos, kind == "reset")?;
         send_event(app, kind, &s)?;
+        self.sent_photos = photos;
         self.sent_stencils = next;
         Ok(())
     }
@@ -358,6 +362,11 @@ impl Desktop {
             "createTemplate" => self.create_template(app, &message)?,
             "drawio" => self.save_drawio(app)?,
             "ready" => self.ready(app)?,
+            "photoCommit" => {
+                let command = self.photo_action(&message, true)?;
+                self.work.call(command)?;
+                self.publish(app, "state")?;
+            }
             "mediaClose" => {
                 if self
                     .media

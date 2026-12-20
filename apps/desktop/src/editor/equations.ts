@@ -1,6 +1,6 @@
 import { dlg } from './elements';
 import { graphics } from './graphics';
-import { cancel, current, edit, paper, show, state, tip } from './session';
+import { cancel, current, edit, onDismiss, paper, show, state, tip } from './session';
 import type { Item } from './model';
 import { createTypesetter } from './tex';
 import { openEquation } from './equation-dialog';
@@ -13,6 +13,7 @@ export const SciEquations = {
     openEquation(
       {
         dlg,
+        onDismiss,
         graphics,
         params,
         activePage: () => state.activePage,

@@ -94,6 +94,15 @@ export function createPackStudio({
       );
       return;
     }
+    if (nodes.some((n) => n.type === 'core.photo')) {
+      show(
+        'packStudio',
+        '从选区制作插件',
+        '<p>模板不包含实验照片。请选择要复用的矢量图形或图表，保留照片请使用完整工程。</p>',
+        button('close', '返回画板', '', 'primary'),
+      );
+      return;
+    }
     const edges = doc.edges.filter((e) => selected.has(e.from[0]) && selected.has(e.to[0]));
     const order = doc.order.filter((id) => selected.has(id));
     const categories = new Set(['我的模板']);
@@ -128,7 +137,7 @@ export function createPackStudio({
           </select></label>
         </div>
         <label>搜索关键词（可选）<input type="text" id="studio-tags" maxlength="512" placeholder="用逗号或空格分隔"></label>
-        <p>添加后可以从组件库反复拖入并独立编辑。常规模板适用于 SciDraw 0.8 及以上版本，自定义线宽模板需要 1.0 及以上版本。${snapshots ? '分享前请确认你有权分发其中的第三方素材。' : ''}</p>
+        <p>添加后可以从组件库反复拖入并独立编辑。常规模板适用于 SciDraw 0.8 及以上版本，自定义线宽模板需要 1.0 及以上版本。${nodes.some((n) => n.type === 'core.chart') ? '数据图表会包含工程内的表格，需要 1.4 或更高版本。分享前请核对数据。' : ''}${snapshots ? '分享前请确认你有权分发其中的第三方素材。' : ''}</p>
       </section>`,
       cancel() +
         `<button type="button" class="secondary" data-studio="export">${icon('export')}导出插件包…</button>

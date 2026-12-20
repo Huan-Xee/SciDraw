@@ -27,7 +27,13 @@ const ShapeLibrary = (() => {
     return entries.map((c) => (typeof c === 'number' ? page[next++]! : c));
   }
   function get(type: string) {
-    if (type?.startsWith('core.lib-') || type === 'core.vector') return graphics('ShapeLibrary.get', type);
+    if (
+      type?.startsWith('core.lib-') ||
+      type === 'core.vector' ||
+      type === 'core.chart' ||
+      type === 'core.photo'
+    )
+      return graphics('ShapeLibrary.get', type);
   }
   return { items, cards, get, category, sourceOf };
 })();

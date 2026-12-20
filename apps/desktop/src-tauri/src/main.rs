@@ -1,10 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod charts;
 mod desktop;
 mod diagram;
 mod legacy;
 mod media;
 mod menu;
 mod paper;
+mod photos;
 mod platform;
 #[cfg(debug_assertions)]
 mod qa;

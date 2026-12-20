@@ -230,6 +230,7 @@ extern "C" {
     pub fn CGContextScaleCTM(c: Ref, x: f64, y: f64);
     pub fn CGContextSetTextMatrix(c: Ref, matrix: Transform);
     pub fn CGContextSetTextPosition(c: Ref, x: f64, y: f64);
+    pub fn CGContextClipToRect(c: Ref, rect: Rect);
     pub fn CGContextClearRect(c: Ref, rect: Rect);
     pub fn CGContextFillRect(c: Ref, rect: Rect);
     pub fn CGContextAddPath(c: Ref, path: Ref);
@@ -299,6 +300,7 @@ extern "C" {
     pub static kCGImageSourceThumbnailMaxPixelSize: Ref;
     pub static kCGImageSourceShouldCache: Ref;
     pub static kCGImageDestinationLossyCompressionQuality: Ref;
+    pub fn CGImageSourceCreateImageAtIndex(source: Ref, index: usize, options: Ref) -> Ref;
     pub fn CGImageSourceCreateThumbnailAtIndex(source: Ref, index: usize, options: Ref) -> Ref;
     pub fn CGImageSourceGetCount(source: Ref) -> usize;
     pub static kCGImagePropertyPixelWidth: Ref;
