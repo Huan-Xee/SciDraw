@@ -1,6 +1,6 @@
 # SciDraw 1.4 使用指南
 
-[项目首页](README.md) · [第一次试画](#第一次试画) · [示例与对照](#示例与对照) · [AI 接入](docs/bridge.md) · [从源码构建](#在开发机重建)
+[项目首页](README.md) · [中文介绍](README.zh-CN.md) · [English quick start](README.en.md) · [第一次试画](#第一次试画) · [示例与对照](#示例与对照) · [AI 接入](docs/bridge.md) · [从源码构建](#在开发机重建)
 
 ## 用示例试一遍 1.4
 

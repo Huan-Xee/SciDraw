@@ -11,7 +11,7 @@ npm run tauri -- dev
 
 `npm test` 执行严格类型检查、生产构建和无窗口测试。测试验证生产包只携带允许的脚本和 Rust 画布模块，在模拟的 Tauri 通信端点和实际 WASM 上，验证握手顺序、文件菜单、对齐开关、插件提示词、导出对话框和失败后的命令顺序。原生窗口的拖动、标尺、网格、组件库和插件验收脚本在 [Tests/tauri-ui.js](../../Tests/tauri-ui.js)，多画板、参考线与排版验收见 [Tests/tauri-workspace.js](../../Tests/tauri-workspace.js)，只应在隔离的调试环境中执行。
 
-`npm run dev` 只启动 127.0.0.1 上的 Vite 服务，端口为 1420。完整工作台依赖 Tauri 注入的 IPC。运行 `npm run build` 会生成 `dist/`，原生构建由 `src-tauri/tauri.conf.json` 使用该目录。应用打包、CLI 和桥接安装请参阅[项目说明](../../README.md)。
+`npm run dev` 只启动 127.0.0.1 上的 Vite 服务，端口为 1420。完整工作台依赖 Tauri 注入的 IPC。运行 `npm run build` 会生成 `dist/`，原生构建由 `src-tauri/tauri.conf.json` 使用该目录。应用打包、CLI 和桥接安装请参阅[中文项目说明](../../README.zh-CN.md)。
 
 从项目根目录执行 `./Scripts/test.sh` 会依次启动六轮隔离实窗测试。第五轮调试命令 `target/debug/scidraw-desktop --qa-production` 调用 [Tests/tauri-production.js](../../Tests/tauri-production.js)，覆盖格式刷、布尔运算、多图组合、历史版本和恢复，再验证保存重开及导出。第六轮 `--qa-figures` 调用 [Tests/tauri-figures.js](../../Tests/tauri-figures.js)，从合成 PDF 识图，逐次审批重绘，导入 Excel，编辑四种图表和照片，检查最小窗口、刊印提示以及列映射。
 
