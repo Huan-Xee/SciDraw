@@ -38,11 +38,49 @@ function measure(action) {
   return result;
 }
 
-console.log(`Node ${process.version} + WASM  ${doc.nodes.length} 图元  ${doc.edges.length} 条边  智能吸附  预热 ${warmup} 帧  采样 ${frames} 帧`);
+console.log(
+  `Node ${process.version} + WASM  ${doc.nodes.length} 图元  ${doc.edges.length} 条边  智能吸附  预热 ${warmup} 帧  采样 ${frames} 帧`,
+);
 console.log('计时包含桥接、序列化和图形计算，不包含浏览器排版及绘制。');
 const full = measure('gesture.preview');
 const patch = measure('gesture.patch');
 assert.deepEqual(patch.ops, full.ops);
 assert.deepEqual(patch.artwork.bounds, full.artwork.bounds);
-assert.deepEqual(patch.artwork.moved.map(([id]) => id), ['n0']);
-assert.deepEqual(patch.artwork.edges.map(([id]) => id), ['e0']);
+assert.deepEqual(
+  patch.artwork.moved.map(([id]) => id),
+  ['n0'],
+);
+assert.deepEqual(
+  patch.artwork.edges.map(([id]) => id),
+  ['e0'],
+);
+
+// Same release kernel and projection as desktop. This step includes preparing
+// the selected frames, but deliberately excludes WebKit DOM and paint.
+const { selectionFrames } = require('../apps/desktop/src/editor/scene.ts');
+function selection(incremental) {
+  const elapsed = [];
+  let result;
+  for (let i = 0; i < warmup + frames; i++) {
+    const ids = ['n' + i];
+    const before = ['n' + (i - 1)];
+    const start = performance.now();
+    result = incremental
+      ? call('art.selection', selectionFrames(doc, ids), ids, 4, false, null, before, 4)
+      : call('art.draw', doc, ids, 4, false, null);
+    const duration = performance.now() - start;
+    if (i >= warmup) elapsed.push(duration);
+  }
+  elapsed.sort((a, b) => a - b);
+  const median = (elapsed[frames / 2 - 1] + elapsed[frames / 2]) / 2;
+  const p95 = elapsed[Math.ceil(frames * 0.95) - 1];
+  console.log(
+    `${incremental ? 'art.selection' : 'art.draw'}  单节点选区  中位 ${median.toFixed(3)} ms  P95 ${p95.toFixed(3)} ms  末帧 JSON ${Buffer.byteLength(JSON.stringify(result))} B`,
+  );
+  return result;
+}
+const whole = selection(false);
+const focused = selection(true);
+assert.deepEqual(whole.bounds, focused.bounds);
+assert.equal(focused.edges.length, 0);
+assert.ok(whole.markup.endsWith(`<g data-grips="">${focused.handles}</g></g>`));

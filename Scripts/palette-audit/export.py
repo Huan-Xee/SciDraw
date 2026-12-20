@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -10,6 +11,7 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parents[1] / 'tools/scidraw-dev/Cargo.toml'
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent))
 from diagram_source import Archive, WEB
@@ -64,16 +66,19 @@ def main():
         page = work / 'page'
         page.mkdir()
         prepare(page)
-        subprocess.run(['swiftc', '-module-cache-path', str(work / 'cache'),
-                        str(HERE / 'Host.swift'), '-o', str(work / 'Host')], check=True)
-        subprocess.run([str(work / 'Host')], cwd=work, check=True, timeout=200)
+        subprocess.run(['cargo', 'build', '--offline', '--locked', '--bin', 'palette-host',
+                        '--manifest-path', str(TOOLS), '--target-dir', str(work / 'build')],
+                       check=True)
+        subprocess.run([str(work / 'build/debug/palette-host')], cwd=work, check=True, timeout=200)
         data, svgs = [json.loads((work / f).read_bytes()) for f in filenames]
         if (len(data['palettes']) != 504 or len(data['rows']) != 13989
                 or data['errors'] or len(svgs) != len(data['rows'])
                 or not all(s and s.startswith('<svg ') for s in svgs)):
             raise SystemExit('组件数量或 SVG 导出校验失败')
         for f in filenames:
-            (work / f).rename(output / f)
+            # The workspace is on the same filesystem. Link without replacing
+            # an existing file even if it appeared after the check above.
+            os.link(work / f, output / f)
     print(f"已导出 {len(data['palettes'])} 个面板，{len(svgs)} 个条目，目录 {output}")
 
 

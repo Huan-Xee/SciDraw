@@ -44,4 +44,6 @@ SCIDRAW="$PWD/dist/SciDraw.app/Contents/MacOS/scidraw"
 
 Rust handles the document, layout, text and export. Rust compiled to WebAssembly handles snapping and routing during a drag. Tauri 2 hosts the React interface in [macOS’s WKWebView](https://v2.tauri.app/reference/webview-versions/).
 
-The [verified 1.0.0 build](docs/acceptance.md) measured **21.92 MB** across the files in the app bundle, including the CLI. To run the test suite, use `./Scripts/test.sh` in a macOS desktop session with Python 3, rustfmt and Clippy installed.
+The editor uses strict TypeScript throughout. Selecting a different object keeps the underlying SVG shapes mounted. [The regression tests](Tests/scene-wasm.test.cjs) compare each update with a full redraw. The [migration notes](docs/migration.md) cover older projects and plug-in snapshots.
+
+The [verified 1.0.0 build 13](docs/acceptance.md) measured **21.89 MB** across the files in the app bundle, including the CLI. To run the test suite, use `./Scripts/test.sh` in a macOS desktop session with Python 3, rustfmt and Clippy installed.

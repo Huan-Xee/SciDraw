@@ -1,8 +1,16 @@
 # SciDraw 1.0.0 · 桌面应用架构
 
+### 构建 13 的编辑器和画布
+
+[入口](../apps/desktop/src/editor.ts)在 React 挂载并初始化 WebAssembly 后加载严格 TypeScript 模块。组件库、属性、科研工具、对话框和画布在同一源码目录中，Vite 打包模块与样式。只单独复制 WASM 和按需加载的 MathJax。应用启动不依赖脚本清单。历史参考实现位于 `Tests/reference/`，只用于对照测试。
+
+[画布](../apps/desktop/src/editor/scene.ts)按文档标识、修订和画板跟踪当前 SVG 根节点及连线。普通选区更新只把所选节点的画框、锁定状态和快照标记按图层顺序送给 [Rust](../crates/canvas/src/artwork.rs)。连线选择变化和缩放需要完整的布线信息，连接工具需要端口。真正修改文档、切换画板、取消拖动或退出临时预览后，会重新生成画面。导出继续读取 Rust 原生文档。
+
+[开发工具](../tools/scidraw-dev/README.md)有独立的依赖锁文件。它们复用正式图形库和绘图框架，保持图库审计、图标生成和离线提取能力。旧版测试的覆盖情况见[迁移记录](migration.md)。
+
 ### 构建 12 的编辑工具与版本管理
 
-- [编辑面板](../apps/desktop/editor/composition.js)处理交互。Rust 文档引擎负责[格式刷](../crates/document/src/brush.rs)、[布尔运算](../crates/document/src/boolean.rs)和[多图组合](../crates/document/src/panels.rs)。布尔运算使用毫米坐标，将曲线按 0.005 mm 容差细分后再做多边形运算。多图组合生成可单独编辑的画板。
+- [编辑面板](../apps/desktop/src/editor/composition.ts)处理交互。Rust 文档引擎负责[格式刷](../crates/document/src/brush.rs)、[布尔运算](../crates/document/src/boolean.rs)和[多图组合](../crates/document/src/panels.rs)。布尔运算使用毫米坐标，将曲线按 0.005 mm 容差细分后再做多边形运算。多图组合生成可单独编辑的画板。
 - [历史版本](../apps/desktop/src-tauri/src/versions.rs)以完整工程留档。桌面端按工程标识查找并验证文件，前端只能传入记录标识。恢复经文档引擎提交，沿用修订号和撤销机制。
 - [打包脚本](../Scripts/package-macos.sh)生成 Apple Silicon 安装镜像和 SHA-256 校验文件。[验收记录](acceptance.md)包含旧版工程、导出结果和安装测试。
 
@@ -16,13 +24,13 @@
 ### 构建 10 的画布和历史记录
 
 - [增量拖动](../crates/canvas/src/preview.rs)在手势开始时暂存活动画板，之后按相对起点的偏移重新计算。已有 SVG 图形平移复用节点，缩放只更新对应图形。比较路由变化，连同受移动障碍物影响的边一起更新。释放指针、取消和换页时释放手势缓存。
-- [图库打包](../crates/geometry/build.rs)与旧版测试共享 `Web/shape-data.js` 中的 12,505 条 JSON 数据。构建只解析固定格式的数据，不执行脚本。WebAssembly 分离分类摘要、预览卡片和压缩索引。原生端按需解码矢量路径，普通浏览不会常驻全部图形。
+- [图库打包](../crates/geometry/build.rs)与对照测试共享 [12,505 条图形数据](../packages/shapes/diagram.json)。构建只解析固定格式的数据，不执行脚本。WebAssembly 分离分类摘要、预览卡片和压缩索引。原生端按需解码矢量路径，普通浏览不会常驻全部图形。
 - [多画板](../crates/document/src/pages.rs)只投影当前画板与画板列表给界面。切页移交内容所有权，清空选区和授权，保持修订号。编辑与导出检查画板标识，避免同修订号的迟到操作误入其他画板。
 - [历史记录](../crates/document/src/history.rs)按对象标识和字段保留逆向差异，顺序变化只记录受影响的区间。删除画板或对象时仍保留恢复所需的完整内容。自动恢复使用完整工程，独立于内存中最近 50 步撤销记录。
 
 ### 原有桌面架构
 
-0.4.0 将画布与导出的图形计算统一到 Rust。桌面端仍使用 Tauri 2 和 React。WebView 中的 TypeScript 与 JavaScript 负责界面、输入事件、SVG 元素更新和进程通信。文档、修订和撤销历史由宿主中的 [Rust 文档引擎](../crates/document)统一管理。
+0.4.0 将画布与导出的图形计算统一到 Rust。当时的桌面端使用 Tauri 2 和 React，WebView 中的 TypeScript 与 JavaScript 负责界面、输入事件、SVG 元素更新和进程通信。文档、修订和撤销历史由宿主中的 [Rust 文档引擎](../crates/document)统一管理。
 
 | 职责 | 0.4.0 的实现与边界 |
 | --- | --- |
@@ -61,9 +69,9 @@
 | [crates/bridge](../crates/bridge)、[apps/cli](../apps/cli) | Rust 实现本地 Unix 域套接字、进程核验、CLI 和 MCP stdio。客户端沿用原版的 9 个 MCP 工具。授权由文档服务决定。 |
 | `apps/desktop/src-tauri/Native.swift` | 由 build.rs 静态链接，负责 macOS 面板、剪贴板、偏好、JavaScriptCore 桥接、受限 SVG 解析和 Core Text、Core Graphics 输出。新版无需启动旧版进程。 |
 
-当时的 `Scripts/build.sh` 构建前端，调用 Cargo 编译 Tauri、Rust CLI 和本机适配层，放入同一应用包后临时签名。旧版的 SwiftPM 工程和实窗用例可独立复验。两版沿用已安装的插件和偏好键，使用独立的应用标识和恢复副本。桥接通道同一时间由一个版本使用。
+当时的 `Scripts/build.sh` 构建前端，调用 Cargo 编译 Tauri、Rust CLI 和本机适配层，放入同一应用包后临时签名。当时还保留了独立的 SwiftPM 工程和实窗用例。两版沿用已安装的插件和偏好键，使用独立的应用标识和恢复副本。桥接通道同一时间由一个版本使用。
 
-这次以迁移现有功能为范围。说明书中的 ELK、MathJax、SQLite 索引、官方 MCP SDK 和 Windows 宿主仍属于后续方案。当前使用原有正交路由、公式子集和本地 MCP 实现。
+0.3.0 沿用原有正交路由、公式子集和本地 MCP 实现。当时 ELK、MathJax、SQLite 索引、官方 MCP SDK 和 Windows 宿主均列入后续方案。
 
 ## 历史记录 · 0.1.0
 

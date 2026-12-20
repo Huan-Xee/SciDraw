@@ -1,0 +1,1074 @@
+import type { GridPreferences, Panels, ShapePreferences, SnapshotEvent } from '../editor';
+import type { EditGesture, EditorSnapshot, Point, Port } from './model';
+import { $, desk, board, canvas, menu, dlg, esc, iconPaths, button } from './elements';
+import { graphics, type DragPatch } from './graphics';
+import { createScene } from './scene';
+import { SciArrange } from './arrange';
+import { SciEquations } from './equations';
+import { createStudio } from './studio';
+import { agents, checks, plugins, validation } from './dialogs';
+import { library, inspector, stripMarkup } from './inspector';
+import {
+  view,
+  state,
+  installSnapshot,
+  dialogType,
+  post,
+  current,
+  paper,
+  pointer,
+  tip,
+  show,
+  cancel,
+  edit,
+  find,
+  chosen,
+} from './session';
+import { GridView } from './grid-view';
+import { RulerGuides, Sheets, pageLabel } from './workspace';
+import { Palette, lib } from './palette';
+
+const desktopUI = window.scidrawUI;
+const SciStudio = createStudio(setTool);
+const select = (ids: string[]) => post('select', { ids: SciArrange.expand(current(), ids) });
+let from: Port | null = null;
+let pan: Point = [0, 0];
+let autofit = true;
+let heldLeft = false,
+  heldRight = false;
+
+function frame({ statusOnly = false } = {}) {
+  desktopUI.project(
+    state,
+    { tool: view.tool, slot: view.slot, panel: view.panel },
+    graphics('view.percent', view.unit),
+    iconPaths,
+  );
+  if (!statusOnly) GridView.controls(state.gridPrefs);
+}
+const scene = createScene(
+  canvas,
+  (...args) => graphics('art.draw', ...args),
+  (...args) => graphics('art.selection', ...args),
+  GridView.highlight,
+);
+
+interface DragLayer {
+  gesture: EditGesture;
+  nodes: Map<string, SVGElement>;
+  links: Map<string, SVGElement>;
+  grips: Element;
+  handles?: string;
+}
+let dragLayer: DragLayer | null = null;
+let paintedSelection: string[] = [];
+
+function finishPreview() {
+  if (!dragLayer) return;
+  dragLayer = null;
+  graphics('gesture.finish');
+}
+
+function draw(doc = current()) {
+  const { widthMm: width, heightMm: height } = doc.boards[0];
+  const temporary = doc !== current();
+  if (temporary) scene.invalidate();
+  finishPreview();
+  paintedSelection = state.selected;
+  const viewBox = [0, 0, width, height].join(' ');
+  if (canvas.getAttribute('viewBox') !== viewBox) {
+    canvas.setAttribute('viewBox', viewBox);
+    $('#caption').innerHTML = '<span class="ellipsis"></span><span>' + width + ' × ' + height + ' mm</span>';
+  }
+  $('#caption').firstElementChild!.textContent = pageLabel();
+  canvas.setAttribute('aria-label', pageLabel());
+  scene.render(doc, state.activePage, state.selected, view.unit, view.tool === 'connect', from);
+  if (temporary) scene.invalidate();
+}
+
+function setSnapping(on: boolean) {
+  state.snapEnabled = on;
+  const control = $('[data-action="snap"]');
+  control?.setAttribute('aria-checked', String(on));
+  refreshPreview();
+}
+
+function gridStep(bypass?: boolean) {
+  return state.gridPrefs.snap && !bypass ? state.gridPrefs.step : 0;
+}
+
+function refreshPreview() {
+  if (view.drag && 'raw' in view.drag && view.drag.raw) previewDrag(view.drag);
+  if (view.hoverTile && placementPointer) previewTile();
+}
+
+function setGridPrefs(prefs: GridPreferences) {
+  const reflow = prefs.rulers !== state.gridPrefs.rulers;
+  state.gridPrefs = prefs;
+  GridView.controls(prefs);
+  if (reflow && autofit) fit();
+  else position();
+  refreshPreview();
+}
+
+function markGrid(axes?: string[], x?: number, y?: number, bypass = false) {
+  $('[data-action="gridSnap"]').classList.toggle('bypassed', state.gridPrefs.snap && bypass);
+  if (axes?.length) canvas.insertAdjacentHTML('beforeend', graphics('overlay.grid', axes, view.unit, x, y));
+}
+function clearGuides() {
+  $('#grid-marker')?.remove();
+  $('[data-action="gridSnap"]')?.classList.remove('bypassed');
+  $('#snap-guides')?.remove();
+  $('#placement')?.remove();
+  $('[data-action="snap"]')?.classList.remove('bypassed');
+}
+
+function showGuides(guides: unknown[], bypass = false) {
+  $('#snap-guides')?.remove();
+  $('[data-action="snap"]').classList.toggle('bypassed', state.snapEnabled && bypass);
+  if (guides.length)
+    canvas.insertAdjacentHTML('beforeend', graphics('overlay.guides', guides, view.unit, paper()));
+}
+function tilePosition(type: string, xy: Point, bypass: boolean) {
+  const c = lib(type);
+  if (!c) return;
+  return graphics(
+    'gesture.tile',
+    RulerGuides.snapDoc(),
+    c,
+    c.kind === 'template' ? state.catalog : [],
+    xy,
+    view.unit,
+    state.snapEnabled && !bypass,
+    gridStep(bypass),
+  );
+}
+let placementPointer: { xy: Point; option: boolean } | null = null;
+function previewTile() {
+  if (!placementPointer || !view.hoverTile) return;
+  clearGuides();
+  const { xy, option } = placementPointer;
+  const result = tilePosition(view.hoverTile, xy, option);
+  if (!result) return;
+  const { x, y, guides } = result;
+  canvas.insertAdjacentHTML('beforeend', graphics('overlay.placement', result, view.unit));
+  showGuides(guides, option);
+  markGrid(result.gridAxes, x, y, option);
+}
+function endTile() {
+  placementPointer = null;
+  view.hoverTile = null;
+  clearGuides();
+}
+
+function optionChange(e: KeyboardEvent) {
+  if (e.key !== 'Alt') return;
+  const option = e.type === 'keydown';
+  if (view.drag && 'raw' in view.drag && view.drag.raw && option !== view.drag.option) {
+    view.drag.option = option;
+    previewDrag(view.drag);
+  }
+  if (view.hoverTile && placementPointer && option !== placementPointer.option) {
+    placementPointer.option = option;
+    previewTile();
+  }
+}
+document.addEventListener('keydown', optionChange);
+document.addEventListener('keyup', optionChange);
+
+const inset = () => (state.gridPrefs.rulers ? GridView.size : 0);
+function position() {
+  const p = graphics('view.position', paper(), view.unit, desk.clientWidth, desk.clientHeight, inset(), pan);
+  for (const [key, value] of Object.entries(p)) board.style.setProperty(key, value + 'px');
+  GridView.render(state.gridPrefs, paper(), view.unit);
+  RulerGuides.render();
+  desktopUI.zoom(graphics('view.percent', view.unit));
+}
+function fit() {
+  if (!state) return;
+  view.unit = graphics('view.fit', paper(), desk.clientWidth, desk.clientHeight, inset());
+  pan = [0, 0];
+  autofit = true;
+  position();
+  draw();
+}
+function zoom(z: number | string, x?: number, y?: number) {
+  const r = desk.getBoundingClientRect();
+  [view.unit, pan] = graphics(
+    'view.zoom',
+    view.unit,
+    z,
+    pan,
+    x,
+    y,
+    inset(),
+    r.left,
+    r.top,
+    r.width,
+    r.height,
+  );
+  autofit = false;
+  position();
+  draw();
+}
+function setTool(k: Panels['tool'], redraw = true) {
+  if (k !== 'brush') SciStudio?.stop();
+  view.tool = k;
+  from = null;
+  desk.classList.toggle('brush-tool', k === 'brush');
+  desk.classList.toggle('hand', k === 'hand' || view.space);
+  desk.classList.toggle('connect', k === 'connect');
+  $('#hint').hidden = k !== 'connect';
+  $('#hint').textContent = '点选蓝色输出端口，再选择输入端口 · Esc 退出';
+  if (!redraw) return;
+  frame();
+  draw();
+}
+function insert(type: string, xy?: Point, bypass = false) {
+  const c = lib(type);
+  if (!c) return;
+  if (xy) {
+    const location = tilePosition(type, xy, bypass);
+    if (location)
+      edit(
+        [{ op: c.kind === 'template' ? 'template.insert' : 'node.create', type, atMm: location.atMm }],
+        '拖入' + c.label,
+      );
+    return;
+  }
+  if (c.kind === 'template') {
+    const atMm =
+      c.definition?.format === 'scidraw.fragment' ? graphics('gesture.insert', current(), c) : [0, 0];
+    edit([{ op: 'template.insert', type, atMm }], '插入模板');
+    return;
+  }
+  const atMm = graphics('gesture.insert', current(), c);
+  edit([{ op: 'node.create', type, atMm }], '插入' + c.label);
+}
+function changeField(el: HTMLInputElement) {
+  const k = el.dataset.field;
+  if (!k || !state) return;
+  const n = chosen()[0],
+    id = n?.id,
+    v = el.type === 'number' ? el.valueAsNumber : el.value;
+  if (el.type === 'number' && !Number.isFinite(v)) {
+    inspector();
+    tip('请填写有效的数字', true);
+    return;
+  }
+  let op;
+  if (['widthMm', 'heightMm'].includes(k)) op = { op: 'board.setSize', patch: { [k]: v } };
+  else if (!n) return;
+  else if (n.from) {
+    const points = structuredClone(n.points);
+    const target = points[+k.slice(1)];
+    if (!target || typeof v !== 'number') return;
+    target[k[0] === 'x' ? 0 : 1] = v;
+    op = { op: 'edge.setWaypoints', id, points };
+  } else if (['x', 'y'].includes(k))
+    op = { op: 'node.move', id, atMm: [k === 'x' ? v : n.frameMm.x, k === 'y' ? v : n.frameMm.y] };
+  else if (['w', 'h'].includes(k)) op = { op: 'node.resize', id, patch: { [k]: v } };
+  else if (k === 'size') op = { op: 'style.patch', id, patch: { size: v } };
+  else op = { op: 'node.setParams', id, patch: { [k]: v } };
+  edit([op], ['count', 'highlight'].includes(k) ? '调整采样区间' : '修改属性');
+}
+document.addEventListener('change', (e) => {
+  if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) return;
+  if (e.target.id === 'rulers-visible') post('gridPrefs', { rulers: (e.target as HTMLInputElement).checked });
+  else if (e.target.id === 'grid-visible')
+    post('gridPrefs', { visible: (e.target as HTMLInputElement).checked });
+  else if (e.target.id === 'grid-step') post('gridPrefs', { step: Number(e.target.value) });
+  else if (e.target.dataset.lock)
+    edit(
+      [
+        {
+          op: 'lock.patch',
+          id: state.selected[0],
+          patch: { [e.target.dataset.lock]: (e.target as HTMLInputElement).checked },
+        },
+      ],
+      '修改位置锁',
+    );
+  else if (e.target.id === 'format') $<HTMLSelectElement>('#ppi').hidden = e.target.value !== 'png';
+  else if (e.target instanceof HTMLInputElement) changeField(e.target);
+});
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t instanceof HTMLInputElement && (t.dataset.field === 'highlight' || t.dataset.field === 'count')) {
+    const count = $<HTMLInputElement>('[data-field="count"]').valueAsNumber,
+      highlight = $<HTMLInputElement>('[data-field="highlight"]').valueAsNumber;
+    const doc = structuredClone(current()),
+      n = doc.nodes.find((n) => n.id === state.selected[0]);
+    if (!n) return;
+    const preview = graphics('art.strip', n, lib(n.type), { count, highlight });
+    $('#normal').textContent = String(preview?.normal ?? '—');
+    if (preview) {
+      $('.stripmini').innerHTML = stripMarkup(preview.colors);
+      Object.assign(n, preview.node);
+      draw(doc);
+    }
+  }
+});
+document.addEventListener('dragstart', (e) => {
+  if (!(e.target instanceof Element)) return;
+  const tile = e.target.closest<HTMLElement>('[data-tile]');
+  if (tile?.dataset.tile && e.dataTransfer) {
+    view.hoverTile = tile.dataset.tile;
+    e.dataTransfer.setData('text/plain', view.hoverTile);
+    e.dataTransfer.effectAllowed = 'copy';
+  }
+});
+document.addEventListener('dragend', endTile);
+desk.addEventListener('dragleave', (e) => {
+  if (view.hoverTile && !(e.relatedTarget instanceof Node && desk.contains(e.relatedTarget))) {
+    placementPointer = null;
+    clearGuides();
+  }
+});
+desk.addEventListener('dragover', (e) => {
+  if (view.hoverTile) {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    placementPointer = { xy: pointer(e), option: e.altKey };
+    previewTile();
+  }
+});
+desk.addEventListener('drop', (e) => {
+  e.preventDefault();
+  if (view.hoverTile) {
+    insert(view.hoverTile, pointer(e), e.altKey);
+    endTile();
+  }
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!(e.target instanceof Element)) return;
+  if (!menu.contains(e.target)) menu.hidden = true;
+  const parent = e.target.closest('.resize')?.parentElement;
+  if (parent) view.drag = { mode: 'panel', client: e.clientX, width: parent.offsetWidth, side: parent.id };
+});
+desk.addEventListener('pointerdown', (e) => {
+  if (!(e.target instanceof Element) || e.button !== 0 || !state || e.target.closest('.ruler,#ruler-corner'))
+    return;
+  desk.focus();
+  menu.hidden = true;
+  const obj = e.target.closest<SVGElement>('[data-id]'),
+    key = obj?.dataset.id,
+    n = find(key),
+    start = pointer(e);
+  if (view.tool === 'brush' && !view.space) {
+    e.preventDefault();
+    SciStudio.paint(key, e.shiftKey);
+    return;
+  }
+  if (view.tool === 'connect' && !view.space) {
+    if (!key || !obj?.dataset.port || obj.dataset.ok !== 'true') {
+      tip('请选择方向匹配的蓝色端口');
+      return;
+    }
+    const ref: Port = [key, obj.dataset.port];
+    if (!from) {
+      from = ref;
+      draw();
+      $('#hint').textContent = '选择蓝色输入端口 · Esc 退出';
+    } else {
+      edit([{ op: 'edge.connect', from, to: ref }], '连接端口');
+      setTool('pointer');
+    }
+    return;
+  }
+  const base = { start, px: [e.clientX, e.clientY] as Point, revision: current().revision };
+  if (view.space || view.tool === 'hand') {
+    view.drag = { ...base, mode: 'pan', pan: [...pan] };
+    desk.classList.add('dragging');
+    return;
+  }
+  if (!n || !key || !obj) {
+    view.drag = { ...base, mode: 'box', add: e.shiftKey };
+    return;
+  }
+  const ids = SciArrange.expand(current(), state.selected.includes(key) ? state.selected : [key]);
+  if (e.shiftKey) {
+    select(SciArrange.toggle(current(), state.selected, key));
+    return;
+  }
+  if (!state.selected.includes(key) || ids.length !== state.selected.length) select(ids);
+  view.panel = 'props';
+  if (n.locked || n.locks?.position) return;
+  const groups = current().groups;
+  if (groups?.length) {
+    const grouped = new Set(groups.flatMap((g) => g.members));
+    const selected = new Set(ids);
+    if (current().nodes.some((o) => selected.has(o.id) && grouped.has(o.id) && o.locks?.position))
+      return tip('编组中有固定对象，请先解锁', true);
+  }
+  view.drag = {
+    ...base,
+    mode: n.from ? 'edge' : obj.dataset.resize && ids.length === 1 ? 'resize' : 'move',
+    key,
+    ids,
+    point: obj.dataset.point,
+    corner: obj.dataset.resize,
+  };
+  post('busy', { id: key });
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!view.drag) return;
+  const t = view.drag;
+  if (t.mode === 'panel') {
+    const w = t.width + (e.clientX - t.client) * (t.side === 'left' ? 1 : -1);
+    document.documentElement.style.setProperty(
+      '--' + t.side,
+      Math.max(t.side === 'left' ? 195 : 244, Math.min(w, 360)) + 'px',
+    );
+    return;
+  }
+  const { ux, uy, dx, dy, started } = graphics(
+    'view.drag',
+    e.clientX,
+    e.clientY,
+    t.px[0],
+    t.px[1],
+    view.unit,
+  );
+  if (!t.moved && !started) return;
+  t.moved = true;
+  if (t.mode === 'pan') {
+    pan = graphics('view.pan', t.pan, ux, uy);
+    autofit = false;
+    position();
+    return;
+  }
+  const end = pointer(e);
+  if (t.mode === 'box') {
+    const box = graphics('gesture.marquee', current(), t.start, end, dx, dy);
+    $('#marquee')?.remove();
+    canvas.insertAdjacentHTML('beforeend', graphics('overlay.box', box, view.unit));
+    t.box = box.ids;
+    return;
+  }
+  t.raw = { dx, dy, end };
+  t.option = e.altKey;
+  previewDrag(t);
+});
+
+// Look up the stable SVG groups once per gesture. Moving a complex stencil only
+// changes its transform. Resizing or rerouting replaces that object's children.
+function paintDrag({ moved, resized, edges, handles, bounds }: DragPatch) {
+  if (!dragLayer) return;
+  const { nodes, links, grips } = dragLayer;
+  for (const [id, x, y] of moved) {
+    const el = nodes.get(id)!;
+    if (x === 0 && y === 0) el.removeAttribute('transform');
+    else {
+      const shift = `translate(${x} ${y})`;
+      if (el.getAttribute('transform') !== shift) el.setAttribute('transform', shift);
+    }
+  }
+  for (const [id, markup] of resized) nodes.get(id)!.innerHTML = markup;
+  for (const [id, markup] of edges) links.get(id)!.innerHTML = markup;
+  if (handles !== dragLayer.handles) {
+    grips.innerHTML = handles;
+    dragLayer.handles = handles;
+  }
+  GridView.highlight(bounds, view.unit);
+}
+
+function previewDrag(t: EditGesture) {
+  const { mode, key, ids, point, corner, raw } = t;
+  if (t.revision !== current().revision) {
+    t.ops = [];
+    clearGuides();
+    draw();
+    return;
+  }
+  const first = dragLayer?.gesture !== t;
+  if (first) {
+    scene.invalidate();
+    const nodes = new Map();
+    const links = new Map();
+    const root = canvas.firstElementChild!;
+    for (const el of root.children) {
+      if (!(el instanceof SVGElement)) continue;
+      if (el.dataset.id) nodes.set(el.dataset.id, el);
+      if (el.dataset.connector) links.set(el.dataset.connector, el);
+    }
+    dragLayer = { gesture: t, nodes, links, grips: root.lastElementChild! };
+  }
+  const preview = graphics(
+    'gesture.patch',
+    first ? RulerGuides.snapDoc() : null,
+    { mode, key, ids, point, corner, raw },
+    view.unit,
+    state.snapEnabled && !t.option,
+    gridStep(t.option),
+    state.selected,
+    view.tool === 'connect',
+    from,
+    first ? paintedSelection : null,
+  );
+  if (!preview) return;
+  t.ops = preview.ops;
+  clearGuides();
+  if (!preview.artwork) return;
+  paintDrag(preview.artwork);
+  if (mode === 'move') showGuides(preview.guides, t.option);
+  markGrid(preview.gridAxes, preview.point?.[0], preview.point?.[1], t.option);
+}
+
+function drop(cancel = false) {
+  if (!view.drag) return;
+  const t = view.drag;
+  view.drag = null;
+  finishPreview();
+  clearGuides();
+  desk.classList.remove('dragging');
+  $('#marquee')?.remove();
+  if (t.mode === 'box' && !cancel) select([...new Set([...(t.add ? state.selected : []), ...(t.box || [])])]);
+  if (t.mode === 'edge' || t.mode === 'move' || t.mode === 'resize') {
+    if (!cancel && t.ops?.length)
+      post('edit', {
+        revision: t.revision,
+        ops: t.mode === 'move' ? SciArrange.move(current(), t.ids, t.ops) : t.ops,
+        label: t.mode === 'edge' ? '调整连线折点' : t.mode === 'resize' ? '调整尺寸' : '移动对象',
+      });
+    else draw();
+    post('busy', { id: null });
+  }
+}
+window.addEventListener('pointerup', (e) => {
+  if (view.tool === 'connect' && from) {
+    const end = document.elementFromPoint(e.clientX, e.clientY)?.closest<SVGElement>('[data-port]');
+    if (end?.dataset.ok === 'true' && end.dataset.id !== from[0]) {
+      edit([{ op: 'edge.connect', from, to: [end.dataset.id, end.dataset.port] }], '连接端口');
+      setTool('pointer');
+    }
+  }
+  drop();
+});
+window.addEventListener('pointercancel', () => drop(true));
+window.addEventListener('blur', () => {
+  drop(true);
+  endTile();
+  view.space = false;
+  desk.classList.toggle('hand', view.tool === 'hand');
+});
+desk.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) zoom(graphics('view.wheel', view.unit, e.deltaY), e.clientX, e.clientY);
+    else {
+      pan = graphics('view.pan', pan, -e.deltaX, -e.deltaY);
+      autofit = false;
+      position();
+    }
+  },
+  { passive: false },
+);
+let startUnit = view.unit;
+desk.addEventListener('gesturestart', (e) => {
+  e.preventDefault();
+  startUnit = view.unit;
+});
+desk.addEventListener('gesturechange', (e) => {
+  e.preventDefault();
+  zoom(
+    graphics('view.pinch', startUnit, (e as MouseEvent & { scale: number }).scale),
+    (e as MouseEvent).clientX,
+    (e as MouseEvent).clientY,
+  );
+});
+desk.addEventListener('dblclick', (e) => {
+  if (!(e.target instanceof Element)) return;
+  const k = e.target.closest<SVGElement>('[data-id]')?.dataset.id;
+  if (k && SciArrange.isGrouped(current(), k)) {
+    focusMember = k;
+    post('select', { ids: [k] });
+  } else if (k && find(k)?.type === 'core.math') SciEquations.open(find(k));
+  else if (k) focusInspector();
+});
+let focusMember: string | null = null;
+function focusInspector() {
+  view.panel = 'props';
+  heldRight = true;
+  $('#right').hidden = false;
+  frame();
+  inspector();
+  const t = $<HTMLInputElement>('#right [data-field]');
+  if (t) {
+    t.focus();
+    t.select();
+  }
+}
+function smallScreen() {
+  if (!heldLeft) $('#left').hidden = innerWidth < 1170;
+  if (!heldRight) $('#right').hidden = innerWidth <= 1000;
+}
+window.addEventListener('resize', smallScreen);
+new ResizeObserver(() => {
+  if (state) {
+    if (autofit) fit();
+    else position();
+  }
+}).observe(desk);
+
+function command(k: string, el?: HTMLElement) {
+  const ns = chosen(),
+    n = ns[0],
+    id = n?.id,
+    prop = el?.dataset || {};
+  if (k !== 'file') menu.hidden = true;
+  if (view.tool === 'brush' && k !== 'brush' && k !== 'close') setTool('pointer');
+  if (SciStudio?.run(k)) return;
+  if (k === 'pages' || k.startsWith('page')) return Sheets.run(k, el);
+  if (k.startsWith('guide')) return RulerGuides.run(k);
+  if (k === 'arrange') return SciArrange.open();
+  if (k === 'autoLayout') return SciArrange.run('auto');
+  if (
+    ['group', 'ungroup'].includes(k) ||
+    (['duplicate', 'delete'].includes(k) &&
+      ns.length > 1 &&
+      ns.some((o) => SciArrange.isGrouped(current(), o.id)))
+  )
+    return SciArrange.run(k);
+  if (
+    ['save', 'saveAs', 'open', 'export', 'check', 'new'].includes(k) &&
+    document.activeElement instanceof HTMLElement &&
+    document.activeElement.dataset.field
+  )
+    document.activeElement.blur();
+  switch (k) {
+    case 'shapeGroup':
+      Palette.browse(prop.group);
+      break;
+    case 'clearFilter':
+      Palette.browse();
+      break;
+    case 'favorites':
+    case 'recent':
+      Palette.toggle(k);
+      break;
+    case 'libPrev':
+    case 'libNext':
+      Palette.step(k === 'libNext' ? 1 : -1);
+      break;
+    case 'favorite':
+      post('favorite', { type: prop.favorite });
+      break;
+    case 'shapeNotices':
+      show(
+        'shapeNotices',
+        '图形来源',
+        '<p>部分矢量图形由 draw.io 32.7.4 图形库转换，版权归原作者。许可及来源见应用包 Contents/Resources/ShapeNotices.txt。</p>',
+        button('close', '知道了', '', 'primary'),
+      );
+      break;
+    case 'gridSnap':
+      post('gridPrefs', { snap: !state.gridPrefs.snap });
+      break;
+    case 'gridSettings':
+    case 'gridCorner':
+      GridView.toggle(el);
+      break;
+    case 'snap': {
+      const enabled = !state.snapEnabled;
+      setSnapping(enabled);
+      post('snap', { enabled });
+      break;
+    }
+    case 'file':
+      menu.hidden = false;
+      break;
+    case 'left':
+    case 'right': {
+      if (k === 'left') heldLeft = true;
+      else heldRight = true;
+      const side = $('#' + k);
+      side.hidden = !side.hidden;
+      if (innerWidth <= 1000 && !side.hidden) $(k === 'left' ? '#right' : '#left').hidden = true;
+      break;
+    }
+    case 'library':
+    case 'layers':
+      view.slot = k;
+      frame();
+      library();
+      break;
+    case 'props':
+    case 'history':
+      view.panel = k;
+      frame();
+      inspector();
+      break;
+    case 'find':
+      view.slot = 'library';
+      $('#left').hidden = false;
+      frame();
+      library();
+      Palette.browse();
+      $<HTMLInputElement>('#query').focus();
+      break;
+    case 'new':
+      show(
+        'new',
+        '新建图稿',
+        `<label>工程名称<input id="newTitle" maxlength="100" value="未命名图稿"></label><div class="twocol"><label>宽度 · mm<input type="number" step=".1" id="newWidth" value="156"></label><label>高度 · mm<input type="number" step=".1" id="newHeight" value="96"></label></div><div class="row">${([85, 156, 170] as const).map((w) => button('preset', { 85: '单栏 ', 156: '中文稿 ', 170: '双栏 ' }[w] + w + ' mm', '', 'secondary', '', `data-width="${w}"`)).join('')}</div>`,
+        button('sample', '打开采样示例') + button('create', '新建空白画板', 'new', 'primary'),
+      );
+      break;
+    case 'preset':
+      $<HTMLInputElement>('#newWidth').value = prop.width ?? '';
+      break;
+    case 'create':
+    case 'sample':
+      post(
+        'new',
+        k === 'sample'
+          ? { demo: true }
+          : {
+              title: $<HTMLInputElement>('#newTitle').value.trim(),
+              width: $<HTMLInputElement>('#newWidth').valueAsNumber,
+              height: $<HTMLInputElement>('#newHeight').valueAsNumber,
+            },
+      );
+      break;
+    case 'rename':
+    case 'renameNode':
+      show(
+        k,
+        '修改名称',
+        `<input id="name" maxlength="100" value="${esc(k === 'rename' ? current().title : n?.name)}">`,
+        cancel() + button('name', '确定', '', 'primary'),
+      );
+      $<HTMLInputElement>('#name').select();
+      break;
+    case 'name': {
+      const v = $<HTMLInputElement>('#name').value.trim();
+      if (!v) return tip('请输入名称', true);
+      edit(
+        [dialogType === 'rename' ? { op: 'document.rename', title: v } : { op: 'node.rename', id, name: v }],
+        '修改名称',
+      );
+      dlg.close();
+      break;
+    }
+    case 'help':
+      show(
+        'help',
+        '绘图入门',
+        `<p>点击组件插入，或拖到指定位置。双击画布对象编辑属性。采样带修改总数或高亮数后，括线和标注会跟随更新。</p><p>工具栏的“智能对齐”或 ⌘; 可切换吸附。靠近图形边缘、中心或等距位置时出现辅助线和间距。“网格对齐”按选区左上角吸附，点旁边的网格按钮可设置间距或隐藏标尺、网格。两者同时开启时，每个方向优先采用智能对齐。拖动中按住 Option 可暂时自由移动。</p><p>从标尺拖出参考线，双击修改位置，拖出画板删除。Shift 多选后点“排列”或按 ⌘G 编组，⇧⌘G 取消编组。双击组内对象可编辑单个成员。底部可添加画板，保存包含全部画板，导出仅包含当前画板。</p><p>按 L，依次点击输出、输入端口建立连线。拖动已有线段添加折点，选中连线可恢复自动布线。按空格拖动画布。</p>
+ <div class="note">V 选择　H 平移　R 矩形　T 文字　F 公式<br>⌘K 搜索　⌘D 复制　⌘Z 撤销　⇧⌘Z 重做<br>方向键移动 0.1 mm　按住 Shift 移动 1 mm<br>⌘0 适合窗口　⌘S 保存　⇧⌘E 导出</div><p>示例使用合成内容。科研组件中的叠片和公式用于绘图示意。</p>`,
+      );
+      break;
+    case 'save':
+    case 'saveAs':
+    case 'open':
+      post(k);
+      break;
+    case 'copyPaperPrompt':
+      post('copyPaperPrompt', { text: $('#paper-prompt').textContent });
+      break;
+    case 'copy':
+    case 'doctor':
+      post(k);
+      break;
+    case 'redo':
+    case 'undo':
+      if (document.activeElement instanceof HTMLInputElement) {
+        document.execCommand(k);
+        return;
+      }
+      if (state[k]) post(k);
+      break;
+    case 'check':
+    case 'export':
+      post('check', { export: k === 'export' });
+      break;
+    case 'write':
+      if (!validation) return;
+      post('export', {
+        format: $<HTMLSelectElement>('#format').value,
+        ppi: +$<HTMLSelectElement>('#ppi').value,
+        revision: validation.revision,
+        pageId: validation.pageId,
+      });
+      break;
+    case 'locate':
+      dlg.close();
+      if (prop.id) select([prop.id]);
+      fit();
+      break;
+    case 'plugins':
+      plugins();
+      break;
+    case 'remove':
+      post('remove', { key: prop.key });
+      break;
+    case 'install':
+    case 'demoPack':
+    case 'paperDemo':
+      post('install', { demo: k !== 'install', paper: k === 'paperDemo' });
+      break;
+    case 'agent':
+      agents();
+      break;
+    case 'on':
+    case 'off':
+      post('bridge', { enabled: k === 'on' });
+      break;
+    case 'allow':
+    case 'deny':
+      post(k, { client: prop.client, mode: el?.closest('.card')?.querySelector('select')?.value || 'read' });
+      break;
+    case 'approve':
+    case 'reject':
+      post('decide', { client: prop.client, requestId: prop.request, accept: k === 'approve' });
+      break;
+    case 'close':
+      dlg.close();
+      break;
+    case 'pointer':
+    case 'connect':
+    case 'hand':
+      setTool(k);
+      break;
+    case 'text':
+    case 'shape':
+    case 'strip':
+    case 'math':
+      insert('core.' + k);
+      break;
+    case 'lockParams':
+    case 'lockStyle': {
+      if (!n || n.from) return;
+      const a = k === 'lockStyle' ? 'style' : 'params';
+      edit([{ op: 'lock.patch', id, patch: { [a]: !n.locks[a] } }], '修改对象锁');
+      break;
+    }
+    case 'delete':
+      if (n)
+        edit(
+          ns
+            .filter((v): boolean => !!v.from)
+            .concat(ns.filter((v) => !v.from))
+            .map((v) => ({ op: 'object.delete', id: v.id })),
+          '删除对象',
+        );
+      break;
+    case 'duplicate': {
+      const ops = graphics('gesture.duplicate', ns, current().edges);
+      if (ops.length) edit(ops, '复制对象');
+      break;
+    }
+    case 'alignX':
+    case 'alignY': {
+      const ops = graphics('gesture.align', ns, k);
+      if (ops.length) edit(ops, '对齐对象');
+      break;
+    }
+    case 'route':
+      edit([{ op: 'edge.setWaypoints', id, points: [] }], '恢复自动布线');
+      break;
+    case 'bend':
+      edit(graphics('gesture.bend', current(), n), '添加折点');
+      break;
+    case 'fit':
+      fit();
+      break;
+    case 'plus':
+    case 'minus':
+    case 'actual':
+      zoom(k);
+      break;
+  }
+}
+document.addEventListener('click', (e) => {
+  if (!(e.target instanceof Element)) return;
+  const el = e.target.closest<HTMLElement>('[data-action],[data-tile],[data-select],[data-color]');
+  if (!el) return;
+  const v = el.dataset;
+  if (v.tile) {
+    if (e.detail > 1) return;
+    view.panel = 'props';
+    insert(v.tile);
+    return;
+  }
+  if (v.select) {
+    if (e.shiftKey) select(SciArrange.toggle(current(), state.selected, v.select));
+    else post('select', { ids: [v.select] });
+    return;
+  }
+  if (v.color && v.key) {
+    edit([{ op: 'style.patch', id: state.selected[0], patch: { [v.key]: v.color } }], '更改配色');
+    return;
+  }
+  if (v.action) command(v.action, el);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  if (e.key === 'Escape') {
+    if (!$('#grid-popover').hidden) {
+      GridView.close();
+      desk.focus();
+      return;
+    }
+    if (dlg.open) {
+      dlg.close();
+      return;
+    }
+    if (t instanceof HTMLInputElement && t.id === 'query' && t.value) {
+      e.preventDefault();
+      t.value = '';
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    if (t instanceof HTMLInputElement) {
+      inspector();
+      desk.focus();
+      draw();
+      return;
+    }
+    menu.hidden = true;
+    drop(true);
+    setTool('pointer');
+    return;
+  }
+  if (dlg.open) {
+    if (e.key === 'Enter' && t.tagName === 'INPUT')
+      dlg.querySelector<HTMLButtonElement>('button.primary')?.click();
+    return;
+  }
+  if (t instanceof HTMLSelectElement) return;
+  if (t instanceof HTMLInputElement) {
+    if (e.key === 'Enter') t.blur();
+    return;
+  }
+  if (state && e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'g') {
+    e.preventDefault();
+    command(e.shiftKey ? 'ungroup' : 'group');
+    return;
+  }
+  if (e.metaKey || e.altKey || e.ctrlKey || !state) return;
+  if (e.key === ' ' && t.tagName !== 'BUTTON') {
+    e.preventDefault();
+    view.space = true;
+    desk.classList.add('hand');
+    return;
+  }
+  if (e.key === 'Enter' && chosen().length === 1 && t.tagName !== 'BUTTON') {
+    focusInspector();
+    return;
+  }
+  const action = {
+    v: 'pointer',
+    h: 'hand',
+    r: 'shape',
+    b: 'brush',
+    f: 'math',
+    t: 'text',
+    l: 'connect',
+    Backspace: 'delete',
+    Delete: 'delete',
+  }[e.key];
+  if (action) {
+    e.preventDefault();
+    command(action);
+    return;
+  }
+  if (e.key.startsWith('Arrow')) {
+    e.preventDefault();
+    const ops = graphics('gesture.nudge', current(), state.selected, e.key, e.shiftKey);
+    if (ops.length) edit(SciArrange.move(current(), state.selected, ops), '微调位置');
+  }
+});
+document.addEventListener('keyup', (e) => {
+  if (e.key === ' ') {
+    view.space = false;
+    desk.classList.toggle('hand', view.tool === 'hand');
+  }
+});
+function setShapePrefs(data: ShapePreferences) {
+  if (!state) return;
+  state.shapePrefs = data;
+  Palette.render();
+}
+
+function applySnapshot(type: SnapshotEvent, data: EditorSnapshot) {
+  if (type === 'reset' || type === 'installed' || data.stencilDelta) scene.invalidate();
+  if (data.stencilDelta) {
+    graphics('ShapeLibrary.sync', data.stencilDelta);
+    delete data.stencilDelta;
+  }
+  const reset = type === 'reset' || !state || state.activePage !== data.activePage,
+    old = state;
+  installSnapshot(data);
+  if (type === 'tick' && old) {
+    frame({ statusOnly: true });
+    if (
+      dlg.open &&
+      dialogType === 'agent' &&
+      (old.access.length !== state.access.length || old.proposals.length !== state.proposals.length)
+    )
+      agents();
+    return;
+  }
+  if (reset) {
+    focusMember = null;
+    RulerGuides.cancel();
+    endTile();
+    if (view.drag) drop(true);
+    dlg.close();
+    menu.hidden = true;
+    view.tool = 'pointer';
+    from = null;
+    view.drag = null;
+    view.panel = 'props';
+    smallScreen();
+    setTool('pointer', false);
+  }
+  if (type === 'installed') {
+    dlg.close();
+    view.slot = 'library';
+    Palette.browse();
+    $('#left').hidden = false;
+  }
+  if (old && !reset && old.selected.join() !== state.selected.join()) $('#right section').scrollTop = 0;
+  if (
+    old &&
+    !reset &&
+    old.doc.revision !== current().revision &&
+    old.doc.documentId === current().documentId &&
+    old.doc.nodes.length < current().nodes.length &&
+    innerWidth <= 1000
+  )
+    $('#left').hidden = true;
+  frame();
+  library();
+  inspector();
+  if (
+    reset ||
+    (autofit &&
+      (old.doc.boards[0].widthMm !== paper().widthMm || old.doc.boards[0].heightMm !== paper().heightMm))
+  )
+    fit();
+  else if (!view.drag || !view.drag.moved) {
+    position();
+    draw();
+  }
+  if (reset)
+    requestAnimationFrame(() =>
+      $('.page-list [aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }),
+    );
+  if (focusMember && state.selected.length === 1 && state.selected[0] === focusMember) {
+    focusMember = null;
+    focusInspector();
+  }
+  if (type === 'pair' && !dlg.open) agents();
+  else if (dlg.open && dialogType === 'agent') agents();
+  else if (dlg.open && dialogType === 'plugins') plugins();
+}
+
+export const surface = { command, checks, tip, setGridPrefs, setSnapping, setShapePrefs, applySnapshot };

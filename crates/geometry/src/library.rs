@@ -540,7 +540,7 @@ pub fn parts(n: &V) -> Result<V> {
 fn packed_rows_preserve_all_original_bytes_and_order() {
     let mut original = [
         (include_str!("../../../packages/shapes/common.json"), false),
-        (include_str!("../../../Web/shape-data.js"), true),
+        (include_str!("../../../packages/shapes/diagram.json"), true),
     ]
     .into_iter()
     .flat_map(|(source, diagram)| {

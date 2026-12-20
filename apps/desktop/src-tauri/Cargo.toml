@@ -35,6 +35,9 @@ serde_json = {version = "1", features = ["float_roundtrip"]}
 serde = {version = "1", features = ["derive"]}
 uuid = {version = "1",features=["v4"]}
 
+[dev-dependencies]
+scidraw-archive = { path = "../../../crates/archive" }
+
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

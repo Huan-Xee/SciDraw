@@ -202,3 +202,15 @@ pub fn render(scene: &Value, format: &str, ppi: u64) -> std::result::Result<Vec<
         })
         .map_err(|e| e.describe())
 }
+
+/// Developer-only full-palette audit. Exercise SVG and measure contrast on
+/// the same white Quartz surface used by the PNG renderer, without encoding.
+#[cfg(feature = "palette-audit")]
+pub fn palette_metrics(scene: &Value) -> std::result::Result<(u8, f64), String> {
+    Scene::new(scene)
+        .and_then(|s| {
+            s.svg()?;
+            s.contrast()
+        })
+        .map_err(|e| e.describe())
+}

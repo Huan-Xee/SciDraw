@@ -6,9 +6,9 @@ const { join } = require('node:path');
 const { randomUUID } = require('node:crypto');
 const vm = require('node:vm');
 const read = (file) => readFileSync(join(__dirname, '..', file), 'utf8');
-const ctx = vm.createContext({ nativeID: randomUUID, nativeCheck: () => '[]', nativeJournal: () => true });
-for (const name of ['geometry', 'common-shapes', 'shape-data', 'library', 'document']) {
-  vm.runInContext(read('Web/' + name + '.js'), ctx, { filename: name + '.js' });
+const ctx = vm.createContext({ DiagramShapes: JSON.parse(read('packages/shapes/diagram.json')), nativeID: randomUUID, nativeCheck: () => '[]', nativeJournal: () => true });
+for (const name of ['geometry', 'common-shapes', 'library', 'document']) {
+  vm.runInContext(read('Tests/reference/' + name + '.js'), ctx, { filename: name + '.js' });
 }
 const {
   G,

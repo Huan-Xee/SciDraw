@@ -96,10 +96,10 @@ SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
 本机 Unix 域套接字置于当前用户专用的 0700 目录。启动时生成短期密钥，权限为 0600，停止后移除。系统提供同用户校验、对端进程标识和可执行文件路径。桥接仅接受同目录的 scidraw。每次请求使用新随机挑战，消息经 HMAC-SHA256 验证。进程标识、启动时间和本次桥接实例共同区分客户端。应用独立检查每个会话的权限、版本与操作范围。本方案面向本机开发验证，尚未加入代码签名身份验证，不能防御已完全控制当前系统账户的其他软件。未启动 TCP 服务。
 
 ~~~sh
-swift build --product scidraw
-swift test --filter BridgeTests
+cargo test --locked -p scidraw-bridge -p scidraw-cli
+cargo run --locked -p scidraw-cli -- schema change --json
 ~~~
 
-BridgeTests 使用隔离实例启动实际 CLI 和两个 MCP 子进程，验证同父与独立客户端身份、未启动及停止后的拒绝、工具发现、协议错误与第 7 章 Schema 样例。参数模式由 BridgeContract.swift 生成。更新后运行 scidraw schema change --json 同步到 packages/contracts/change.schema.json。测试会检查模式是否漂移。
+[命令行测试](../apps/cli/tests/bridge.rs)使用隔离实例启动实际 CLI 和独立的 MCP 子进程，验证客户端身份、未启动及停止后的拒绝、工具发现和协议错误。[协议测试](../crates/bridge/tests/contract.rs)核对第 7 章样例和工具声明。Rust [协议模块](../crates/bridge/src/contract.rs)在编译时读取 [change.schema.json](../packages/contracts/change.schema.json)。修改该文件后，可用上方第二条命令查看编译后的请求格式。
 
-[GUI 接力客户端](../Tests/client.py) 需要同步运行调试版测试窗口。双方设置相同的 SCIDRAW_BRIDGE_INSTANCE，仅允许 1 至 24 位英文、数字和横线。仅使用新建的测试目录与合成图。调试进程启动客户端，依次交换 cli-ok、gui-undo、mcp-ready、mcp-go、mcp-ok、gui-move、done 信号。窗口最小化后才发出 mcp-go，客户端随后提交第二次改动，失败写 client-failed。client.json 记录各次调用的墙钟耗时、修订、检查与结论。单次接力读数不能代替第 14 章的性能基准。
+在 Mac 图形会话中运行 [`./Scripts/test.sh`](../Scripts/test.sh) 时，[调试版测试窗口](../apps/desktop/src-tauri/src/qa.rs)自动启动 [GUI 接力客户端](../Tests/client.py)。双方设置相同的 SCIDRAW_BRIDGE_INSTANCE，仅允许 1 至 24 位英文、数字和横线。仅使用新建的测试目录与合成图。调试进程启动客户端，依次交换 cli-ok、gui-undo、mcp-ready、mcp-go、mcp-ok、gui-move、done 信号。窗口最小化后才发出 mcp-go，客户端随后提交第二次改动，失败写 client-failed。client.json 记录各次调用的墙钟耗时、修订、检查与结论。单次接力读数不能代替第 14 章的性能基准。

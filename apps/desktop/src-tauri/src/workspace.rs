@@ -355,6 +355,209 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn pack_versions_are_independent_and_collisions_do_not_change_the_registry() -> Res<()> {
+        let dir = Scratch::new();
+        let mut work = Workspace::new(&dir.0)?;
+        let original = Workspace::inspect(GEO)?;
+        let key = original["key"].as_str().unwrap();
+        let parts = &original["contributes"][0]["definition"]["parts"];
+        assert!(work.packs.is_empty());
+        assert_eq!(parts.as_array().unwrap().len(), 4);
+        assert_eq!(parts[0]["w"], 17.5);
+        assert_eq!(parts[0]["sw"], 0.3);
+        assert_eq!(parts[1]["fill"], "#B9CCD6");
+        let mut files = scidraw_archive::unpack(GEO)?;
+        work.install(GEO)?;
+        work.install(&scidraw_archive::pack(&files)?)?;
+        assert_eq!(work.packs.len(), 1);
+
+        let mut manifest = scidraw_archive::object(&files["manifest.json"])?;
+        manifest["name"] = json!("修改后的示例");
+        files.insert(
+            "manifest.json".into(),
+            serde_json::to_vec(&manifest).unwrap(),
+        );
+        assert!(work.install(&scidraw_archive::pack(&files)?).is_err());
+        assert_eq!(work.packs, std::slice::from_ref(&original));
+
+        manifest["version"] = json!("1.0.1");
+        files.insert(
+            "manifest.json".into(),
+            serde_json::to_vec(&manifest).unwrap(),
+        );
+        work.install(&scidraw_archive::pack(&files)?)?;
+        assert!(work.remove("../x").is_err());
+        drop(work);
+        let mut restarted = Workspace::new(&dir.0)?;
+        assert_eq!(restarted.packs.len(), 2);
+        assert_eq!(restarted.packs[0], original);
+        restarted.remove(key)?;
+        let next = "org.example.geology@1.0.1";
+        assert_eq!(restarted.packs[0]["key"], next);
+        restarted.install(GEO)?;
+        restarted.remove(next)?;
+        assert_eq!(restarted.packs, std::slice::from_ref(&original));
+        restarted.remove(key)?;
+        assert!(restarted.packs.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn template_survives_removal_and_becomes_editable_after_reinstall() -> Res<()> {
+        let dir = Scratch::new();
+        let mut work = Workspace::new(&dir.0)?;
+        work.install(GEO)?;
+        work.blank(json!({"action":"new","title":"地层与采样区间","width":156,"height":48}))?;
+        work.call(json!({"action":"edit","revision":0,"ops":[
+            {"op":"template.insert","type":"org.example.geology@1.0.0/sampling"}
+        ]}))?;
+        let doc = work.doc();
+        let strip = &doc["nodes"][1]["id"];
+        let original = work.call(json!({"action":"scene"}))?;
+        let verify_cells = |scene: &Value, dark: usize| {
+            let cells: Vec<_> = scene["parts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|part| &part["id"] == strip)
+                .collect();
+            assert_eq!(cells.len(), 25);
+            assert_eq!(cells[0]["w"], 2.7);
+            assert!(cells[..25 - dark].iter().all(|p| p["fill"] != "#215B9C"));
+            assert!(cells[25 - dark..].iter().all(|p| p["fill"] == "#215B9C"));
+        };
+        verify_cells(&original, 12);
+        assert_eq!(original["parts"][0]["d"], "M 34 24 L 56 24");
+        let path = dir.0.join("geology.scidraw");
+        work.save(&path)?;
+        work.remove("org.example.geology@1.0.0")?;
+        drop(work);
+
+        let mut work = Workspace::new(&dir.0)?;
+        work.open(&path)?;
+        assert_eq!(work.doc(), doc);
+        assert_eq!(work.call(json!({"action":"scene"}))?, original);
+        let svg = dir.0.join("geology.svg");
+        work.export(&svg, "svg", 600, work.revision())?;
+        assert!(fs::read_to_string(svg).unwrap().contains("#B9CCD6"));
+        let edit = |work: &mut Workspace, op: Value| {
+            work.call(json!({"action":"edit","revision":work.revision(),"ops":[op]}))
+        };
+        let change = json!({"op":"node.setParams","id":strip,"patch":{"highlight":10}});
+        assert!(edit(&mut work, change.clone())
+            .unwrap_err()
+            .contains("插件"));
+        assert!(!work.dirty);
+        edit(
+            &mut work,
+            json!({"op":"node.create","type":"core.text","params":{"text":"注释"},"atMm":[65,5]}),
+        )?;
+        work.call(json!({"action":"undo"}))?;
+        assert_eq!(work.call(json!({"action":"scene"}))?, original);
+
+        work.install(GEO)?;
+        edit(&mut work, change)?;
+        verify_cells(&work.call(json!({"action":"scene"}))?, 10);
+        let committed = work.doc();
+        assert!(edit(
+            &mut work,
+            json!({"op":"node.setParams","id":strip,"patch":{"count":8}})
+        )
+        .is_err());
+        assert_eq!(work.doc(), committed);
+        work.call(json!({"action":"undo"}))?;
+        assert_eq!(work.call(json!({"action":"scene"}))?, original);
+        Ok(())
+    }
+
+    fn authorize_preview(work: &mut Workspace) -> Res<Value> {
+        work.call(json!({"action":"bridge","enabled":true}))?;
+        let context = json!({"action":"remote","tool":"context","client":"test","args":{}});
+        assert_eq!(work.call(context.clone())?["code"], "PAIRING_REQUIRED");
+        work.call(json!({"action":"allow","client":"test","mode":"preview"}))?;
+        let grant = work.call(context)?;
+        assert_eq!(grant["permission"], "preview");
+        Ok(grant)
+    }
+
+    #[test]
+    fn approved_branch_preview_saves_and_reopens_with_its_connections() -> Res<()> {
+        let dir = Scratch::new();
+        let mut work = Workspace::new(&dir.0)?;
+        work.blank(json!({"action":"new","title":"工况预测示意图"}))?;
+        let context = authorize_preview(&mut work)?;
+        let mut request = scidraw_archive::object(&storage::read(&sample("branch-preview.json"))?)?;
+        request["documentId"] = context["documentId"].clone();
+        request["baseRevision"] = context["revision"].clone();
+        request["scope"]["boardId"] = context["board"]["id"].clone();
+        request["scope"]["selectionVersion"] = context["selectionVersion"].clone();
+        let pending =
+            work.call(json!({"action":"remote","client":"test","tool":"change","args":request}))?;
+        assert_eq!(pending["status"], "pending", "{pending}");
+        assert_eq!(work.revision(), 0);
+        assert!(!work.dirty);
+        assert!(work.recovery()?.is_none());
+        let approved = work.call(json!({"action":"decide","client":"test","requestId":request["requestId"],"accept":true}))?;
+        assert_eq!(approved["status"], "committed");
+        let branch = work.doc();
+        assert_eq!(branch["nodes"].as_array().unwrap().len(), 5);
+        assert_eq!(branch["edges"].as_array().unwrap().len(), 5);
+        let path = dir.0.join("branch.scidraw");
+        work.save(&path)?;
+        drop(work);
+        let mut reopened = Workspace::new(&dir.0)?;
+        reopened.open(&path)?;
+        assert_eq!(reopened.doc(), branch);
+        Ok(())
+    }
+
+    #[test]
+    fn recovery_after_disk_conflict_excludes_unapproved_edits_and_grants() -> Res<()> {
+        let dir = Scratch::new();
+        let mut work = Workspace::new(&dir.0)?;
+        let path = dir.0.join("conflict.scidraw");
+        work.blank(json!({"action":"new"}))?;
+        work.save(&path)?;
+        work.call(json!({"action":"edit","revision":0,"ops":[{"op":"node.create","type":"core.strip","atMm":[30,40]}]}))?;
+        work.save(&path)?;
+        work.open(&path)?;
+        assert_eq!(work.revision(), 1);
+        let id = work.doc()["nodes"][0]["id"].clone();
+        let highlight = |n| json!({"op":"node.setParams","id":id,"patch":{"highlight":n}});
+        work.call(json!({"action":"edit","revision":1,"ops":[highlight(10)]}))?;
+        work.call(json!({"action":"select","ids":[id]}))?;
+        let mut committed = work.doc();
+        let grant = authorize_preview(&mut work)?;
+        let pending = work.call(json!({"action":"remote","client":"test","tool":"change","args":{
+            "apiVersion":1,"requestId":"unconfirmed","mode":"preview","scope":grant["scope"],
+            "documentId":grant["documentId"],"baseRevision":grant["revision"],"ops":[highlight(9)]
+        }}))?;
+        assert_eq!(pending["status"], "pending", "{pending}");
+        assert_eq!(work.recovery()?.as_ref(), Some(&committed));
+        let other = storage::read(&sample("minimal.scidraw"))?;
+        fs::write(&path, &other).unwrap();
+        assert!(work.save(&path).is_err());
+        assert!(work.dirty);
+        assert_eq!(storage::read(&path)?, other);
+        drop(work);
+        let mut restarted = Workspace::new(&dir.0)?;
+        let (draft, warning) = restarted.startup_draft()?;
+        assert!(warning.is_none());
+        restarted.recover(draft.unwrap())?;
+        let state = restarted.state()?;
+        assert!(restarted.dirty && restarted.location.is_none());
+        assert_eq!(state["enabled"], false);
+        for field in ["access", "pending", "proposals"] {
+            assert_eq!(state[field], json!([]));
+        }
+        assert_ne!(state["doc"]["documentId"], committed["documentId"]);
+        committed["documentId"] = state["doc"]["documentId"].clone();
+        assert_eq!(restarted.doc(), committed);
+        assert_eq!(storage::read(&path)?, other);
+        Ok(())
+    }
+
+    #[test]
     fn restart_does_not_overwrite_legacy_checkpoint() -> Res<()> {
         let dir = Scratch::new();
         let mut work = Workspace::new(&dir.0)?;

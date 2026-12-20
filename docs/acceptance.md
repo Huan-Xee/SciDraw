@@ -1,4 +1,39 @@
-# SciDraw 1.0.0 · 本机发行验收
+# SciDraw 1.0.0 · 构建 13 验收
+
+2026-12-20 在 Apple Silicon Mac 完成。应用共 21,888,880 字节（21.89 MB），压缩镜像 16,788,431 字节（16.79 MB）。[构建与安装日志](verification/build13/build.log)记录镜像校验和冷启动。从只读镜像取出应用，核对全部文件、签名和示例画板标题。使用本机临时签名，未公证。
+
+### 迁移和兼容性
+
+- 从 Git 提交候选文件提取干净副本，运行 `./Scripts/test.sh`。严格 TypeScript、格式检查、Clippy 和 165 项 Rust 测试通过。另有 5 项桌面前端测试、80 项 Node 测试和 21 项 WASM 对齐与网格测试。以发布模式复测文档、桌面、画布、渲染、插件和存储共 135 项。[回归日志](verification/build13/regression.log)
+- 独立窗口覆盖日常编辑、CLI/MCP 接力、多画板、科研排版和组合图。每轮均保存重开并导出三种文件。与迁移前同机跑出的五组结果相比，SVG 和 PNG 逐字节一致。PDF 按 144 ppi 渲染的像素均一致，文本和位置也一致，两个场景没有可提取文字。[逐项对照及文件摘要](verification/build13/outputs.json)
+- 旧版 19 项单测按功能迁入 Rust 现有和新增测试。[迁移范围](migration.md)涵盖协议、渲染、存储与插件。三份图标资源与原件逐字节一致，12,751 个矢量图形均通过[白底审计](verification/build13/palette.json)。独立开发工具通过 3 项单测及 1 项 WebKit 集成测试，侧栏导出使用合成数据验证。[工具测试](verification/build13/tools.log)
+
+### 选区更新与 GPU 评估
+
+[基准](verification/build13/benchmark.log)使用同一份发布模式 WASM、300 个图形和 285 条连线，预热 5 帧、采样 60 帧。这里统计调用、投影、计算与序列化，未测屏幕帧率。
+
+| 操作 | 中位耗时 | P95 | 最后一帧返回数据 |
+| --- | ---: | ---: | ---: |
+| 单选时完整重绘 | 2.436 ms | 2.533 ms | 245,572 B |
+| 单选时增量更新 | 0.016 ms | 0.026 ms | 985 B |
+| 拖动增量预览 | 0.402 ms | 0.444 ms | 1,482 B |
+
+[DOM 回归](../Tests/scene-wasm.test.cjs)对照完整 SVG、选区边界与节点身份，覆盖缩放、端口、手工折点、锁定和预览失效。实窗测试同时核对选中采样带后原图元仍在。
+
+[独立 Metal 探针](../Scripts/metal-probe.rs)在 Apple M5 上离屏画 300 个矩形与 285 条连线。2560 × 1600 的 BGRA8 共享纹理占 16,646,144 B，另需 16,384,000 B 的全帧读回缓冲，读回中位耗时 1.714 ms。该探针不含文字、真实路径、WebKit 合成和显示，不能与上表直接比较。此版保留 SVG 增量绘制，避免加入逐帧回读的额外开销。[测量结果](verification/build13/metal.log)
+
+在 macOS 上从仓库根目录复测，可执行以下命令。Metal 探针独立于正式应用。
+
+~~~sh
+./Scripts/test.sh
+node --experimental-strip-types Scripts/benchmark-canvas.cjs
+cargo test --release --locked -p scidraw-document -p scidraw-desktop -p scidraw-canvas -p scidraw-rendering -p scidraw-packages -p scidraw-storage
+out=$(mktemp -d)
+rustc --edition 2021 -O Scripts/metal-probe.rs -o "$out/probe"
+"$out/probe"
+~~~
+
+## 历史记录 · SciDraw 1.0.0 构建 12
 
 2026-12-20 在 Apple Silicon Mac 上完成构建 12。应用文件合计 21,921,728 字节（21.92 MB），本地构建的安装镜像 16,825,665 字节（16.83 MB）。[构建记录](verification/v10/build.log) · [镜像校验](verification/v10/package.log) · [安装测试](verification/v10/smoke.log)
 
@@ -145,13 +180,13 @@
 
 自动化操作在调试窗口中派发指针事件，使用独立的工作区、剪贴板和通信实例。发布版另外验证启动与菜单。尚未逐一验证系统文件面板的手动选择、真实触控板手势、所有第三方插件、其他系统或字体环境。对比结果限于上述图稿与设备。
 
-### 复现本轮构建和验收
+### 构建与复验
 
-在项目根目录运行，需先安装 wasm32-unknown-unknown 目标并缓存依赖。默认测试流程无需旧版 Swift 测试，本轮额外启用对照。
+在仓库根目录运行以下命令，需先安装 `wasm32-unknown-unknown` 目标并缓存依赖。最后一项独立校验需要 Python 的 jsonschema。构建 6 当时还额外执行了旧版 Swift 对照，现有回归用例见[迁移记录](migration.md#回归覆盖)。
 
 ~~~sh
 CARGO_NET_OFFLINE=true ./Scripts/build.sh
-CARGO_NET_OFFLINE=true SCIDRAW_LEGACY_TESTS=1 ./Scripts/test.sh
+CARGO_NET_OFFLINE=true ./Scripts/test.sh
 codesign --verify --deep --strict dist/SciDraw.app
 python3 packages/contracts/verify_storage.py docs/verification/rust/*.scidraw
 ~~~
@@ -224,7 +259,7 @@ python3 packages/contracts/verify_storage.py docs/verification/rust/*.scidraw
 
 ## 复跑和证据
 
-- 运行 `./Scripts/test-swift.sh` 复核历史工作台。[新版对照记录](verification/test.log)覆盖 19 项 Swift 和 48 项 Node 测试。
+- [当时的测试脚本](https://github.com/Huan-Xee/SciDraw/blob/bc0139cd15a8f5699f50f010e4b3db6db3b12861/Scripts/test-swift.sh)用于复核旧工作台。[历史对照记录](verification/test.log)覆盖 19 项 Swift 和 48 项 Node 测试。
 - [窗口测试](verification/gui.json) 在调试版 AppKit 窗口中加载 WKWebView，向真实控件派发选择、修改、撤销和拖动事件。截取 [1440 × 900](verification/gui-1440.png)、[1280 × 800](verification/gui-1280.png) 和 [900 × 620](verification/gui-900.png) 三种工作台，按色块像素校验画板确实入镜。截图只包含窗口内容区。
 - [外部进程记录](verification/client.json) 来自独立 [Python 协议测试客户端](../Tests/client.py)。它启动随附 CLI 和长连接 MCP stdio 进程。调试驱动只对本次合成工作区里核对过进程来源的两个请求做自动授权。发布包没有这一入口。这里未使用实际大模型对话。
 - [插件和存储附加检查](verification/extras.json) 共 21 个断言。第 7.6 节审批通过进程内桥接接口回放，插件读写使用真实的独立安装目录。工程和插件 Schema 接受 11 个合法样例，拒绝 37 个反例。[命令和错误 Schema](verification/protocol.log) 另验 3 个正例、11 个反例。

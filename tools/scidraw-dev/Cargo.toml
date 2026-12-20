@@ -1,0 +1,33 @@
+[package]
+name = "scidraw-dev"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# The application never links or builds these macOS-only developer tools.
+[workspace]
+
+[dependencies]
+scidraw-geometry = { path = "../../crates/geometry" }
+scidraw-rendering = { path = "../../crates/rendering", features = ["palette-audit"] }
+serde_json = "1"
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std", "NSString", "NSData", "NSURL", "NSURLRequest", "NSDictionary"
+] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std", "NSApplication", "NSResponder", "NSView", "NSImageRep", "NSBitmapImageRep",
+    "objc2-core-graphics"
+] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+    "std", "CGBitmapContext", "CGColorSpace", "CGColor", "CGContext", "CGGradient",
+    "CGPath", "CGImage"
+] }
+objc2-web-kit = { version = "0.3", default-features = false, features = [
+    "std", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataStore",
+    "WKUserContentController", "WKScriptMessage", "WKScriptMessageHandler",
+    "WKFrameInfo", "WKNavigationDelegate", "WKNavigationAction", "WKNavigation",
+    "block2", "objc2-app-kit", "objc2-core-foundation"
+] }

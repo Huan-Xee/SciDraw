@@ -1,0 +1,6 @@
+Node v26.4.0 + WASM  300 图元  285 条边  智能吸附  预热 5 帧  采样 60 帧
+计时包含桥接、序列化和图形计算，不包含浏览器排版及绘制。
+gesture.preview  中位 2.532 ms  P95 2.811 ms  末帧 JSON 245704 B
+gesture.patch  中位 0.402 ms  P95 0.444 ms  末帧 JSON 1482 B
+art.draw  单节点选区  中位 2.436 ms  P95 2.533 ms  末帧 JSON 245572 B
+art.selection  单节点选区  中位 0.016 ms  P95 0.026 ms  末帧 JSON 985 B

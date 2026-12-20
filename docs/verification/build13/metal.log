@@ -1,0 +1,13 @@
+Apple M5 BGRA8 shared offscreen, 300 blocks, 285 links, warmup=10 samples=60
+1280x800 allocated=4325376 B CPU readback buffer=4096000 B verified=585+background
+  encode + submit + wait: median=0.603 ms p95=1.018 ms
+  GPU interval: median=0.109 ms p95=0.796 ms
+  getBytes: median=1.144 ms p95=1.210 ms
+2560x1600 allocated=16646144 B CPU readback buffer=16384000 B verified=585+background
+  encode + submit + wait: median=0.491 ms p95=0.786 ms
+  GPU interval: median=0.151 ms p95=0.446 ms
+  getBytes: median=1.714 ms p95=3.044 ms
+3840x2160 allocated=33947648 B CPU readback buffer=33177600 B verified=585+background
+  encode + submit + wait: median=0.684 ms p95=1.170 ms
+  GPU interval: median=0.294 ms p95=0.993 ms
+  getBytes: median=2.798 ms p95=3.731 ms

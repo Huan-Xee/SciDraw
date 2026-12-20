@@ -17,23 +17,9 @@ fn main() -> io::Result<()> {
     let mut index = 0;
     for name in ["common", "diagram"] {
         let mut metadata = Vec::new();
-        // The legacy WebKit harness and the Rust packer share the same
-        // generated JSON lines. Never execute JavaScript in a build script.
-        let path = if name == "diagram" {
-            "../../Web/shape-data.js"
-        } else {
-            "../../packages/shapes/common.json"
-        };
+        let path = format!("../../packages/shapes/{name}.json");
         println!("cargo:rerun-if-changed={path}");
         let source = fs::read_to_string(path)?;
-        let source = if name == "diagram" {
-            source
-                .split_once("const DiagramShapes=")
-                .and_then(|(_, data)| data.trim().strip_suffix(';'))
-                .expect("invalid shape-data wrapper")
-        } else {
-            &source
-        };
         let mut file = BufWriter::new(fs::File::create(out.join(format!("{name}.pack")))?);
         for row in source.lines().map(str::trim) {
             if matches!(row, "[" | "]" | "") {

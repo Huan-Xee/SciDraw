@@ -1,4 +1,4 @@
-"""Run only the trusted specimen in Web/paper-prompt.js, never user-supplied prompts."""
+"""Run only the trusted specimen in apps/desktop/src/editor/paper-prompt.txt, never user-supplied prompts."""
 
 import argparse
 from hashlib import sha256
@@ -13,7 +13,7 @@ from xml.etree import ElementTree
 from zipfile import ZipFile, ZIP_STORED
 
 ROOT = Path(__file__).resolve().parents[1]
-PROMPT = ROOT / "Web" / "paper-prompt.js"
+PROMPT = ROOT / "apps/desktop/src/editor/paper-prompt.txt"
 EXAMPLE = ROOT / "resources" / "examples" / "paper-demo.scidrawpack"
 
 
@@ -23,13 +23,7 @@ def check(condition, message):
 
 
 def generate():
-    source = PROMPT.read_text(encoding="utf-8")
-    # Compare the extracted text to the actual runtime string including non-ASCII labels.
-    result = subprocess.run(
-        ["node", "-e", source + "\nprocess.stdout.write(PaperPrompt)"],
-        check=True, stdout=subprocess.PIPE, timeout=10
-    )
-    prompt = result.stdout.decode("utf-8")
+    prompt = PROMPT.read_text(encoding="utf-8")
     scripts = re.findall(
         r"^# SCIDRAW_EXAMPLE_BEGIN\n(.+?)^# SCIDRAW_EXAMPLE_END$", prompt, re.M | re.S
     )

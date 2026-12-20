@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build a self-contained macOS distribution. The original Swift .app stays intact.
+# Build a self-contained macOS distribution.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if ! command -v cargo >/dev/null; then source "$HOME/.cargo/env"; fi
@@ -23,7 +23,7 @@ plutil -replace CFBundleIdentifier -string "$(plutil -extract identifier raw "$c
 plutil -replace CFBundleExecutable -string scidraw-desktop "$plist"
 plutil -replace CFBundleDisplayName -string "SciDraw" "$plist"
 plutil -replace CFBundleShortVersionString -string "$(plutil -extract version raw "$config")" "$plist"
-plutil -replace CFBundleVersion -string 12 "$plist"
+plutil -replace CFBundleVersion -string 13 "$plist"
 plutil -lint "$plist"
 codesign --force --sign - --timestamp=none "$contents/MacOS/scidraw"
 codesign --force --sign - --timestamp=none "$app"

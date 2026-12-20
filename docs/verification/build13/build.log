@@ -1,0 +1,51 @@
+
+> @scidraw/desktop@1.0.0 build
+> npm run typecheck && node scripts/prepare-canvas.mjs && vite build
+
+
+> @scidraw/desktop@1.0.0 typecheck
+> tsc --noEmit
+
+    Finished `release` profile [optimized] target(s) in 3.82s
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 64 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.41 kB │ gzip:  0.30 kB
+dist/assets/index-BhXEnDBO.css        31.01 kB │ gzip:  7.63 kB
+dist/assets/interaction-BN67Zkt-.js  112.58 kB │ gzip: 45.62 kB
+dist/assets/index-ZgvyBNPc.js        238.10 kB │ gzip: 74.92 kB
+✓ built in 486ms
+    Finished `release` profile [optimized] target(s) in 1m 12s
+[test]/release/SciDraw.app/Contents/Info.plist: OK
+[test]/release/SciDraw.app/Contents/MacOS/scidraw: replacing existing signature
+[test]/release/SciDraw.app: replacing existing signature
+完成构建  [test]/release/SciDraw.app
+应用文件合计  21.89 MB (20.87 MiB)
+created: [temporary] WARNING: 'hdiutil create -volname -format ...' is deprecated. Please use 'diskutil image create from/blank --volumeName --format ...' instead.
+
+正在检查“Protective Master Boot Record（MBR：0）”的校验和…
+Protective Master Boot Record（MBR：0）：已验证CRC32 $3B2F774C
+正在检查“GPT Header（Primary GPT Header：1）”的校验和…
+    GPT Header（Primary GPT Header：1）：已验证CRC32 $74911168
+正在检查“GPT Partition Data（Primary GPT Table：2）”的校验和…
+GPT Partition Data（Primary GPT Table：已验证CRC32 $1B6A128D
+正在检查“（Apple_Free：3）”的校验和…
+                      （Apple_Free：3）：已验证CRC32 $00000000
+正在检查“disk image（Apple_HFS：4）”的校验和…
+             disk image（Apple_HFS：4）：已验证CRC32 $EDC97691
+正在检查“（Apple_Free：5）”的校验和…
+                      （Apple_Free：5）：已验证CRC32 $00000000
+正在检查“GPT Partition Data（Backup GPT Table：6）”的校验和…
+GPT Partition Data（Backup GPT Table：：已验证CRC32 $1B6A128D
+正在检查“GPT Header（Backup GPT Header：7）”的校验和…
+     GPT Header（Backup GPT Header：7）：已验证CRC32 $869BCD33
+已验证CRC32 $CB677E75
+hdiutil: verify: checksum of "[temporary] is VALID
+SciDraw-1.0.0-macOS-arm64.dmg: OK
+完成打包  [test]/release/SciDraw-1.0.0-macOS-arm64.dmg
+预计CRC32 $CB677E75
+/dev/disk6          	GUID_partition_scheme
+/dev/disk6s1        	Apple_HFS                      	[test]/mount
+Release cold start OK. Isolated workspace, editable sample visible.

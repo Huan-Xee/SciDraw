@@ -1,5 +1,5 @@
 # Keep generated shape data and upstream libraries separate from authored code.
-Web/shape-data.js linguist-generated=true
+packages/shapes/diagram.json linguist-generated=true
 resources/mathjax/tex-svg.js linguist-vendored=true
 docs/verification/** linguist-generated=true
 *.scidraw binary

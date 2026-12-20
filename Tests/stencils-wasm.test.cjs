@@ -8,7 +8,7 @@ const { call } = require('./canvas-runtime.cjs');
 // Feed the WASM renderer the exact same JSON records as a native snapshot.
 const sources = ['common', 'diagram'].flatMap((name) =>
   fs
-    .readFileSync(path.join(__dirname, name === 'diagram' ? '../Web/shape-data.js' : '../packages/shapes/common.json'), 'utf8')
+    .readFileSync(path.join(__dirname, `../packages/shapes/${name}.json`), 'utf8')
     .split('\n')
     .filter((line) => line.startsWith('["'))
     .map((line) => line.replace(/,$/, '')),

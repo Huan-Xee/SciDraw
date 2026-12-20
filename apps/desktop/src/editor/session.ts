@@ -1,0 +1,64 @@
+import type { Panels } from '../editor';
+import type { Diagram, Drag, EditorSnapshot, Item, Op } from './model';
+import { $, board, button, dlg, esc, ib } from './elements';
+import { graphics } from './graphics';
+
+// Persistent edits always go through the native engine. Only the local
+// viewport and in-progress input are mutable before the next snapshot.
+export let state: EditorSnapshot;
+export function installSnapshot(snapshot: EditorSnapshot) {
+  state = window.snapshot = snapshot;
+}
+export const view: Panels & {
+  drag: Drag | null;
+  space: boolean;
+  unit: number;
+  hoverTile: string | null;
+} = { slot: 'library', panel: 'props', tool: 'pointer', drag: null, space: false, unit: 4, hoverTile: null };
+export let dialogType = '';
+let toastTimer: number | undefined;
+export const current = () => state.doc,
+  paper = () => current().boards[0];
+export const objs = () => [...current().nodes, ...current().edges];
+export const find = (k?: string) => objs().find((x) => x.id === k);
+export const chosen = () => state.selected.map(find).filter((n): n is Item => !!n);
+export const nodeTitle = (n?: Item) => (!n ? '' : n.from ? '端口连线' : n.name);
+export const post = (action: string, fields: Record<string, unknown> = {}) =>
+  window.post(
+    action,
+    ['edit', 'select', 'page', 'check'].includes(action) && state?.activePage
+      ? { ...fields, pageId: state.activePage }
+      : fields,
+  );
+export const edit = (ops: Op[], label: string) => post('edit', { revision: current().revision, ops, label });
+export function tip(t: string, error = false) {
+  if (dlg.open) {
+    $('#problem').className = error ? '' : 'positive';
+    $('#problem').textContent = t;
+    return;
+  }
+  const el = $('#toast');
+  el.textContent = t;
+  el.className = error ? 'error' : '';
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (el.hidden = true), error ? 4500 : 2500);
+}
+export function show(type: string, title: string, body: string, actions = '') {
+  dialogType = type;
+  dlg.innerHTML = `<div class="spread"><h2>${esc(title)}</h2>${ib('close', '关闭')}</div><div class="body">${body}</div><div id="problem" role="alert"></div>${actions ? `<div class="foot">${actions}</div>` : ''}`;
+  if (!dlg.open) dlg.showModal();
+}
+export const cancel = () => button('close', '取消', '', 'padded');
+export function candidate(doc: Pick<Diagram, 'boards' | 'nodes' | 'edges' | 'order'>) {
+  return graphics('art.candidate', doc);
+}
+export function pointer(e: MouseEvent) {
+  const r = board.getBoundingClientRect();
+  return graphics('view.pointer', e.clientX, e.clientY, r.left, r.top, view.unit);
+}
+dlg.addEventListener('close', () => {
+  if (dlg.open) return;
+  dialogType = '';
+  dlg.replaceChildren();
+});

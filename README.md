@@ -17,7 +17,7 @@
 
 SciDraw 用来画模型架构图、实验流程图和论文组合图。打开一份工程，手动调好布局，再让你常用的 AI 助手通过 **MCP 或命令行**修改其中几个对象。你可以先看预览，确认后继续拖动、改字、编辑公式，或按一次 ⌘Z 撤销这批修改。
 
-**1.0.0 实测**　应用 21.92 MB · 9 个 MCP 工具 · 12,759 个组件库条目 · 离线编辑与导出无需 AI 账号
+**1.0.0 实测**　应用 21.89 MB · 9 个 MCP 工具 · 12,759 个组件库条目 · 离线编辑与导出无需 AI 账号
 
 ![双分支模型图实窗，画布上选中了损失函数，右侧可继续编辑 LaTeX](docs/verification/v08/result.png)
 
@@ -60,8 +60,8 @@ SciDraw 用来画模型架构图、实验流程图和论文组合图。打开一
 ## 轻量化是怎样实现的
 
 - **Rust 处理图形和文档。** 原生端负责对象、撤销、布线、文字排版和导出。拖动与吸附使用 Rust 编译的 WebAssembly，指针移动时只更新变化的图形和连线。
-- **桌面端复用系统 WebKit。** [Tauri 2 在 macOS 上使用 WKWebView](https://v2.tauri.app/reference/webview-versions/)。React、TypeScript 和 JavaScript 负责界面与事件。图库按需解码，离线公式引擎首次使用时加载。[架构说明](docs/decisions.md)
-- **体积和计算耗时可以复核。** Apple Silicon 构建 12 的应用文件合计 21.92 MB，压缩镜像 16.83 MB。这里统计磁盘体积。300 个图元、285 条连线的拖动测试中，增量预览计算中位数为 0.415 ms，P95 为 0.461 ms，未计浏览器排版与绘制。[验收记录](docs/acceptance.md) · [基准日志](docs/verification/v10/benchmark.log)
+- **桌面端复用系统 WebKit。** [Tauri 2 在 macOS 上使用 WKWebView](https://v2.tauri.app/reference/webview-versions/)。工作台和编辑器共用 React、严格 TypeScript 和同一条 Vite 构建流程。图库按需解码，离线公式引擎首次使用时加载。[架构说明](docs/decisions.md)
+- **保留已绘制的图形。** 切换选区时复用图形和连线，仅更新必要的连线外观和操作手柄。Apple Silicon 构建 13 实测应用 21.89 MB，压缩镜像 16.79 MB。300 个图元和 285 条连线的单选测试中，更新计算的中位耗时从整图重绘的 2.436 ms 降至 0.016 ms，未计入 WebKit 排版和屏幕绘制。[实测与导出对照](docs/acceptance.md) · [基准日志](docs/verification/build13/benchmark.log)
 
 ## 从草图到投稿
 
@@ -88,7 +88,7 @@ open dist/SciDraw.app
 仓库提供源码与示例。构建脚本生成本机临时签名的应用，不含 Apple Developer ID 签名或公证。当前已验证 macOS Apple Silicon，界面以简体中文为主。
 
 - [第一次试画](GUIDE.md#第一次试画) · [样例工程](GUIDE.md#示例与对照) · [插件与存储](docs/storage.md) · [导出与预检](docs/render.md)
-- [构建、测试与打包](GUIDE.md#在开发机重建) · [桌面端开发](apps/desktop/README.md) · [协议与设计说明](科研绘图软件开发说明书.md)
+- [迁移与兼容性](docs/migration.md) · [构建、测试与打包](GUIDE.md#在开发机重建) · [桌面端开发](apps/desktop/README.md) · [协议与设计说明](科研绘图软件开发说明书.md)
 
 ## 素材与使用范围
 

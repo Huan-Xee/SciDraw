@@ -4,13 +4,13 @@
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
 <key>CFBundleDisplayName</key><string>SciDraw</string>
 <key>CFBundleName</key><string>SciDraw</string>
-<key>CFBundleExecutable</key><string>SciDrawApp</string>
-<key>CFBundleIdentifier</key><string>local.scidraw.editor</string>
+<key>CFBundleExecutable</key><string>scidraw-desktop</string>
+<key>CFBundleIdentifier</key><string>local.scidraw.editor.rust</string>
 <key>CFBundleIconFile</key><string>SciDraw.icns</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.2.0</string>
-<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>13</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>

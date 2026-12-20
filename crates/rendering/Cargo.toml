@@ -10,3 +10,6 @@ core-foundation-sys = "0.8"
 
 [dev-dependencies]
 png = "0.18"
+
+[features]
+palette-audit = []

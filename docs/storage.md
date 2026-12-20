@@ -55,16 +55,20 @@ SciDraw 使用 `~/Library/Application Support/SciDraw/`，恢复记录位于 `Ru
 
 ## 离线验证
 
-在仓库根目录运行以下命令。Swift 测试仅用于对照历史版本。可选的 Python 校验器使用 jsonschema 4.25.1，仅用于开发。桌面应用无 Python 运行时依赖。
+在仓库根目录执行以下命令。离线运行时需要本机已缓存依赖。可选的 Python 校验器使用 jsonschema 4.25.1。桌面应用无 Python 运行时依赖。
 
 ```sh
 cargo test --locked -p scidraw-archive -p scidraw-storage -p scidraw-packages
-cargo test --locked -p scidraw-rendering -p scidraw-desktop
-# 可选的旧版对照
-swift test --filter StorageTests
+cargo test --locked -p scidraw-document -p scidraw-rendering
+# 可选的独立格式检查
 python3 packages/contracts/verify_storage.py
 ```
 
-- [0.2 版原生测试](../Tests/SciDrawCoreTests/StorageTests.swift) 在 Apple Silicon、macOS 27.0.1、Swift 6.4.4 上通过 8 项。覆盖篡改、错误引用、越界参数、危险 SVG、权限、版本并存和重装、快照再渲染、外部改写和符号链接拒绝。
-- [工程](../packages/contracts/document.schema.json)、[快照](../packages/contracts/snapshot.schema.json)、[插件](../packages/contracts/plugin.schema.json) 均使用 JSON Schema 2020-12。插件根模式用于清单，组件和模板使用该文件的 $defs/component 和 $defs/template。Python 校验通过 5 个合法样例和 37 个反例。可在命令后附加本机生成的 .scidraw 路径，核对归档中的工程和快照。运行时由 Rust 归档、插件和文档服务检查字段及跨对象关系。静态 SVG 通过 Rust 的 quick-xml 解析。
-- [0.2 版集成检查](../Sources/SciDrawApp/ExtraTests.swift) 仅在调试构建的独立测试目录中运行。它生成 minimal.scidraw、branch.scidraw、geology.scidraw、geology.svg 和 extras.json，覆盖第 7.6 章的进程内预览审批、地学模板与重装、保存冲突、只恢复已提交更改。实际 CLI 和 MCP 接力在同次集成流程的 [窗口测试](../Sources/SciDrawApp/Integration.swift) 中单独执行。
+要同时验证桌面端的保存、重开和恢复，请在 Mac 图形会话中运行 [`./Scripts/test.sh`](../Scripts/test.sh)。脚本先构建画布和工作台，再执行 Rust 工作区和隔离实窗测试。具体用例见[迁移对照表](migration.md#回归覆盖)。
+
+[工程](../packages/contracts/document.schema.json)、[快照](../packages/contracts/snapshot.schema.json)、[插件](../packages/contracts/plugin.schema.json) 均使用 JSON Schema 2020-12。插件根模式用于清单，组件和模板使用该文件的 `$defs/component` 和 `$defs/template`。Python 校验通过 5 个合法样例和 37 个反例。可在命令后附加本机生成的 .scidraw 路径，核对归档中的工程和快照。运行时由 Rust 归档、插件和文档服务检查字段及跨对象关系。静态 SVG 通过 Rust 的 quick-xml 解析。
+
+## 历史记录 · 0.2 版原生验证
+
+- [原生测试](https://github.com/Huan-Xee/SciDraw/blob/bc0139cd15a8f5699f50f010e4b3db6db3b12861/Tests/SciDrawCoreTests/StorageTests.swift) 在 Apple Silicon、macOS 27.0.1、Swift 6.4.4 上通过 8 项。覆盖篡改、错误引用、越界参数、危险 SVG、权限、版本并存和重装、快照再渲染、外部改写和符号链接拒绝。
+- [集成检查](https://github.com/Huan-Xee/SciDraw/blob/bc0139cd15a8f5699f50f010e4b3db6db3b12861/Sources/SciDrawApp/ExtraTests.swift) 在当时调试构建的独立测试目录中运行。它生成 minimal.scidraw、branch.scidraw、geology.scidraw、geology.svg 和 extras.json，覆盖第 7.6 章的进程内预览审批、地学模板与重装、保存冲突、只恢复已提交更改。实际 CLI 和 MCP 接力在同次集成流程的 [窗口测试](https://github.com/Huan-Xee/SciDraw/blob/bc0139cd15a8f5699f50f010e4b3db6db3b12861/Sources/SciDrawApp/Integration.swift) 中单独执行。

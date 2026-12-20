@@ -182,9 +182,8 @@ def main(folder):
     print('unique outlines',len(outlines))
     assert len(outlines) >= .8*len(rows)
     (ROOT/'docs/verification/shapes.json').write_text(compact(report)+'\n')
-    (ROOT/'Web/shape-data.js').write_text(
-        "// Generated from the offline draw.io 32.7.4 sidebar. See ShapeNotices.txt.\nconst DiagramShapes=[\n"+
-        ',\n'.join(compact(row) for row in inventory.values())+'\n];\n')
+    (ROOT/'packages/shapes/diagram.json').write_text(
+        '[\n' + ',\n'.join(compact(row) for row in inventory.values()) + '\n]\n')
     (ROOT/'resources/ShapeNotices.txt').write_text(
         'SciDraw offline shape library\n\nSelected vector outlines adapted from draw.io 32.7.4, '
         'draw.io Ltd (formerly JGraph) and draw.io AG.\nhttps://github.com/jgraph/drawio\n'

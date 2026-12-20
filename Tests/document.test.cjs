@@ -1,6 +1,5 @@
 'use strict';
-// Run with node --test Tests/document.test.cjs. This harness executes the same
-// JS source as the macOS host. It intentionally does not test sockets or ZIP.
+// Regression oracle. Rust runs the same cases via crates/document/tests/contracts.cjs.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -49,7 +48,7 @@ function createHost(packs = []) {
   // These contract tests use the original core and installed packs. The
   // complete bundled shape dataset is exercised in library.test.cjs.
   vm.runInContext('const DiagramShapes = [];', runtime);
-  for (const filename of ['Web/geometry.js', 'Web/common-shapes.js', 'Web/library.js', 'Web/document.js']) {
+  for (const filename of ['Tests/reference/geometry.js', 'Tests/reference/common-shapes.js', 'Tests/reference/library.js', 'Tests/reference/document.js']) {
     vm.runInContext(read(filename), runtime, { filename });
   }
   const call = (action, payload = {}) =>

@@ -153,6 +153,46 @@ mod tests {
         assert_eq!(answer, "输入 -> 结果");
     }
     #[test]
+    fn exported_pdf_has_print_dimensions_and_selectable_multilingual_text() {
+        // This check also runs without the optional Poppler comparison tools.
+        let scene = json!({"width":156, "height":96, "parts":[
+            {"kind":"text","x":78,"y":13,"anchor":"middle","size":12.*25.4/72.,
+             "fill":"#253653","text":"采样区间示意  Study α − β"},
+            {"kind":"text","x":120,"y":47,"anchor":"end","size":8.*25.4/72.,
+             "fill":"#253653","text":"目标段长  N = 25","weight":500},
+            {"kind":"text","x":64,"y":66,"size":10.*25.4/72.,"weight":700,"italic":true,
+             "fill":"#215B9C","text":"xᵢ² + yᵢ² ≤ 10"}
+        ]});
+        let bytes = scidraw_rendering::render(&scene, "pdf", 600).unwrap();
+        // SAFETY: retain the document, page, selection and NSString while
+        // using them. PDFDisplayBox is NSInteger, mediaBox = 0.
+        autoreleasepool(|_| unsafe {
+            let data = NSData::with_bytes(&bytes);
+            let pdf: Allocated<AnyObject> = msg_send![class!(PDFDocument), alloc];
+            let pdf: Retained<AnyObject> = msg_send![pdf, initWithData:&*data];
+            let pages: usize = msg_send![&*pdf, pageCount];
+            assert_eq!(pages, 1);
+            let page: Retained<AnyObject> = msg_send![&*pdf, pageAtIndex:0usize];
+            let frame: objc2_foundation::NSRect = msg_send![&*page, boundsForBox:0isize];
+            assert!((frame.size.width - 442.205).abs() < 0.002);
+            assert!((frame.size.height - 272.126).abs() < 0.002);
+            let selection: Retained<AnyObject> = msg_send![&*page, selectionForRect:frame];
+            let text: Retained<NSString> = msg_send![&*selection, string];
+            let actual = text.to_string().split_whitespace().collect::<String>();
+            for phrase in [
+                "采样区间示意",
+                "Study",
+                "α−β",
+                "目标段长",
+                "N=25",
+                "xᵢ²+yᵢ²≤10",
+            ] {
+                assert!(actual.contains(phrase), "missing {phrase} in {actual}");
+            }
+        });
+    }
+
+    #[test]
     fn read_typeset_paper() {
         let bytes = include_bytes!("../../../../docs/verification/rust/handoff.pdf");
         let contents = extract(bytes).unwrap();

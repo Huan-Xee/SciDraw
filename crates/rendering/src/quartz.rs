@@ -331,3 +331,41 @@ unsafe fn contains_image(parent: Ref, depth: u8) -> bool {
     CGPDFDictionaryApplyFunction(objects, visit, (&mut scan as *mut Scan).cast());
     scan.found
 }
+
+#[cfg(feature = "palette-audit")]
+impl Scene {
+    pub(super) fn contrast(&self) -> Result<(u8, f64)> {
+        // Preserve the original census's 152 px longest edge, uniform scale
+        // and upper-left origin. The fractional outside margin stays white.
+        let scale = 152. / self.width.max(self.height);
+        let width = self.width * scale;
+        let height = self.height * scale;
+        let w = width.ceil() as usize;
+        let h = height.ceil() as usize;
+        let mut rgba = vec![255_u8; w * h * 4];
+        // SAFETY: Scene dimensions are positive and bounded. The context
+        // borrows all 4*w*h bytes exclusively until its drop at block end.
+        unsafe {
+            let space = Owned::take(CGColorSpaceCreateWithName(kCGColorSpaceSRGB))?;
+            const BIG_ENDIAN_RGBA: u32 = (4 << 12) | 1;
+            let context = Owned::take(CGBitmapContextCreate(
+                rgba.as_mut_ptr().cast(),
+                w,
+                h,
+                8,
+                w * 4,
+                space.ptr(),
+                BIG_ENDIAN_RGBA,
+            ))?;
+            CGContextTranslateCTM(context.ptr(), 0., h as f64 - height);
+            self.draw(context.ptr(), width, height, false);
+        }
+        let (mut peak, mut ink) = (0, 0_u32);
+        for &[r, g, b, _] in rgba.as_chunks::<4>().0 {
+            let contrast = 255 - r.min(g).min(b);
+            peak = peak.max(contrast);
+            ink += u32::from(contrast);
+        }
+        Ok((peak, f64::from(ink) / 255.))
+    }
+}

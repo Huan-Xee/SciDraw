@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createPackStudio } from '../src/editor/packstudio.ts';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 
-const source = readFileSync(new URL('../editor/packstudio.js', import.meta.url), 'utf8');
-
 function studio(t, ids = ['a', 'b', 'outside']) {
-  const dom = new JSDOM('<dialog id="dialog"></dialog>', { runScripts: 'outside-only' });
+  const dom = new JSDOM('<dialog id="dialog"></dialog>');
   t.after(() => dom.window.close());
   const { window } = dom;
   const $ = (selector) => window.document.querySelector(selector);
@@ -34,10 +32,9 @@ function studio(t, ids = ['a', 'b', 'outside']) {
       { kind: 'component' },
     ],
   };
-  Object.assign(window, {
-    $,
+  const api = createPackStudio({
     dlg,
-    state,
+    getState: () => state,
     current: () => state.doc,
     esc: (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;'),
     icon: () => '',
@@ -53,8 +50,6 @@ function studio(t, ids = ['a', 'b', 'outside']) {
     tip: (text) => ($('#problem').textContent = text),
     post: (action, fields) => messages.push(JSON.parse(JSON.stringify({ action, ...fields }))),
   });
-  window.eval(source);
-  const api = window.SciPackStudio;
   api.open();
   return { $, doc, state, api, messages, previews };
 }

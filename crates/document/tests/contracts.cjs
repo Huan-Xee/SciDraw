@@ -30,7 +30,7 @@ function receive() {
 let nextHost = 0;
 const run = vm.runInContext;
 vm.runInContext = function(source, context, options) {
-  if (!['Web/document.js', 'document.js'].includes(options?.filename))
+  if (!['Tests/reference/document.js', 'document.js'].includes(options?.filename))
     return run(source, context, options);
   const host = ++nextHost;
   context.handleJSON = (input) => {

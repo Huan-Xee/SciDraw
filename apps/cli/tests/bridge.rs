@@ -88,7 +88,9 @@ fn mcp_session(endpoint: &str, prefix: &str) -> Value {
     id
 }
 
-fn channel(bin: &Path) {
+#[test]
+fn cli_and_mcp_real_subprocesses() {
+    let bin = Path::new(CLI);
     let name = instance();
     let calls = Arc::new(Mutex::new(vec![]));
     let log = calls.clone();
@@ -118,16 +120,14 @@ fn channel(bin: &Path) {
     let rejected = call(&["changes", "--document", "doc-7", "--since", "41"], &[], 4);
     assert_eq!(rejected["code"], "REVISION_CONFLICT");
 
-    if bin == Path::new(CLI) {
-        let first_mcp = mcp_session(&name, "scidraw_");
-        let other_mcp = mcp_session(&name, "scidraw_");
-        assert_ne!(first_mcp, other_mcp);
-        assert_ne!(first_mcp, mcp_session(&name, "sfig_"));
-        assert_eq!(
-            *calls.lock().unwrap(),
-            ["context", "change", "changes"].repeat(4)
-        );
-    }
+    let first_mcp = mcp_session(&name, "scidraw_");
+    let other_mcp = mcp_session(&name, "scidraw_");
+    assert_ne!(first_mcp, other_mcp);
+    assert_ne!(first_mcp, mcp_session(&name, "sfig_"));
+    assert_eq!(
+        *calls.lock().unwrap(),
+        ["context", "change", "changes"].repeat(4)
+    );
 
     bridge.stop();
     bridge.stop();
@@ -140,14 +140,6 @@ fn channel(bin: &Path) {
     let _unrelated = Bridge::start_at(&name, &std::env::current_exe().unwrap(), handler).unwrap();
     assert_eq!(call(&["context"], &[], 6)["code"], "APP_UNAVAILABLE");
     assert_eq!(count, calls.lock().unwrap().len());
-}
-
-#[test]
-fn cli_and_mcp_real_subprocesses() {
-    channel(Path::new(CLI));
-    if let Some(path) = std::env::var_os("SCIDRAW_TEST_LEGACY_CLI") {
-        channel(Path::new(&path));
-    }
 }
 
 #[test]

@@ -1,5 +1,6 @@
+import type { EditorSnapshot } from './editor/model';
 import { invoke } from '@tauri-apps/api/core';
-import { bindCanvas } from '../editor/runtime.mjs';
+import { bindCanvas } from './editor/runtime';
 export interface GridPreferences {
   rulers: boolean;
   visible: boolean;
@@ -7,7 +8,7 @@ export interface GridPreferences {
   step: number;
 }
 
-interface ShapePreferences {
+export interface ShapePreferences {
   favorites: string[];
   recent: string[];
 }
@@ -45,14 +46,14 @@ export interface Panels {
 }
 
 export type Icons = Readonly<Record<string, string>>;
-type SnapshotEvent = 'state' | 'reset' | 'tick' | 'pair' | 'installed';
-interface CheckResult {
+export type SnapshotEvent = 'state' | 'reset' | 'tick' | 'pair' | 'installed';
+export interface CheckResult {
   pageId: string;
   revision: number;
   export: boolean;
   issues: { severity: string; message: string; suggestion: string; objectId?: string }[];
 }
-type EventData = Record<SnapshotEvent, Snapshot> & {
+type EventData = Record<SnapshotEvent, EditorSnapshot> & {
   gridSetting: GridPreferences;
   snapSetting: boolean;
   shapePrefs: ShapePreferences;
@@ -67,7 +68,7 @@ export type EditorEvent = {
 }[keyof EventData];
 
 interface Surface {
-  applySnapshot(kind: SnapshotEvent, state: Snapshot): void;
+  applySnapshot(kind: SnapshotEvent, state: EditorSnapshot): void;
   tip(message: string, error?: boolean): void;
   checks(result: CheckResult): void;
   command(name: string): void;
@@ -82,7 +83,6 @@ interface WorkbenchHost {
 }
 
 declare global {
-  const __EDITOR_SCRIPTS__: readonly string[];
   interface Window {
     scidrawCanvas: Surface;
     scidrawGraphics: ReturnType<typeof bindCanvas>;
@@ -90,7 +90,7 @@ declare global {
     sciWorkshop: (request: Record<string, unknown>) => Promise<unknown>;
     sciModel: (args: { prompt: string; port: number; model: string }) => Promise<string>;
     scidrawUI: WorkbenchHost;
-    snapshot?: Snapshot;
+    snapshot?: EditorSnapshot;
     receive<K extends keyof EventData>(kind: K, data: EventData[K]): void;
     post(action: string, fields?: Record<string, unknown>): void;
   }
@@ -102,14 +102,7 @@ export async function loadCanvas() {
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {});
   window.scidrawGraphics = bindCanvas(instance);
   window.scidrawThumbnails = (keys) => invoke<string[]>('stencil_thumbnails', { keys });
-  for (const filename of __EDITOR_SCRIPTS__) {
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = '/editor/' + filename;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('无法加载本地绘图资源 ' + filename));
-      document.head.appendChild(script);
-    });
-  }
-  if (!window.scidrawCanvas) throw new Error('画布初始化失败，请检查本地资源。');
+  // Editor modules bind listeners to the mounted DOM and use the initialized WASM kernel.
+  const { surface } = await import('./editor/interaction');
+  window.scidrawCanvas = surface;
 }

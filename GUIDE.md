@@ -55,7 +55,7 @@ SciDraw 1.0 可直接打开 0.4、0.6 和 0.8 的工程。使用自定义线宽�
 - 用过 MCP 的用户请在「外部 Agent」面板重新复制配置并授权。命令行程序的位置和名称已更新为 `SciDraw.app/Contents/MacOS/scidraw`。
 
 
-画板和导出共用 Rust 图形引擎。拖动、吸附、布线、标尺、网格和预览在本地运行 Rust 编译的 WebAssembly。原生 Rust 管理文档、布局、文字排版、预检和 PDF、SVG、PNG 输出，直接调用 macOS 的字体与绘图框架。Tauri 2 和 React 工作台保留 TypeScript 与 JavaScript 的界面、事件和通信代码。新版无需 Swift 适配层。详见[重构记录](docs/decisions.md)和[实窗验收](docs/acceptance.md)。
+画板和导出共用 Rust 图形引擎。拖动、吸附、布线、标尺、网格和预览在本地运行 Rust 编译的 WebAssembly。原生 Rust 管理文档、布局、文字排版、预检和 PDF、SVG、PNG 输出，直接调用 macOS 的字体与绘图框架。Tauri 2 和 React 工作台保留 TypeScript 的界面、事件和通信代码。工作台和编辑器采用严格检查的 TypeScript，使用 Vite 统一构建。详见[重构记录](docs/decisions.md)和[实窗验收](docs/acceptance.md)。
 
 ![SciDraw 1.0.0 实窗](docs/verification/v10/final.png)
 
@@ -149,7 +149,7 @@ rustup target add wasm32-unknown-unknown  # 新机器首次构建时执行
 open dist/SciDraw.app
 ~~~
 
-`./Scripts/test.sh` 运行 Rust 工作区、前端、原生绘图、协议测试和五轮 Tauri 实窗测试。运行 `node Scripts/benchmark-canvas.cjs` 可单独复测拖动性能。运行测试需要图形桌面和 Python 3，安装 jsonschema 时也会核验独立契约。测试在临时目录操作合成示例和独立 IPC 实例，并使用专用剪贴板。开发入口参见[桌面开发说明](apps/desktop/README.md)。设置 `SCIDRAW_LEGACY_TESTS=1` 可额外运行历史 Swift 对照测试。保留的 Swift 版本可使用 `Scripts/build-swift.sh` 和 `Scripts/test-swift.sh` 单独构建或验收。
+`./Scripts/test.sh` 运行 Rust 工作区、前端、原生绘图、协议测试和五轮 Tauri 实窗测试。运行 `node --experimental-strip-types Scripts/benchmark-canvas.cjs` 可单独复测拖动与选区更新性能。运行测试需要图形桌面和 Python 3，安装 jsonschema 时也会核验独立契约。测试在临时目录操作合成示例和独立 IPC 实例，并使用专用剪贴板。开发入口参见[桌面开发说明](apps/desktop/README.md)。旧版的关键回归用例已迁入 Rust，详见[迁移说明](docs/migration.md)。图标生成、图库审计和离线提取由[独立的 Rust 工具](tools/scidraw-dev/README.md)提供。
 
 每次提交前会写入 `~/Library/Application Support/SciDraw/Rust/Recovery.json`。异常结束后再次启动可恢复独立副本。保存或明确放弃时会清除此记录。已安装插件存放在同一支持目录的 `Packs` 文件夹。工程中没有权限凭据或长期对话。
 

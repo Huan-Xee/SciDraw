@@ -149,11 +149,15 @@
   click('#bar [data-action=pointer]');
   window.post('select', { ids: [] });
   await wait('清空选区', () => !state().selected.length);
+  const initialArtwork = q('#canvas g[data-id="' + strip().id + '"]');
   gesture('#canvas [data-id="' + strip().id + '"]');
   await wait(
     '采样带属性',
     () => state().selected[0] === strip().id && q('[data-field=highlight]')?.value === '12',
   );
+  expect(initialArtwork && initialArtwork === q('#canvas g[data-id="' + strip().id + '"]'),
+    '只改变选区不应重建图形');
+  expect(q('#canvas [data-grips] [data-id="' + strip().id + '"]'), '采样带缺少选中手柄');
   change('[data-field=highlight]', 10);
   await revision(1);
   expect(strip().params.highlight === 10 && q('#normal').textContent === '15', '采样带参数更新失败');
@@ -269,7 +273,7 @@
 
   await blank('组件库测试');
   if (q('#left').hidden) click('footer [data-action=left]');
-  expect(ShapeLibrary.items.length >= 11192, '离线图形库不完整');
+  expect(window.scidrawGraphics('ShapeLibrary.groups').reduce((n, group) => n + group[2], 0) >= 11192, '离线图形库不完整');
   const tiles = q('#tiles');
   const near = tiles.querySelector('[data-tile^="core.lib-"]');
   await wait('首屏缩略图', () => near?.querySelector('svg path'));

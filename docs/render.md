@@ -31,14 +31,16 @@
 - `scidraw_rendering::check` 返回问题清单。越界距离大于 0.001 mm、文字小于 6 pt 或描边细于 0.25 pt 会产生警告，字号和线宽比较留有 0.001 pt 容差。同一对象的同一类警告只保留首次测量。非法几何、格式不受支持或预算超限会阻止输出。
 - 插件 API 1 的静态 SVG 通过 `parse_svg` 单独读取。仅接受与声明尺寸匹配的零原点 viewBox、矩形及绝对坐标折线路径，最多 1 MiB 和 2,000 个图元。拒绝脚本、声明、实体、外部引用、曲线和嵌套组。解析后仅传递通过校验的图元。完整导出 SVG 的语法范围比插件插图更广。
 
-## 0.4.0 渲染回归
+## 渲染回归
 
 在项目根目录执行以下命令。完整复验需要 macOS 字体环境和 Poppler 的 `pdftotext`、`pdffonts`。缺少这两个工具时会跳过相应的独立文本和字体检查。应用日常导出无需 Poppler。
 
 ```sh
-cargo test --locked -p scidraw-rendering --test export -- --nocapture
+cargo test --locked -p scidraw-rendering -- --nocapture
 cargo clippy --locked -p scidraw-rendering --all-targets -- -D warnings
 ```
+
+### 历史记录 · 0.4.0 渲染对照
 
 2026-12-19，Apple Silicon、macOS 27.0.1，[9 项集成测试](../crates/rendering/tests/export.rs)及 Clippy 检查通过。测试从 [0.3.0 接力场景](../crates/rendering/tests/fixtures/handoff.scene.json)直接调用 Rust 渲染模块，隔离了画布交互和文档展开造成的差异。对照文件保留在下方的历史记录中。
 
@@ -58,12 +60,7 @@ cargo clippy --locked -p scidraw-rendering --all-targets -- -D warnings
 
 ## 历史记录 · 0.2.0 原生绘制验证
 
-2026-12-19，Apple Silicon，macOS 27.0.1，Swift 6.4.4，Xcode 27.3。以下命令在当时的项目根目录执行。
-
-```sh
-swift test --filter RenderTests
-node --test Tests/document.test.cjs
-```
+2026-12-19，Apple Silicon，macOS 27.0.1，Swift 6.4.4，Xcode 27.3。当时分别执行了[原生渲染测试](https://github.com/Huan-Xee/SciDraw/blob/bc0139cd15a8f5699f50f010e4b3db6db3b12861/Tests/SciDrawCoreTests/RenderTests.swift)和[文档服务测试](https://github.com/Huan-Xee/SciDraw/blob/bc0139cd15a8f5699f50f010e4b3db6db3b12861/Tests/document.test.cjs)。当前验证方式见[渲染回归](#渲染回归)。
 
 渲染测试 7 项通过。用 PDFKit 检查页数、介质框、可选择文字与混排提取，包含“采样区间示意  Study α − β”“目标段长  N = 25”和粗斜体“xᵢ² + yᵢ² ≤ 10”。其他测试覆盖 SVG 字符转义与确定性编号、PNG 像素与透明度、预检位置、路径规范化，以及无效图元、缺字和超限拒绝。
 

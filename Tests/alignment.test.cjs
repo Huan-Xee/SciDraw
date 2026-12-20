@@ -10,7 +10,7 @@ const { join } = require('node:path');
 
 const context = vm.createContext({});
 for (const file of ['geometry.js', 'alignment.js']) {
-  vm.runInContext(readFileSync(join(__dirname, '..', 'Web', file), 'utf8'), context, { filename: file });
+  vm.runInContext(readFileSync(join(__dirname, 'reference', file), 'utf8'), context, { filename: file });
 }
 const Alignment = process.env.SCIDRAW_RUST_CANVAS ? require('./canvas-runtime.cjs').Alignment : vm.runInContext('Alignment', context);
 

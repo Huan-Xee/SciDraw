@@ -1,9 +1,9 @@
 // Regression oracle only. The 0.4 runtime has no JavaScript geometry engine.
 const fs = require('node:fs');
 const vm = require('node:vm');
-const context = vm.createContext({});
-for (const file of ['geometry','common-shapes','shape-data','library']) {
-  vm.runInContext(fs.readFileSync(__dirname + '/../../../Web/' + file + '.js', 'utf8'), context);
+const context = vm.createContext({ DiagramShapes: require('../../../packages/shapes/diagram.json') });
+for (const file of ['geometry','common-shapes','library']) {
+  vm.runInContext(fs.readFileSync(__dirname + '/../../../Tests/reference/' + file + '.js', 'utf8'), context);
 }
 const { G, ShapeLibrary: lib } = vm.runInContext('({ G, ShapeLibrary })', context);
 function write(value) {

@@ -134,7 +134,7 @@ fn pdf_words(data: &[u8]) -> Option<Vec<(String, [f64; 4])>> {
 // The scene is the unmodified output of G.scene on the 0.3 handoff fixture.
 // It is stored as data so no JavaScript runtime is needed by the renderer.
 #[test]
-fn handoff_matches_swift_reference() {
+fn handoff_matches_archived_reference() {
     let doc: Value = serde_json::from_str(include_str!("fixtures/handoff.scene.json")).unwrap();
     let svg = String::from_utf8(render(&doc, "svg", 300).unwrap()).unwrap();
     let expected = include_str!("../../../docs/verification/tauri/handoff.svg");
@@ -149,13 +149,13 @@ fn handoff_matches_swift_reference() {
     assert_eq!((w, h), (ew, eh));
     let delta = rgba.iter().zip(old.iter()).filter(|(a, b)| a != b).count();
     eprintln!(
-        "Rust vs Swift handoff: {delta}/{} differing RGBA channels",
+        "Current vs archived handoff: {delta}/{} differing RGBA channels",
         rgba.len()
     );
     // Font subpixel detail may differ across macOS versions.
     assert!(delta < rgba.len() / 100);
     let pdf = render(&doc, "pdf", 300).unwrap();
-    // The Swift reference has the original 26 words and coordinates, with
+    // The reference PDF has the original 26 words and coordinates, with
     // the updated PDF creator metadata.
     let previous = include_bytes!("../../../docs/verification/handoff.pdf");
     if let Some(reference) = pdf_words(previous) {
@@ -169,7 +169,7 @@ fn handoff_matches_swift_reference() {
                 max_error = max_error.max((a - b).abs() * 25.4 / 72.);
             }
         }
-        eprintln!("Rust vs Swift handoff: max PDF word coordinate error {max_error} mm");
+        eprintln!("Current vs archived handoff: max PDF word coordinate error {max_error} mm");
         assert!(max_error < 0.1);
     }
 }

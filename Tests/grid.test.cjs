@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const source = readFileSync(join(__dirname, '..', 'Web', 'alignment.js'), 'utf8');
+const source = readFileSync(join(__dirname, 'reference', 'alignment.js'), 'utf8');
 const Alignment = process.env.SCIDRAW_RUST_CANVAS ? require('./canvas-runtime.cjs').Alignment : vm.runInNewContext(source + '\nAlignment');
 const board = { widthMm: 103, heightMm: 79 };
 const doc = (...nodes) => ({ boards: [board], nodes });

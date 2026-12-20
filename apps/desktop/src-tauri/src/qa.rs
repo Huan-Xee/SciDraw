@@ -111,7 +111,14 @@ pub fn run(app: &AppHandle) -> Res<()> {
     } else if handoff() {
         include_str!("../../../../Tests/tauri-handoff.js")
     } else {
-        include_str!("../../../../Tests/tauri-ui.js")
+        let prompt = include_str!("../../src/editor/paper-prompt.txt");
+        let ui = include_str!("../../../../Tests/tauri-ui.js");
+        return win
+            .eval(format!(
+                "{{ const PaperPrompt = {}; {ui} }}",
+                serde_json::json!(prompt)
+            ))
+            .map_err(|e| e.to_string());
     };
     win.eval(script).map_err(|e| e.to_string())
 }

@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const { createRequire } = require('node:module');
 const { JSDOM } = createRequire(path.join(__dirname, '../apps/desktop/package.json'))('jsdom');
 const { call } = require('./canvas-runtime.cjs');
+const { createTypesetter } = require('../apps/desktop/src/editor/tex.ts');
+const { openEquation } = require('../apps/desktop/src/editor/equation-dialog.ts');
 
 function setup(t) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>', {
@@ -27,10 +29,9 @@ function setup(t) {
     }
     return added;
   };
-  window.graphics = call;
-  window.eval(js('apps/desktop/editor/equations.js'));
+  const params = createTypesetter(call, window);
   assert.equal(scripts.length, 0);
-  return { window, scripts, params: window.SciEquations.params };
+  return { window, scripts, params };
 }
 
 const examples = [
@@ -112,7 +113,7 @@ test('LaTeX 拒绝无效公式、外部资源、宏和超限输入，失败后�
 });
 
 test('公式编辑器提供本地片段，非法输入禁用提交，编辑保留对象并支持原位改字号', async (t) => {
-  const { window: w, scripts } = setup(t);
+  const { window: w, scripts, params } = setup(t);
   const board = { id: 'b1', widthMm: 156, heightMm: 96 };
   const doc = { documentId: 'd1', revision: 3, boards: [board], nodes: [], edges: [], order: [] };
   const changes = [];
@@ -124,10 +125,11 @@ test('公式编辑器提供本地片段，非法输入禁用提交，编辑保�
     dlg.dispatchEvent(new w.Event('close'));
   };
   const $ = (selector) => w.document.querySelector(selector);
-  Object.assign(w, {
-    $,
+  const host = {
     dlg,
-    state: { activePage: 'b1' },
+    graphics: call,
+    params,
+    activePage: () => board.id,
     current: () => doc,
     paper: () => board,
     show(_type, _title, body, footer) {
@@ -137,7 +139,7 @@ test('公式编辑器提供本地片段，非法输入禁用提交，编辑保�
     cancel: () => '',
     edit: (ops) => changes.push(ops),
     tip: () => {},
-  });
+  };
   async function waitFor(predicate) {
     const deadline = Date.now() + 4000;
     while (!predicate()) {
@@ -145,7 +147,7 @@ test('公式编辑器提供本地片段，非法输入禁用提交，编辑保�
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
   }
-  w.SciEquations.open();
+  openEquation(host);
   await waitFor(() => !$('#tex-add').disabled);
   assert.ok($('#tex-preview svg path'));
   const input = $('#tex-source');
@@ -166,7 +168,7 @@ test('公式编辑器提供本地片段，非法输入禁用提交，编辑保�
   doc.nodes.push(n);
   doc.order.push(n.id);
   doc.revision++;
-  w.SciEquations.open(n);
+  openEquation(host, n);
   await waitFor(() => $('#tex-preview svg'));
   assert.equal($('#tex-source').value, create.params.text);
   assert.ok($('#tex-add').disabled);

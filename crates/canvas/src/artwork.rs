@@ -343,6 +343,71 @@ pub(super) fn draw(doc: &V, sel: &V, unit: f64, active: bool, from: &V) -> Resul
     Ok(result)
 }
 
+// When the underlying drawing hasn't changed, only handles and edge hit
+// targets can depend on the selection, tool and scale. For a node-only
+// selection the caller supplies selected frames in paint order, no paths.
+// A zoom or connector selection supplies the complete routing context.
+fn selection(args: &V) -> Result<V> {
+    let (doc, sel, previous) = (&args[0], &args[1], &args[5]);
+    let unit = num(&args[2]);
+    let zoom = zoom(unit)?;
+    let active = args[3] == true;
+    let selected: HashSet<_> = array(sel).iter().map(text).collect();
+    let mut handles = String::new();
+    let mut edges = Vec::new();
+    if !array(&doc["edges"]).is_empty() {
+        let changed_scale = unit != num(&args[6]);
+        let before: HashSet<_> = array(previous).iter().map(text).collect();
+        let routes = g::board_routes(doc)?;
+        for (edge, path) in array(&doc["edges"]).iter().zip(&routes) {
+            let id = text(&edge["id"]);
+            let chosen = selected.contains(id);
+            if changed_scale || chosen != before.contains(id) {
+                let mut markup = String::new();
+                edge_svg(&mut markup, edge, path, chosen, zoom);
+                edges.push((id, markup));
+            }
+            if chosen {
+                edge_handles(&mut handles, edge, path, zoom);
+            }
+        }
+    }
+    // A sparse payload is already ordered. For full scenes use the same
+    // stacking order as draw(), including nested groups and connection ports.
+    let mut add = |n: &V| {
+        node_handles(
+            &mut handles,
+            n,
+            selected.contains(text(&n["id"])),
+            zoom,
+            active,
+            &args[4],
+        )
+    };
+    if doc["order"].is_array() {
+        let nodes: HashMap<_, _> = array(&doc["nodes"])
+            .iter()
+            .map(|n| (text(&n["id"]), n))
+            .collect();
+        for key in array(&doc["order"]) {
+            add(nodes
+                .get(text(key))
+                .ok_or_else(|| invalid("绘制顺序无效"))?)?;
+        }
+    } else {
+        for n in array(&doc["nodes"]) {
+            add(n)?;
+        }
+    }
+    let bounds = alignment::bounds(
+        array(&doc["nodes"])
+            .iter()
+            .filter(|n| selected.contains(text(&n["id"])))
+            .map(|n| alignment::Rect::from(&n["frameMm"])),
+    );
+    Ok(json!({"edges":edges,"handles":handles,"bounds":bounds}))
+}
+
 // Keep the inspector tied to the board primitives, including left-hand
 // accents in plugins and saved snapshots when the plugin is unavailable.
 fn strip_preview(args: &V) -> Result<V> {
@@ -369,6 +434,7 @@ fn strip_preview(args: &V) -> Result<V> {
 pub(super) fn invoke(tag: &str, args: &V) -> Result<V> {
     match tag {
         "strip" => strip_preview(args),
+        "selection" => selection(args),
         "draw" => draw(&args[0], &args[1], num(&args[2]), args[3] == true, &args[4]),
         "candidate" => candidate(&args[0]),
         "thumb" => thumb(&args[0]),

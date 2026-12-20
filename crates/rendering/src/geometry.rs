@@ -341,3 +341,28 @@ impl Parser<'_> {
         Ok((path, output, length))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn repeated_bezier_coordinates_each_consume_one_command() {
+        let path = json!({
+            "kind":"path",
+            "d":"M0 1Q2.0 4 5 5,7 8 9 10C11 12 13 14 15 16,1e1 2 3 4 5 6"
+        });
+        let mut budget = Budget {
+            path_commands: 5,
+            ..Budget::default()
+        };
+        Part::parse(&path, &mut budget).unwrap();
+        assert_eq!(budget.path_commands, 0);
+        budget.path_commands = 4;
+        let rejected = Part::parse(&path, &mut budget)
+            .err()
+            .expect("five commands");
+        assert_eq!(rejected.code, "RESOURCE_LIMIT");
+    }
+}
