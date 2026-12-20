@@ -1,0 +1,605 @@
+{
+  "unit": "bytes",
+  "os": "macOS 27.0.1 arm64",
+  "version": "1.0.0",
+  "windowPoints": [
+    1400,
+    861
+  ],
+  "measurement": "macOS footprint --noCategories -f bytes, phys_footprint per process. Total sums the app, WebContent, GPU and Networking. WithHelpers includes all processes in the app coalition. Medians are computed separately for each field.",
+  "setup": "Two launches per build and scenario, alternating builds 12 and 13 with a fresh workspace and the default sample each time.",
+  "defaultSample": {
+    "procedure": "Sample 5, 12, 22 and 32 seconds after launch, without editing.",
+    "12": {
+      "median": {
+        "scidraw-desktop": 36791484.0,
+        "com.apple.WebKit.WebContent": 78865464.0,
+        "com.apple.WebKit.GPU": 14738368.0,
+        "com.apple.WebKit.Networking": 5104120.0,
+        "Total": 135925408.0,
+        "WithHelpers": 144093732.0
+      },
+      "runs": [
+        {
+          "samples": [
+            {
+              "seconds": 5,
+              "SetStoreUpdateService": 2539904,
+              "com.apple.WebKit.GPU": 18121664,
+              "com.apple.WebKit.Networking": 5292536,
+              "com.apple.WebKit.WebContent": 81249336,
+              "com.apple.audio.SandboxHelper": 5734928,
+              "scidraw-desktop": 36324480,
+              "Total": 140988016,
+              "WithHelpers": 149262848
+            },
+            {
+              "seconds": 12,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 14762944,
+              "com.apple.WebKit.Networking": 5112312,
+              "com.apple.WebKit.WebContent": 76448776,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35751040,
+              "Total": 132075072,
+              "WithHelpers": 140251600
+            },
+            {
+              "seconds": 22,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 17777600,
+              "com.apple.WebKit.Networking": 5095928,
+              "com.apple.WebKit.WebContent": 76612640,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36340888,
+              "Total": 135827056,
+              "WithHelpers": 144003584
+            },
+            {
+              "seconds": 32,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 14615488,
+              "com.apple.WebKit.Networking": 5112312,
+              "com.apple.WebKit.WebContent": 76416032,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36324504,
+              "Total": 132468336,
+              "WithHelpers": 140644864
+            }
+          ]
+        },
+        {
+          "samples": [
+            {
+              "seconds": 5,
+              "SetStoreUpdateService": 2507112,
+              "com.apple.WebKit.GPU": 18138048,
+              "com.apple.WebKit.Networking": 5210616,
+              "com.apple.WebKit.WebContent": 83526712,
+              "com.apple.audio.SandboxHelper": 5718544,
+              "scidraw-desktop": 37848288,
+              "Total": 144723664,
+              "WithHelpers": 152949320
+            },
+            {
+              "seconds": 12,
+              "SetStoreUpdateService": 2490728,
+              "com.apple.WebKit.GPU": 14713792,
+              "com.apple.WebKit.Networking": 4997624,
+              "com.apple.WebKit.WebContent": 79709240,
+              "com.apple.audio.SandboxHelper": 5669392,
+              "scidraw-desktop": 37438688,
+              "Total": 136859344,
+              "WithHelpers": 145019464
+            },
+            {
+              "seconds": 22,
+              "SetStoreUpdateService": 2490728,
+              "com.apple.WebKit.GPU": 14697408,
+              "com.apple.WebKit.Networking": 5014008,
+              "com.apple.WebKit.WebContent": 78873656,
+              "com.apple.audio.SandboxHelper": 5669392,
+              "scidraw-desktop": 37438688,
+              "Total": 136023760,
+              "WithHelpers": 144183880
+            },
+            {
+              "seconds": 32,
+              "SetStoreUpdateService": 2490728,
+              "com.apple.WebKit.GPU": 14697408,
+              "com.apple.WebKit.Networking": 4997624,
+              "com.apple.WebKit.WebContent": 78857272,
+              "com.apple.audio.SandboxHelper": 5669392,
+              "scidraw-desktop": 37242080,
+              "Total": 135794384,
+              "WithHelpers": 143954504
+            }
+          ]
+        }
+      ]
+    },
+    "13": {
+      "median": {
+        "scidraw-desktop": 35079392.0,
+        "com.apple.WebKit.WebContent": 76563488.0,
+        "com.apple.WebKit.GPU": 16352264.0,
+        "com.apple.WebKit.Networking": 5128696.0,
+        "Total": 133516996.0,
+        "WithHelpers": 141652564.0
+      },
+      "runs": [
+        {
+          "samples": [
+            {
+              "seconds": 5,
+              "SetStoreUpdateService": 2507136,
+              "com.apple.WebKit.GPU": 18121736,
+              "com.apple.WebKit.Networking": 5374456,
+              "com.apple.WebKit.WebContent": 81052704,
+              "com.apple.audio.SandboxHelper": 5734928,
+              "scidraw-desktop": 36078792,
+              "Total": 140627688,
+              "WithHelpers": 148869752
+            },
+            {
+              "seconds": 12,
+              "SetStoreUpdateService": 2441600,
+              "com.apple.WebKit.GPU": 14779400,
+              "com.apple.WebKit.Networking": 5145080,
+              "com.apple.WebKit.WebContent": 76301320,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 34981064,
+              "Total": 131206864,
+              "WithHelpers": 139334240
+            },
+            {
+              "seconds": 22,
+              "SetStoreUpdateService": 2441600,
+              "com.apple.WebKit.GPU": 62391304,
+              "com.apple.WebKit.Networking": 5128696,
+              "com.apple.WebKit.WebContent": 86180896,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 34866376,
+              "Total": 188567272,
+              "WithHelpers": 196694648
+            },
+            {
+              "seconds": 32,
+              "SetStoreUpdateService": 2441600,
+              "com.apple.WebKit.GPU": 17925128,
+              "com.apple.WebKit.Networking": 5128696,
+              "com.apple.WebKit.WebContent": 76645408,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36013256,
+              "Total": 135712488,
+              "WithHelpers": 143839864
+            }
+          ]
+        },
+        {
+          "samples": [
+            {
+              "seconds": 5,
+              "SetStoreUpdateService": 2474368,
+              "com.apple.WebKit.GPU": 18072488,
+              "com.apple.WebKit.Networking": 5292536,
+              "com.apple.WebKit.WebContent": 81052704,
+              "com.apple.audio.SandboxHelper": 5734928,
+              "scidraw-desktop": 35751136,
+              "Total": 140168864,
+              "WithHelpers": 148378160
+            },
+            {
+              "seconds": 12,
+              "SetStoreUpdateService": 2457984,
+              "com.apple.WebKit.GPU": 14648232,
+              "com.apple.WebKit.Networking": 5128696,
+              "com.apple.WebKit.WebContent": 76481568,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35063008,
+              "Total": 131321504,
+              "WithHelpers": 139465264
+            },
+            {
+              "seconds": 22,
+              "SetStoreUpdateService": 2457984,
+              "com.apple.WebKit.GPU": 14631848,
+              "com.apple.WebKit.Networking": 5112312,
+              "com.apple.WebKit.WebContent": 76481568,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35095776,
+              "Total": 131321504,
+              "WithHelpers": 139465264
+            },
+            {
+              "seconds": 32,
+              "SetStoreUpdateService": 2457984,
+              "com.apple.WebKit.GPU": 14631848,
+              "com.apple.WebKit.Networking": 5112312,
+              "com.apple.WebKit.WebContent": 76465184,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35063008,
+              "Total": 131272352,
+              "WithHelpers": 139416112
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "selection": {
+    "procedure": "After 5 seconds, open Layers. Use AXPress to alternate the title and subtitle 24 times at 360 ms intervals. Verify the inspector text after each selection. Measure every fourth selection. Exclude the separate reading after a 5 second wait from the active median.",
+    "12": {
+      "median": {
+        "scidraw-desktop": 36046000.0,
+        "com.apple.WebKit.WebContent": 104612908.0,
+        "com.apple.WebKit.GPU": 63841216.0,
+        "com.apple.WebKit.Networking": 5136912.0,
+        "Total": 209497772.0,
+        "WithHelpers": 217608752.0
+      },
+      "runs": [
+        {
+          "samples": [
+            {
+              "seconds": 6.74,
+              "SetStoreUpdateService": 2425192,
+              "com.apple.WebKit.GPU": 63472576,
+              "com.apple.WebKit.Networking": 5145104,
+              "com.apple.WebKit.WebContent": 111510560,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35882136,
+              "Total": 216010376,
+              "WithHelpers": 224121344,
+              "changes": 4
+            },
+            {
+              "seconds": 8.18,
+              "SetStoreUpdateService": 2425192,
+              "com.apple.WebKit.GPU": 63718336,
+              "com.apple.WebKit.Networking": 5145104,
+              "com.apple.WebKit.WebContent": 102827040,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35882136,
+              "Total": 207572616,
+              "WithHelpers": 215683584,
+              "changes": 8
+            },
+            {
+              "seconds": 9.62,
+              "SetStoreUpdateService": 2425192,
+              "com.apple.WebKit.GPU": 63521728,
+              "com.apple.WebKit.Networking": 5145104,
+              "com.apple.WebKit.WebContent": 103466016,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35882136,
+              "Total": 208014984,
+              "WithHelpers": 216125952,
+              "changes": 12
+            },
+            {
+              "seconds": 11.06,
+              "SetStoreUpdateService": 2425192,
+              "com.apple.WebKit.GPU": 63275968,
+              "com.apple.WebKit.Networking": 5095952,
+              "com.apple.WebKit.WebContent": 104006688,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35882136,
+              "Total": 208260744,
+              "WithHelpers": 216371712,
+              "changes": 16
+            },
+            {
+              "seconds": 12.5,
+              "SetStoreUpdateService": 2425192,
+              "com.apple.WebKit.GPU": 63505344,
+              "com.apple.WebKit.Networking": 5095952,
+              "com.apple.WebKit.WebContent": 104776736,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35882136,
+              "Total": 209260168,
+              "WithHelpers": 217371136,
+              "changes": 20
+            },
+            {
+              "seconds": 13.94,
+              "SetStoreUpdateService": 2425192,
+              "com.apple.WebKit.GPU": 63800256,
+              "com.apple.WebKit.Networking": 5063184,
+              "com.apple.WebKit.WebContent": 105874464,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35882136,
+              "Total": 210620040,
+              "WithHelpers": 218731008,
+              "changes": 24
+            }
+          ],
+          "settled": {
+            "seconds": 19.2,
+            "SetStoreUpdateService": 2425192,
+            "com.apple.WebKit.GPU": 17859520,
+            "com.apple.WebKit.Networking": 5079568,
+            "com.apple.WebKit.WebContent": 81216544,
+            "com.apple.audio.SandboxHelper": 5685776,
+            "scidraw-desktop": 35456152,
+            "Total": 139611784,
+            "WithHelpers": 147722752
+          }
+        },
+        {
+          "samples": [
+            {
+              "seconds": 6.74,
+              "SetStoreUpdateService": 2425216,
+              "com.apple.WebKit.GPU": 63996864,
+              "com.apple.WebKit.Networking": 5161488,
+              "com.apple.WebKit.WebContent": 110658616,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36242632,
+              "Total": 216059600,
+              "WithHelpers": 224170592,
+              "changes": 4
+            },
+            {
+              "seconds": 8.18,
+              "SetStoreUpdateService": 2425216,
+              "com.apple.WebKit.GPU": 63882176,
+              "com.apple.WebKit.Networking": 5161488,
+              "com.apple.WebKit.WebContent": 102810680,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36209864,
+              "Total": 208064208,
+              "WithHelpers": 216175200,
+              "changes": 8
+            },
+            {
+              "seconds": 9.61,
+              "SetStoreUpdateService": 2425216,
+              "com.apple.WebKit.GPU": 63898560,
+              "com.apple.WebKit.Networking": 5161488,
+              "com.apple.WebKit.WebContent": 103957560,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36209864,
+              "Total": 209227472,
+              "WithHelpers": 217338464,
+              "changes": 12
+            },
+            {
+              "seconds": 11.06,
+              "SetStoreUpdateService": 2425216,
+              "com.apple.WebKit.GPU": 63947712,
+              "com.apple.WebKit.Networking": 5128720,
+              "com.apple.WebKit.WebContent": 104449080,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36209864,
+              "Total": 209735376,
+              "WithHelpers": 217846368,
+              "changes": 16
+            },
+            {
+              "seconds": 12.49,
+              "SetStoreUpdateService": 2425216,
+              "com.apple.WebKit.GPU": 63931328,
+              "com.apple.WebKit.Networking": 5112336,
+              "com.apple.WebKit.WebContent": 105120824,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36209864,
+              "Total": 210374352,
+              "WithHelpers": 218485344,
+              "changes": 20
+            },
+            {
+              "seconds": 13.93,
+              "SetStoreUpdateService": 2425216,
+              "com.apple.WebKit.GPU": 63931328,
+              "com.apple.WebKit.Networking": 5112336,
+              "com.apple.WebKit.WebContent": 106267704,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 36209864,
+              "Total": 211521232,
+              "WithHelpers": 219632224,
+              "changes": 24
+            }
+          ],
+          "settled": {
+            "seconds": 19.19,
+            "SetStoreUpdateService": 2425216,
+            "com.apple.WebKit.GPU": 18400192,
+            "com.apple.WebKit.Networking": 5112336,
+            "com.apple.WebKit.WebContent": 81544248,
+            "com.apple.audio.SandboxHelper": 5685776,
+            "scidraw-desktop": 35882184,
+            "Total": 140938960,
+            "WithHelpers": 149049952
+          }
+        }
+      ]
+    },
+    "13": {
+      "median": {
+        "scidraw-desktop": 35333320.0,
+        "com.apple.WebKit.WebContent": 100852792.0,
+        "com.apple.WebKit.GPU": 64299980.0,
+        "com.apple.WebKit.Networking": 5120528.0,
+        "Total": 205721248.0,
+        "WithHelpers": 213897776.0
+      },
+      "runs": [
+        {
+          "samples": [
+            {
+              "seconds": 6.75,
+              "SetStoreUpdateService": 2474368,
+              "com.apple.WebKit.GPU": 64013272,
+              "com.apple.WebKit.Networking": 5128720,
+              "com.apple.WebKit.WebContent": 108299320,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35210416,
+              "Total": 212651728,
+              "WithHelpers": 220811872,
+              "changes": 4
+            },
+            {
+              "seconds": 8.19,
+              "SetStoreUpdateService": 2474368,
+              "com.apple.WebKit.GPU": 63751128,
+              "com.apple.WebKit.Networking": 5128720,
+              "com.apple.WebKit.WebContent": 99550264,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35210416,
+              "Total": 203640528,
+              "WithHelpers": 211800672,
+              "changes": 8
+            },
+            {
+              "seconds": 9.63,
+              "SetStoreUpdateService": 2474368,
+              "com.apple.WebKit.GPU": 63898584,
+              "com.apple.WebKit.Networking": 5128720,
+              "com.apple.WebKit.WebContent": 100697144,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35210416,
+              "Total": 204934864,
+              "WithHelpers": 213095008,
+              "changes": 12
+            },
+            {
+              "seconds": 11.06,
+              "SetStoreUpdateService": 2474368,
+              "com.apple.WebKit.GPU": 63587288,
+              "com.apple.WebKit.Networking": 5112336,
+              "com.apple.WebKit.WebContent": 101008440,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35210416,
+              "Total": 204918480,
+              "WithHelpers": 213078624,
+              "changes": 16
+            },
+            {
+              "seconds": 12.51,
+              "SetStoreUpdateService": 2474368,
+              "com.apple.WebKit.GPU": 63783896,
+              "com.apple.WebKit.Networking": 5112336,
+              "com.apple.WebKit.WebContent": 102106168,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35210416,
+              "Total": 206212816,
+              "WithHelpers": 214372960,
+              "changes": 20
+            },
+            {
+              "seconds": 13.95,
+              "SetStoreUpdateService": 2474368,
+              "com.apple.WebKit.GPU": 63800280,
+              "com.apple.WebKit.Networking": 5112336,
+              "com.apple.WebKit.WebContent": 102958136,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35210416,
+              "Total": 207081168,
+              "WithHelpers": 215241312,
+              "changes": 24
+            }
+          ],
+          "settled": {
+            "seconds": 19.2,
+            "SetStoreUpdateService": 2474368,
+            "com.apple.WebKit.GPU": 18039768,
+            "com.apple.WebKit.Networking": 5063184,
+            "com.apple.WebKit.WebContent": 78365752,
+            "com.apple.audio.SandboxHelper": 5685776,
+            "scidraw-desktop": 34800816,
+            "Total": 136269520,
+            "WithHelpers": 144429664
+          }
+        },
+        {
+          "samples": [
+            {
+              "seconds": 6.74,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 64930752,
+              "com.apple.WebKit.Networking": 5161464,
+              "com.apple.WebKit.WebContent": 108610568,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35456224,
+              "Total": 214159008,
+              "WithHelpers": 222335536,
+              "changes": 4
+            },
+            {
+              "seconds": 8.18,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 64799680,
+              "com.apple.WebKit.Networking": 5161464,
+              "com.apple.WebKit.WebContent": 99550216,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35456224,
+              "Total": 204967584,
+              "WithHelpers": 213144112,
+              "changes": 8
+            },
+            {
+              "seconds": 9.63,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 64799680,
+              "com.apple.WebKit.Networking": 5161464,
+              "com.apple.WebKit.WebContent": 100156424,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35456224,
+              "Total": 205573792,
+              "WithHelpers": 213750320,
+              "changes": 12
+            },
+            {
+              "seconds": 11.07,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 64586688,
+              "com.apple.WebKit.Networking": 5112312,
+              "com.apple.WebKit.WebContent": 99992584,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35456224,
+              "Total": 205147808,
+              "WithHelpers": 213324336,
+              "changes": 16
+            },
+            {
+              "seconds": 12.5,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 64914368,
+              "com.apple.WebKit.Networking": 5079544,
+              "com.apple.WebKit.WebContent": 100418568,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35456224,
+              "Total": 205868704,
+              "WithHelpers": 214045232,
+              "changes": 20
+            },
+            {
+              "seconds": 13.94,
+              "SetStoreUpdateService": 2490752,
+              "com.apple.WebKit.GPU": 64881600,
+              "com.apple.WebKit.Networking": 5079544,
+              "com.apple.WebKit.WebContent": 101024776,
+              "com.apple.audio.SandboxHelper": 5685776,
+              "scidraw-desktop": 35456224,
+              "Total": 206442144,
+              "WithHelpers": 214618672,
+              "changes": 24
+            }
+          ],
+          "settled": {
+            "seconds": 19.2,
+            "SetStoreUpdateService": 2490752,
+            "com.apple.WebKit.GPU": 19235776,
+            "com.apple.WebKit.Networking": 5095928,
+            "com.apple.WebKit.WebContent": 73155592,
+            "com.apple.audio.SandboxHelper": 3277328,
+            "scidraw-desktop": 33932512,
+            "Total": 131419808,
+            "WithHelpers": 137187888
+          }
+        }
+      ]
+    }
+  }
+}
