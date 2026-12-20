@@ -21,6 +21,15 @@ pub(super) struct Session {
 }
 
 impl Session {
+    pub fn can_add(&self, doc: &Value) -> bool {
+        self.allow_create
+            && if self.mode == "redraw" {
+                all(doc).any(|obj| self.includes(id(obj)))
+            } else {
+                all(doc).next().is_none()
+            }
+    }
+
     pub fn includes(&self, key: &str) -> bool {
         self.ids.iter().any(|x| x == key)
     }
@@ -86,7 +95,8 @@ impl<S: Services> Engine<S> {
     pub(super) fn allow(&mut self, client: &str, mode: &str) -> Reply<()> {
         if !self.enabled
             || !self.pending.iter().any(|k| k == client)
-            || !matches!(mode, "read" | "preview" | "apply")
+            || !matches!(mode, "read" | "preview" | "apply" | "redraw")
+            || (mode == "redraw" && self.selected.is_empty())
         {
             return Err(invalid("连接请求已失效"));
         }
@@ -100,7 +110,8 @@ impl<S: Services> Engine<S> {
                 ids: self.selected.clone(),
                 version: self.selection_version,
                 until: self.services.now_ms() + GRANT_MS,
-                allow_create: mode != "read" && all(&self.doc).next().is_none(),
+                allow_create: mode == "redraw"
+                    || (mode != "read" && all(&self.doc).next().is_none()),
                 requests: VecDeque::new(),
             },
         );
@@ -185,7 +196,7 @@ impl<S: Services> Engine<S> {
             let doc = &p.plan.doc;
             let preview = valid.then_some(doc);
             json!({"client":p.client,"requestId":p.request_id(),"expires":p.expires,"revision":p.revision,
-                "summary":p.summary,"ops":p.request["ops"],"valid":valid,"preview":preview})
+                "diff":p.plan.diff,"summary":p.summary,"ops":p.request["ops"],"valid":valid,"preview":preview})
         }).collect();
         json!({"doc":self.doc,"pages":self.summaries(),"activePage":self.active_page_id(),"catalog":self.catalog,"selected":self.selected,
             "selectionVersion":self.selection_version,"undo":!self.history.is_empty(),"redo":!self.future.is_empty(),
@@ -362,7 +373,10 @@ impl<S: Services> Engine<S> {
                 self.visible(s, a, &mut result, "selection")?;
                 result["scope"] = json!({"boardId":self.doc["boards"][0]["id"],
                     "nodeIds":ids("nodes"),"edgeIds":ids("edges"),"selectionVersion":self.selection_version,
-                    "edgePolicy":"incident-routes","allowCreate":s.allow_create && all(&self.doc).next().is_none()});
+                    "edgePolicy":"incident-routes","allowCreate":s.can_add(&self.doc)});
+                if s.mode == "redraw" {
+                    result["scope"]["allowDelete"] = true.into();
+                }
                 result["permission"] = s.mode.clone().into();
                 result["expiresAt"] = s.until.into();
             }

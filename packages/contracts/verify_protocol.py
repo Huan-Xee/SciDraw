@@ -15,7 +15,7 @@ def schema(name):
 
 
 change, error = schema("change"), schema("error")
-for fixture in ("change", "branch-preview"):
+for fixture in ("change", "branch-preview", "redraw"):
     request = json.loads((root / "resources/examples" / (fixture + ".json")).read_bytes())
     change.validate(request)
     assert not change.is_valid(dict(request, ops=[]))

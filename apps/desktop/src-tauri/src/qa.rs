@@ -73,8 +73,12 @@ fn production() -> bool {
 fn publication() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-publish")
 }
+fn figures() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-figures")
+}
 pub fn requested() -> bool {
-    production()
+    figures()
+        || production()
         || publication()
         || workspace()
         || handoff()
@@ -102,7 +106,9 @@ pub fn watch(app: &AppHandle) {
 }
 pub fn run(app: &AppHandle) -> Res<()> {
     let win = app.get_webview_window("main").unwrap();
-    let script = if production() {
+    let script = if figures() {
+        include_str!("../../../../Tests/tauri-figures.js")
+    } else if production() {
         include_str!("../../../../Tests/tauri-production.js")
     } else if publication() {
         include_str!("../../../../Tests/tauri-publication.js")
@@ -161,12 +167,44 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
     eprintln!("QA {stage} (revision {})", host.work.revision());
     match stage {
         "failed" => fail(&message["error"].to_string()),
-        "capture" | "capture-small" | "capture-grid" | "capture-snap" | "capture-library"
-        | "capture-prompt" | "capture-pages" | "capture-arrange" | "capture-guides"
-        | "capture-proof" | "capture-tex" | "capture-journal" | "capture-studio"
-        | "capture-pack" | "capture-diagram" | "capture-colors" | "capture-import"
-        | "capture-result" | "capture-panels" | "capture-versions" | "capture-brush"
-        | "capture-styles" | "capture-boolean" | "capture-final" | "capture-tools" => {
+        "review-pair" | "review-change" if figures() => {
+            let answer =
+                host.work
+                    .call(serde_json::json!({"action":"remote","client":"SciDraw QA",
+             "tool":if stage=="review-pair"{"context"}else{"change"},
+             "args":message.get("args").cloned().unwrap_or_else(||serde_json::json!({}))}))?;
+            if answer["code"] != "PAIRING_REQUIRED" && answer["status"] != "pending" {
+                fail(&format!("redraw {answer}"))
+            }
+            host.publish(app, "pair")?;
+        }
+        "capture-recognition"
+        | "capture-review"
+        | "capture"
+        | "capture-small"
+        | "capture-grid"
+        | "capture-snap"
+        | "capture-library"
+        | "capture-prompt"
+        | "capture-pages"
+        | "capture-arrange"
+        | "capture-guides"
+        | "capture-proof"
+        | "capture-tex"
+        | "capture-journal"
+        | "capture-studio"
+        | "capture-pack"
+        | "capture-diagram"
+        | "capture-colors"
+        | "capture-import"
+        | "capture-result"
+        | "capture-panels"
+        | "capture-versions"
+        | "capture-brush"
+        | "capture-styles"
+        | "capture-boolean"
+        | "capture-final"
+        | "capture-tools" => {
             let path = dir().join(format!("{stage}.png"));
             capture(app.get_webview_window("main").unwrap(), path)?;
         }
@@ -198,7 +236,8 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             thread::spawn(move || client(win, process));
         }
         "gui-undo" | "gui-move" => fs::write(dir().join(stage), []).map_err(|e| e.to_string())?,
-        "ui-ok" | "handoff-ok" | "workspace-ok" | "publication-ok" | "production-ok" => {
+        "figures-ok" | "ui-ok" | "handoff-ok" | "workspace-ok" | "publication-ok"
+        | "production-ok" => {
             let path = dir().join("roundtrip.scidraw");
             let expected = host.work.doc();
             if stage == "publication-ok" {

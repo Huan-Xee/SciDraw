@@ -11,11 +11,12 @@ import {
   chosen,
   post,
   nodeTitle,
-  objs,
   candidate,
+  objs,
   cancel,
   show,
 } from './session';
+import { review, reviewSlot } from './review';
 import PaperPrompt from './paper-prompt.txt?raw';
 
 export let validation: CheckResult | null = null;
@@ -33,19 +34,19 @@ export function agents() {
   const pending = state.pending
     .map(
       (client) =>
-        `<div class="card"><b>${esc(client)} 请求连接</b><small>进程来源未验证 · ${esc(current().title)}</small><p>${description}</p><select aria-label="访问方式"><option value="preview">预览后确认</option><option value="read">只读</option><option value="apply">受限直改</option></select><div class="row">${button('deny', '拒绝', '', 'secondary', '', `data-client="${esc(client)}"`)}${button('allow', '允许本次连接', '', 'primary', '', `data-client="${esc(client)}"`)}</div></div>`,
+        `<div class="card"><b>${esc(client)} 请求连接</b><small>进程来源未验证 · ${esc(current().title)}</small><p>${description}</p><select aria-label="访问方式"><option value="preview">预览后确认</option>${ns.length ? '<option value="redraw">局部重绘 · 可增删，逐次确认</option>' : ''}<option value="read">只读</option><option value="apply">受限直改</option></select><div class="row">${button('deny', '拒绝', '', 'secondary', '', `data-client="${esc(client)}"`)}${button('allow', '允许本次连接', '', 'primary', '', `data-client="${esc(client)}"`)}</div></div>`,
     )
     .join('');
   const access = state.access
     .map(
       (s) =>
-        `<div class="card"><div class="spread"><b>${esc(s.client)}</b>${button('deny', '撤销授权', '', 'padded danger', '', `data-client="${esc(s.client)}"`)}</div><p>${s.valid ? `${{ preview: '预览', read: '只读', apply: '受限直改' }[s.mode]} · ${s.ids.length} 项 · ${new Date(s.until).toLocaleTimeString()} 过期` : '选区已变化，撤销后重新配对'}</p></div>`,
+        `<div class="card"><div class="spread"><b>${esc(s.client)}</b>${button('deny', '撤销授权', '', 'padded danger', '', `data-client="${esc(s.client)}"`)}</div><p>${s.valid ? `${{ preview: '预览', redraw: '局部重绘 · 逐次确认', read: '只读', apply: '受限直改' }[s.mode]} · ${s.ids.length} 项 · ${new Date(s.until).toLocaleTimeString()} 过期` : '选区已变化，撤销后重新配对'}</p></div>`,
     )
     .join('');
   const plans = state.proposals
-    .map((p) => {
+    .map((p, index) => {
       const attr = `data-client="${esc(p.client)}" data-request="${esc(p.requestId)}"`;
-      return `<div class="card"><b>${esc(p.client)} · 修订 ${p.revision}</b><small>${p.ops.length} 项操作</small>${p.preview ? candidate(p.preview) : ''}${Object.values(
+      return `<div class="card"><b>${esc(p.client)} · 修订 ${p.revision}</b><small>${p.ops.length} 项操作</small>${reviewSlot(p, index)}${Object.values(
         p.summary,
       )
         .map(
@@ -54,17 +55,18 @@ export function agents() {
         )
         .join(
           '',
-        )}<details><summary>查看操作明细</summary><code>${esc(JSON.stringify(p.ops, null, 2))}</code></details><div class="row">${button('reject', '拒绝', '', 'secondary', '', attr)}${button('approve', p.valid ? '应用修改' : '预览已过期', '', 'primary', '', attr + (p.valid ? '' : ' disabled'))}</div></div>`;
+        )}<details><summary>查看操作明细</summary><code>${esc(JSON.stringify(p.ops, null, 2))}</code></details><div class="row">${button('reject', '拒绝', '', 'secondary', '', attr)}${button('approve', p.valid ? '应用修改' : '预览已过期', '', 'primary', '', attr + ' disabled')}</div></div>`;
     })
     .join('');
   show(
     'agent',
     '外部 Agent',
     `<div class="spread"><span class="row"><i class="statusDot ${state.enabled ? 'active' : ''}"></i>本机桥接${state.enabled ? '已启用' : '已关闭'}</span>${state.enabled ? button('off', '断开全部连接', '', 'secondary danger') : button('on', '启用本机桥接', '', 'primary')}</div>
- ${pending + plans + access}<p class="note">授权绑定当前图稿与选区，30 分钟无写入后失效。外部客户端可能将读取的内容发送给模型。保存、导出和插件管理仅限本机操作。</p>
+ ${pending + plans + access}<p class="note">局部重绘可在当前画板新增分支、修改或移除选中对象，需逐次确认。授权绑定当前图稿与选区，30 分钟无写入后失效。外部客户端可能将读取的内容发送给模型。保存、导出和插件管理仅限本机操作。</p>
  <div class="block"><b>MCP 客户端配置</b><code>${esc(state.cli)}<br>["mcp", "--stdio"]</code><p>启用桥接后，在外部客户端调用 scidraw_context，或从同一终端运行 scidraw context --json。批准配对后重试。</p></div>`,
     button('doctor', '测试连接') + button('copy', '复制配置', 'duplicate', 'primary'),
   );
+  review();
 }
 
 export const SciPackStudio = createPackStudio({

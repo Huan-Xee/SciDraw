@@ -47,6 +47,9 @@ fn points(doc: &V, e: &V) -> Result<Vec<Point>> {
 #[derive(PartialEq)]
 pub struct EdgeRoute(Vec<Point>);
 impl EdgeRoute {
+    pub fn points(&self) -> &[Point] {
+        &self.0
+    }
     pub fn endpoints(&self) -> [Point; 2] {
         [self.0[0], self.0[self.0.len() - 1]]
     }

@@ -67,7 +67,7 @@ impl<S: Services> Engine<S> {
     fn check_scope(&self, s: &Session, scope: &Value, ops: &[Value]) -> Reply<Vec<String>> {
         keys(
             scope,
-            "boardId nodeIds edgeIds selectionVersion edgePolicy allowCreate",
+            "boardId nodeIds edgeIds selectionVersion edgePolicy allowCreate allowDelete",
         )?;
         if !strings(&scope["nodeIds"], 1000)
             || scope.get("edgeIds").is_some_and(|v| !strings(v, 3000))
@@ -80,7 +80,10 @@ impl<S: Services> Engine<S> {
         }
         let nodes = array(&scope["nodeIds"]);
         let edges = array(&scope["edgeIds"]);
-        if scope.get("allowCreate").is_some_and(|v| !v.is_boolean())
+        if scope
+            .get("allowDelete")
+            .is_some_and(|v| !v.is_boolean() || (v == true && s.mode != "redraw"))
+            || scope.get("allowCreate").is_some_and(|v| !v.is_boolean())
             || (number(&scope["selectionVersion"]).is_none()
                 && (scope.get("selectionVersion").is_some()
                     || !nodes.is_empty()
@@ -101,30 +104,43 @@ impl<S: Services> Engine<S> {
                 return Err(denied("只能操作授权对象"));
             }
         }
-        let creating =
-            s.allow_create && scope["allowCreate"] == true && all(&self.doc).next().is_none();
+        let creating = s.can_add(&self.doc) && scope["allowCreate"] == true;
+        let redraw = s.mode == "redraw";
         let mut allowed = Vec::new();
-        let mut keys = HashSet::new();
+        let mut ids = HashSet::new();
         for key in nodes.iter().chain(edges).map(text) {
-            if keys.insert(key) {
+            if ids.insert(key) {
                 allowed.push(key.to_owned());
             }
         }
-        let permitted =
-            |v: &Value| keys.contains(text(v)) || (creating && text(v).starts_with('$'));
+        let permitted = |v: &Value| ids.contains(text(v)) || (creating && text(v).starts_with('$'));
         for (index, op) in ops.iter().enumerate() {
             let kind = text(&op["op"]);
             if kind.is_empty() {
                 return Err(invalid("操作格式无效"));
             }
             if matches!(kind, "node.create" | "edge.connect") && !creating {
-                return Err(denied("只有空白画板允许新建"));
+                return Err(denied("在已有图稿中新增图形需要单独授权局部重绘"));
             }
-            if kind == "edge.setWaypoints" && scope["edgePolicy"] == "created-only" && !creating {
+            if kind == "edge.setWaypoints"
+                && scope["edgePolicy"] == "created-only"
+                && !text(&op["id"]).starts_with('$')
+            {
                 return Err(denied("不可修改已有连线"));
             }
             let in_scope = match kind {
                 "node.create" => true,
+                "object.delete" if redraw && scope["allowDelete"] == true => {
+                    keys(op, "op id")?;
+                    ids.contains(text(&op["id"]))
+                }
+                "node.resize" | "style.patch" if redraw => {
+                    keys(op, "op id patch")?;
+                    if !op["patch"].as_object().is_some_and(|p| !p.is_empty()) {
+                        return Err(invalid("请输入修改项"));
+                    }
+                    permitted(&op["id"])
+                }
                 "edge.connect" => permitted(&op["from"][0]) && permitted(&op["to"][0]),
                 "layout.reflow" => {
                     op["targetIds"].is_array() && array(&op["targetIds"]).iter().all(permitted)
@@ -160,7 +176,9 @@ impl<S: Services> Engine<S> {
                 })
         };
         if !array(&diff["updated"]).iter().all(permitted)
-            || !array(&diff["deleted"]).is_empty()
+            || !array(&diff["deleted"])
+                .iter()
+                .all(|v| scope["allowDelete"] == true && permitted(v))
             || !array(&diff["created"])
                 .iter()
                 .all(|v| plan.created.iter().any(|k| k == text(v)))
@@ -168,7 +186,29 @@ impl<S: Services> Engine<S> {
         {
             return Err(denied("修改超过授权范围"));
         }
-        if ["created", "updated", "rerouted"]
+        if !array(&diff["deleted"]).is_empty() {
+            // Deleting a node also removes incident edges and can dissolve a
+            // group. Check the resulting graph, including implicit effects.
+            let removed: HashSet<_> = array(&diff["deleted"]).iter().map(text).collect();
+            let deleted_nodes: Vec<_> = array(&self.doc["nodes"])
+                .iter()
+                .filter(|n| removed.contains(id(n)))
+                .collect();
+            if deleted_nodes.iter().any(|n| n["locks"]["style"] == true) {
+                return Err(reject("OBJECT_LOCKED", "请先解锁对象样式"));
+            }
+            if !deleted_nodes.is_empty() && self.doc["groups"] != plan.doc["groups"] {
+                let members = json!(deleted_nodes.iter().map(|n| id(n)).collect::<Vec<_>>());
+                if groups::selection(&self.doc, &members)?
+                    .iter()
+                    .flat_map(|unit| &unit.nodes)
+                    .any(|idx| !permitted(&self.doc["nodes"][*idx]["id"]))
+                {
+                    return Err(denied("移除编组成员需要选中整个组"));
+                }
+            }
+        }
+        if ["created", "updated", "rerouted", "deleted"]
             .iter()
             .all(|k| array(&diff[*k]).is_empty())
         {
@@ -269,7 +309,7 @@ impl<S: Services> Engine<S> {
         if !array(&plan.checks["errors"]).is_empty() {
             return Err(reject("CHECK_FAILED", "图形预检未通过"));
         }
-        if s.mode == "preview" || a["mode"] == "preview" {
+        if s.mode != "apply" || a["mode"] == "preview" {
             if self.proposals.len() >= 10 {
                 return Err(invalid("请先处理已有的预览"));
             }
@@ -312,6 +352,13 @@ impl<S: Services> Engine<S> {
         grant.ids.extend(plan.created.iter().cloned());
         grant.until = self.services.now_ms() + GRANT_MS;
         let mut result = grant.filtered(&entry);
+        if grant.mode == "redraw" && !array(&entry["diff"]["deleted"]).is_empty() {
+            // Only the user's acceptance can narrow this grant. Keep its
+            // receipt accessible, without retaining IDs of deleted objects.
+            let live: HashSet<_> = all(&self.doc).map(id).collect();
+            grant.ids.retain(|key| live.contains(key.as_str()));
+            grant.version = self.selection_version;
+        }
         result["status"] = "committed".into();
         result["requestId"] = a["requestId"].clone();
         result["documentId"] = self.doc["documentId"].clone();

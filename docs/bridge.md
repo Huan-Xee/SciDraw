@@ -21,6 +21,15 @@ SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
 
 应用按本机进程区分来源。CLI 以直接父进程为单位，同一终端启动的子命令可能共用授权。不要将该终端交给不信任的脚本使用。另开一个终端、用独立脚本启动或让工具每次重建 shell，都可能形成新身份。MCP 每个持续运行的 stdio 进程是一个单独客户端。重启桥接或应用须重新配对。
 
+## 给选中节点增加一个分支
+
+在编辑器中选中带有输出端口的节点。让客户端请求连接，选择「局部重绘 · 可增删，逐次确认」。默认的「预览后确认」和「受限直改」保留原有边界。选区为空时不显示局部重绘。
+
+1. 客户端获取 `context`，确认 `permission` 为 `redraw`。参考[局部重绘示例](../resources/examples/redraw.json)，替换文档、修订、选区版本、已有编号 `selected` 和端口。根据画板空白位置调整 `atMm`。`$check` 只在本次操作中引用新对象。
+2. 只在需要时保留 `scope.allowCreate` 和 `scope.allowDelete`。新增连线的两端需是已授权对象或本批新节点。`object.delete` 同时检查关联连线和编组，未选中的关联连线不能被级联移除，锁定项不可删。
+3. 即使请求为 `apply`，局部重绘也只返回 `pending`。核对「修改前」与「修改后」，绿色为新增，蓝色为内容或位置修改，红色虚线为移除，紫色虚线为改道。可切换到全图或展开操作明细，逐次决定应用或拒绝。接受后可一次撤销整批改动。
+4. 预览有效期 5 分钟，图稿、选区或组件变化后应重新预览。授权在 30 分钟无写入后过期，或由用户主动撤销。
+
 ## 最小改图
 
 下面用第 7 章的合成标识演示。实际调用时，把 documentId 换为 context 中的值，baseRevision 填其 revision，scope 复制实际对象，id 填目标采样带的标识。每个新意图用新的 requestId。以下内容可保存到 change.json。
@@ -89,7 +98,7 @@ SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
 
 普通命令默认返回一份 JSON，接受 --json。也可用 --stdin 传完整参数对象。doctor、help、schema 只在 CLI 可用。退出码 0 表示成功，2 输入错误，3 待授权或待确认，4 版本与请求冲突，5 业务校验失败，6 连接失败，7 文件失败。
 
-校验范围以 [change.schema.json](../packages/contracts/change.schema.json) 和桌面文档服务为准。最多 200 个操作、1 MiB 参数，拒绝重复键。只开放 node.setParams、node.setText、node.move、node.create、edge.connect、edge.setWaypoints、layout.reflow。新增仅支持空白画板。文件保存、导出、安装、删除、解锁均在桌面执行。`context` 和 `read` 按文档顺序返回授权对象的详情。每次最多 1,000 项，按字节预算也可能提前分页。`total` 是匹配数量。若 `truncated` 为真，保留原筛选条件、修订号和授权，使用 `nextOffset` 作为下次的 `offset`。可用 `scidraw read --limit 50 --offset 0 --json` 自定页长。空白图可按 [双分支预览](../resources/examples/branch-preview.json) 替换 documentId、画板编号和当前修订后提交。
+校验范围以 [change.schema.json](../packages/contracts/change.schema.json) 和桌面文档服务为准。最多 200 个操作、1 MiB 参数，拒绝重复键。基础操作包括 node.setParams、node.setText、node.move、node.create、edge.connect、edge.setWaypoints、layout.reflow。普通授权只在空白画板中新建。局部重绘另支持 node.resize、style.patch、object.delete 和在非空画板新建。文件保存、导出、安装、解锁均在桌面执行。`context` 和 `read` 按文档顺序返回授权对象的详情。每次最多 1,000 项，按字节预算也可能提前分页。`total` 是匹配数量。若 `truncated` 为真，保留原筛选条件、修订号和授权，使用 `nextOffset` 作为下次的 `offset`。可用 `scidraw read --limit 50 --offset 0 --json` 自定页长。空白图可按 [双分支预览](../resources/examples/branch-preview.json) 替换 documentId、画板编号和当前修订后提交。
 
 ## 开发与验证
 

@@ -134,7 +134,7 @@ static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
         tool("catalog","按关键词查询可用组件。",read(json!({"query":{"type":"string"}}),&[]),false),
         tool("read","读取授权对象的摘要。可指定 limit、offset；若 truncated 为真，保留相同 ids 与 revision，按 nextOffset 续读。",paged(json!({"ids":{"type":"array","minItems":0,"maxItems":1000,"items":text}})),false),
         tool("changes","读取指定修订之后的变更。",read(json!({"since":uint}),&["since"]),false),
-        tool("change","一次预览或提交一批操作。先读 context，每批使用唯一 requestId，重试保持内容与 ID 不变。最多 200 项、1 MiB。",change,true),
+        tool("change","一次预览或提交一批操作。先读 context 并沿用 scope。redraw 授权可新增分支、调整尺寸样式和移除选中对象，必须由用户审批。每批使用唯一 requestId，重试保持内容与 ID 不变。最多 200 项、1 MiB。",change,true),
         tool("result","按 requestId 查询本会话的请求结果。",read(json!({"requestId":text}),&["requestId"]),false),
         tool("check","检查当前范围内的图形。",read(json!({"profile":text}),&[]),false),
         tool("undo","只撤销本会话位于栈顶的指定事务。",object(json!({"documentId":text,"transactionId":text,"baseRevision":uint,"selectionVersion":uint}),&["documentId","transactionId","baseRevision","selectionVersion"]),true),

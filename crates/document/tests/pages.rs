@@ -477,3 +477,136 @@ fn selection_delta_is_independent_of_unselected_content_and_expires_grants() {
     assert!(s.to_string().len() < 512);
     assert!(state(&mut e).to_string().len() > 100_000);
 }
+
+fn branch(grant: &str, selection: usize) -> (Editor, Value, Vec<Value>) {
+    let mut e = many_texts(0);
+    ok(
+        &mut e,
+        json!({"action":"edit","ops":[
+            {"op":"node.create","type":"core.block","atMm":[20,30],"bind":"$root"},
+            {"op":"node.create","type":"core.block","atMm":[110,30],"bind":"$other"},
+            {"op":"edge.connect","from":["$root","out"],"to":["$other","in"]}
+        ]}),
+    );
+    let d = doc(&mut e);
+    let ids = vec![
+        d["nodes"][0]["id"].clone(),
+        d["edges"][0]["id"].clone(),
+        d["nodes"][1]["id"].clone(),
+    ];
+    ok(&mut e, json!({"action":"select","ids":ids[..selection]}));
+    ok(&mut e, json!({"action":"bridge","enabled":true}));
+    let c = json!({"action":"remote","tool":"context","client":"paper","args":{}});
+    assert_eq!(e.call(c.clone())["code"], "PAIRING_REQUIRED");
+    let r = e.call(json!({"action":"allow","client":"paper","mode":grant}));
+    assert_eq!(r["status"], "ok", "{r}");
+    let ctx = e.call(c);
+    (e, ctx, ids)
+}
+
+fn submit(e: &mut Editor, ctx: &Value, id: &str, ops: Value) -> Value {
+    e.call(
+        json!({"action":"remote","tool":"change","client":"paper","args":{
+        "apiVersion":1,"mode":"apply","documentId":ctx["documentId"],"baseRevision":ctx["revision"],
+        "scope":ctx["scope"],"requestId":id,"ops":ops}}),
+    )
+}
+
+fn approve(e: &mut Editor, id: &str) -> Value {
+    e.call(json!({"action":"decide","client":"paper","requestId":id,"accept":true}))
+}
+
+#[test]
+fn redraw_adds_a_branch_only_after_approval_and_preserves_other_nodes() {
+    let (mut e, c, k) = branch("redraw", 1);
+    assert_eq!(c["permission"], "redraw");
+    assert_eq!(c["scope"]["allowCreate"], true);
+    let prior = doc(&mut e);
+    let ops = json!([
+        {"op":"node.setText","id":k[0],"text":"输入"},
+        {"op":"node.create","type":"core.block","atMm":[120,92],"bind":"$new","params":{"title":"质检"}},
+        {"op":"node.resize","id":"$new","patch":{"w":40,"h":20}},
+        {"op":"style.patch","id":"$new","patch":{"accent":"#006DB0"}},
+        {"op":"edge.connect","from":[k[0],"out"],"to":["$new","in"],"bind":"$branch"}
+    ]);
+    let r = submit(&mut e, &c, "branch", ops.clone());
+    assert_eq!(r["status"], "pending", "{r}");
+    assert_eq!(doc(&mut e), prior);
+    let s = state(&mut e);
+    let p = &s["proposals"][0];
+    assert_eq!(p["diff"]["updated"], json!([k[0]]));
+    assert_eq!(p["diff"]["created"].as_array().unwrap().len(), 2);
+    let accepted = approve(&mut e, "branch");
+    assert_eq!(accepted["status"], "committed", "{accepted}");
+    assert_eq!(doc(&mut e)["nodes"], p["preview"]["nodes"]);
+    assert_eq!(doc(&mut e)["nodes"][1], prior["nodes"][1]);
+    assert_eq!(submit(&mut e, &c, "branch", ops), accepted);
+    ok(&mut e, json!({"action":"undo"}));
+    assert_eq!(doc(&mut e)["nodes"], prior["nodes"]);
+    assert_eq!(doc(&mut e)["edges"], prior["edges"]);
+}
+
+#[test]
+fn redraw_rejects_hidden_endpoints_cascade_and_broader_permissions() {
+    let (mut e, c, k) = branch("redraw", 1);
+    let prior = doc(&mut e);
+    for (i, op) in [
+        json!({"op":"edge.connect","from":[k[0],"out"],"to":[k[2],"in"]}),
+        json!({"op":"object.delete","id":k[0]}), // incident edge not selected
+        json!({"op":"object.delete","id":k[2]}),
+        json!({"op":"style.patch","id":k[2],"patch":{"fill":"#000000"}}),
+        json!({"op":"node.resize","id":k[2],"patch":{"w":22}}),
+        json!({"op":"lock.patch","id":k[0],"patch":{"style":false}}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let r = submit(&mut e, &c, &i.to_string(), json!([op]));
+        assert_eq!(r["status"], "rejected", "{r}");
+    }
+    assert_eq!(doc(&mut e), prior);
+    for grant in ["apply", "preview"] {
+        let (mut e, mut ctx, ids) = branch(grant, 3);
+        ctx["scope"]["allowCreate"] = true.into();
+        let r = submit(
+            &mut e,
+            &ctx,
+            "add",
+            json!([{"op":"node.create","type":"core.shape","atMm":[1,300]}]),
+        );
+        assert_eq!(r["status"], "rejected", "{r}");
+        ctx["scope"]["allowDelete"] = true.into();
+        let r = submit(
+            &mut e,
+            &ctx,
+            "del",
+            json!([{"op":"object.delete","id":ids[0]}]),
+        );
+        assert_eq!(r["status"], "rejected", "{r}");
+    }
+}
+
+#[test]
+fn redraw_can_remove_only_an_explicitly_authorized_subgraph() {
+    let (mut e, mut ctx, k) = branch("redraw", 2);
+    let prior = doc(&mut e);
+    let op = json!([{"op":"object.delete","id":k[0]}]);
+    ctx["scope"]["allowDelete"] = false.into();
+    assert_eq!(submit(&mut e, &ctx, "no", op.clone())["status"], "rejected");
+    ctx["scope"]["allowDelete"] = true.into();
+    let r = submit(&mut e, &ctx, "yes", op);
+    assert_eq!(r["status"], "pending", "{r}");
+    assert_eq!(
+        state(&mut e)["proposals"][0]["diff"]["deleted"],
+        json!([k[0], k[1]])
+    );
+    assert_eq!(approve(&mut e, "yes")["status"], "committed");
+    assert_eq!(doc(&mut e)["nodes"], json!([prior["nodes"][1]]));
+    assert_eq!(doc(&mut e)["edges"], json!([]));
+    let result = e.call(
+        json!({"action":"remote","tool":"result","client":"paper","args":{"requestId":"yes"}}),
+    );
+    assert_eq!(result["status"], "committed", "{result}");
+    ok(&mut e, json!({"action":"undo"}));
+    assert_eq!(doc(&mut e)["nodes"], prior["nodes"]);
+}

@@ -140,18 +140,26 @@ fn file_panel(mtm: MainThreadMarker, request: &Value, open: bool) -> Res<Value> 
     // nullable UTType. Both this object and UTTypeData are valid for the
     // panel's NSArray<UTType *> property, which is copied by AppKit.
     unsafe {
-        let kind: Option<Retained<AnyObject>> =
-            msg_send![class!(UTType), typeWithFilenameExtension: &*NSString::from_str(ext)];
-        let previous: Option<Retained<AnyObject>> =
-            if let Some(older) = legacy::extension(ext).filter(|_| open) {
-                msg_send![class!(UTType), typeWithFilenameExtension: &*NSString::from_str(older)]
-            } else {
-                None
-            };
-        let kind = kind.as_deref().unwrap_or(UTTypeData);
-        let types = match previous.as_deref() {
-            Some(old) => NSArray::from_slice(&[kind, old]),
-            None => NSArray::from_slice(&[kind]),
+        let mut exts = match ext {
+            "figure" => vec!["png", "jpg", "jpeg", "tif", "tiff", "heic", "webp", "pdf"],
+            "photo" => vec!["png", "jpg", "jpeg", "tif", "tiff", "heic", "webp"],
+            _ => vec![ext],
+        };
+        if let Some(older) = legacy::extension(ext).filter(|_| open) {
+            exts.push(older);
+        }
+        let kinds: Vec<Retained<AnyObject>> = exts
+            .into_iter()
+            .filter_map(|name| {
+                let ty: Option<Retained<AnyObject>> =
+                    msg_send![class!(UTType), typeWithFilenameExtension:&*NSString::from_str(name)];
+                ty
+            })
+            .collect();
+        let types = if kinds.is_empty() {
+            NSArray::from_slice(&[UTTypeData])
+        } else {
+            NSArray::from_retained_slice(&kinds)
         };
         let _: () = msg_send![&*panel, setAllowedContentTypes: &*types];
     }

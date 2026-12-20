@@ -24,6 +24,7 @@ pub struct Desktop {
     pub bridge: Option<Bridge>,
     testing: bool,
     waiting: Option<PathBuf>,
+    pub media: Option<crate::media::Source>,
     sent_stencils: BTreeSet<String>,
     #[cfg(debug_assertions)]
     pub driver: Option<u32>,
@@ -51,6 +52,7 @@ impl Desktop {
             ready: false,
             bridge: None,
             waiting: None,
+            media: None,
             sent_stencils: BTreeSet::new(),
             #[cfg(debug_assertions)]
             driver: None,
@@ -356,6 +358,15 @@ impl Desktop {
             "createTemplate" => self.create_template(app, &message)?,
             "drawio" => self.save_drawio(app)?,
             "ready" => self.ready(app)?,
+            "mediaClose" => {
+                if self
+                    .media
+                    .as_ref()
+                    .is_some_and(|s| s.id == message["ticket"])
+                {
+                    self.media = None;
+                }
+            }
             "new" => {
                 if self.confirm_replace(app)? {
                     self.work.blank(message)?;

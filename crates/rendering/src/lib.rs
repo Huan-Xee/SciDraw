@@ -4,6 +4,7 @@ mod ffi;
 mod geometry;
 mod publication;
 mod quartz;
+pub mod raster;
 pub use publication::{preflight, print_metrics};
 mod svg;
 mod text;

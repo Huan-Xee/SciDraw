@@ -2,6 +2,7 @@ import type { GridPreferences, Panels, ShapePreferences, SnapshotEvent } from '.
 import type { EditGesture, EditorSnapshot, Point, Port } from './model';
 import { $, desk, board, canvas, menu, dlg, esc, iconPaths, button } from './elements';
 import { graphics, type DragPatch } from './graphics';
+import { review } from './review';
 import { createScene } from './scene';
 import { SciArrange } from './arrange';
 import { SciEquations } from './equations';
@@ -827,6 +828,9 @@ function command(k: string, el?: HTMLElement) {
     case 'allow':
     case 'deny':
       post(k, { client: prop.client, mode: el?.closest('.card')?.querySelector('select')?.value || 'read' });
+      break;
+    case 'reviewView':
+      review(el);
       break;
     case 'approve':
     case 'reject':

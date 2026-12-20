@@ -270,6 +270,21 @@ extern "C" {
         options: u32,
     ) -> Ref;
     pub fn CGBitmapContextCreateImage(c: Ref) -> Ref;
+    pub fn CGImageGetWidth(image: Ref) -> usize;
+    pub fn CGImageGetHeight(image: Ref) -> usize;
+    pub fn CGImageCreateWithImageInRect(image: Ref, rect: Rect) -> Ref;
+    pub fn CGContextDrawImage(c: Ref, rect: Rect, image: Ref);
+    pub fn CGContextConcatCTM(c: Ref, transform: Transform);
+    pub fn CGContextDrawPDFPage(c: Ref, page: Ref);
+    pub fn CGPDFDocumentIsUnlocked(doc: Ref) -> bool;
+    pub fn CGPDFPageGetRotationAngle(page: Ref) -> i32;
+    pub fn CGPDFPageGetDrawingTransform(
+        page: Ref,
+        kind: i32,
+        rect: Rect,
+        rotation: i32,
+        preserve: bool,
+    ) -> Transform;
 }
 #[link(name = "ImageIO", kind = "framework")]
 extern "C" {
@@ -278,6 +293,14 @@ extern "C" {
     pub static kCGImagePropertyPNGDictionary: Ref;
     pub static kCGImagePropertyPNGXPixelsPerMeter: Ref;
     pub static kCGImagePropertyPNGYPixelsPerMeter: Ref;
+    pub static kCGImagePropertyOrientation: Ref;
+    pub static kCGImageSourceCreateThumbnailFromImageAlways: Ref;
+    pub static kCGImageSourceCreateThumbnailWithTransform: Ref;
+    pub static kCGImageSourceThumbnailMaxPixelSize: Ref;
+    pub static kCGImageSourceShouldCache: Ref;
+    pub static kCGImageDestinationLossyCompressionQuality: Ref;
+    pub fn CGImageSourceCreateThumbnailAtIndex(source: Ref, index: usize, options: Ref) -> Ref;
+    pub fn CGImageSourceGetCount(source: Ref) -> usize;
     pub static kCGImagePropertyPixelWidth: Ref;
     pub static kCGImagePropertyPixelHeight: Ref;
     pub fn CGImageDestinationCreateWithData(

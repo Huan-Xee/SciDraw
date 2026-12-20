@@ -8,7 +8,7 @@ use std::{
     fmt::Write,
 };
 
-fn escape(s: &str) -> String {
+pub(super) fn escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
         match ch {
@@ -79,7 +79,7 @@ fn primitive(out: &mut String, p: &V) {
         out.push_str("/>")
     }
 }
-fn primitives(out: &mut String, parts: &V) {
+pub(super) fn primitives(out: &mut String, parts: &V) {
     for part in array(parts) {
         primitive(out, part)
     }
@@ -482,6 +482,7 @@ pub(super) fn invoke(tag: &str, args: &V) -> Result<V> {
             args[5] == true,
         ),
         "candidate" => candidate(&args[0]),
+        "compare" => compare::compare(args),
         "thumb" => thumb(&args[0]),
         "primitive" => {
             let mut out = String::new();
@@ -544,6 +545,26 @@ mod tests {
         assert!(text(&preview).contains(r#"viewBox="0 0 100 60""#));
         assert!(text(&preview).contains("图 &lt;1&gt;"));
         assert!(!text(&preview).contains("data-"));
+    }
+
+    #[test]
+    fn compare_views_share_a_crop_and_keep_markup_inert() {
+        let before = board();
+        let mut after = before.clone();
+        after["nodes"][0]["frameMm"]["x"] = 10.into();
+        let r = invoke(
+            "compare",
+            &json!([before,after,{"updated":["left"],"rerouted":["link"]}]),
+        )
+        .unwrap();
+        assert_eq!(r["full"], "0 0 100 60");
+        for side in ["left", "right"] {
+            let s = text(&r[side]);
+            assert!(s.contains("class=\"updated\"") && s.contains("class=\"rerouted\""));
+            assert!(!s.contains("data-id="));
+            assert!(s.contains("图 &lt;1&gt;"));
+        }
+        assert_ne!(r["left"], r["right"]);
     }
 
     #[test]

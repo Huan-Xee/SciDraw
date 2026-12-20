@@ -77,6 +77,7 @@ type Request =
   | { kind: 'styleSample'; id: string }
   | { kind: 'import'; format: string; source?: string }
   | { kind: 'diagram'; source?: string; mode: string }
+  | { kind: 'mediaOpen'; photo: boolean }
   | { kind: 'paper' }
   | { kind: 'outline'; text: string; mode: string };
 
@@ -91,6 +92,7 @@ interface Replies {
   styleSample: BrushStyle;
   import: ImportResult | null;
   diagram: ImportResult;
+  mediaOpen: { ticket: string } | null;
   paper: { text: string; pages: number; truncated: boolean } | null;
   outline: string;
 }

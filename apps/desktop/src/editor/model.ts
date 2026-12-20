@@ -88,7 +88,7 @@ export interface EditorSnapshot extends Snapshot {
   access: {
     client: string;
     valid: boolean;
-    mode: 'read' | 'preview' | 'apply';
+    mode: 'read' | 'preview' | 'apply' | 'redraw';
     ids: string[];
     until: number;
   }[];
@@ -99,6 +99,7 @@ export interface EditorSnapshot extends Snapshot {
     valid: boolean;
     ops: Op[];
     preview?: Diagram;
+    diff: Record<'created' | 'updated' | 'deleted' | 'rerouted', string[]>;
     summary: Record<string, { count: number; normal: number; highlight: number }>;
   }[];
   cli: string;

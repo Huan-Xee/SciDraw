@@ -2,6 +2,7 @@
 //! belong to the host. Keep only referenced stencil paths in the canvas.
 mod alignment;
 mod artwork;
+mod compare;
 mod gestures;
 mod overlays;
 mod preview;

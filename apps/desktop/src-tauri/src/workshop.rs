@@ -78,7 +78,7 @@ impl Desktop {
         }
         Ok(())
     }
-    pub fn workshop(&mut self, mut r: Value) -> Res<Value> {
+    pub fn ensure_context(&self, r: &Value) -> Res<()> {
         if !self.ready
             || r["pageId"] != self.work.active_page_id()
             || r["revision"] != self.work.revision()
@@ -86,7 +86,37 @@ impl Desktop {
         {
             return Err("图稿已变化，请关闭面板后重试。".into());
         }
+        Ok(())
+    }
+    pub fn workshop(&mut self, mut r: Value) -> Res<Value> {
+        self.ensure_context(&r)?;
         let mut result = match r["kind"].as_str().unwrap_or_default() {
+            "mediaOpen" => {
+                let bytes = if self.testing {
+                    #[cfg(debug_assertions)]
+                    {
+                        crate::vision::example(if r["photo"] == true { "png" } else { "pdf" })?
+                    }
+                    #[cfg(not(debug_assertions))]
+                    {
+                        return Err("未启用测试数据".into());
+                    }
+                } else {
+                    let Some(path) = choose(if r["photo"] == true {
+                        "photo"
+                    } else {
+                        "figure"
+                    })?
+                    else {
+                        return Ok(Value::Null);
+                    };
+                    storage::read(&path)?
+                };
+                let src = crate::media::Source::new(bytes);
+                let ticket = src.id.clone();
+                self.media = Some(src);
+                return Ok(json!({"ticket":ticket}));
+            }
             "versions" => return self.work.versions(),
             "checkpoint" => {
                 let key = self

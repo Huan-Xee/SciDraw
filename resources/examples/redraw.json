@@ -1,0 +1,23 @@
+{
+  "apiVersion": 1,
+  "requestId": "redraw-001",
+  "documentId": "demo",
+  "baseRevision": 1,
+  "mode": "preview",
+  "scope": {
+    "boardId": "b1",
+    "selectionVersion": 1,
+    "nodeIds": ["selected"],
+    "edgeIds": [],
+    "allowCreate": true,
+    "allowDelete": false,
+    "edgePolicy": "incident-routes"
+  },
+  "ops": [
+    {"op": "node.create", "type": "core.block", "bind": "$check",
+      "atMm": [92, 44], "params": {"title": "独立验证"}},
+    {"op": "node.resize", "id": "$check", "patch": {"w": 35, "h": 17}},
+    {"op": "style.patch", "id": "$check", "patch": {"accent": "#24669E"}},
+    {"op": "edge.connect", "from": ["selected", "out"], "to": ["$check", "in"]}
+  ]
+}

@@ -13,6 +13,8 @@ reqwest = { version = "0.13", default-features=false,features=["json"] }
 scidraw-geometry = {path = "../../../crates/geometry"}
 scidraw-rendering = {path = "../../../crates/rendering"}
 objc2 = "0.6"
+objc2-core-foundation = {version="0.3",default-features=false,features=["std","CFCGTypes","objc2"]}
+base64 = "0.22"
 objc2-foundation = {version = "0.3", default-features = false, features = [
     "std", "NSString", "NSData", "NSArray", "NSURL", "NSJSONSerialization",
     "NSUserDefaults", "NSDictionary", "NSError", "NSValue", "NSPropertyList", "NSEnumerator"

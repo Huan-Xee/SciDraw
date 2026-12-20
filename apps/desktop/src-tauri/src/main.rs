@@ -2,6 +2,7 @@
 mod desktop;
 mod diagram;
 mod legacy;
+mod media;
 mod menu;
 mod paper;
 mod platform;
@@ -9,6 +10,7 @@ mod platform;
 mod qa;
 mod stencils;
 mod versions;
+mod vision;
 mod workspace;
 use desktop::Desktop;
 use scidraw_storage as storage;
@@ -80,6 +82,23 @@ fn workshop(app: AppHandle, window: tauri::WebviewWindow, request: Value) -> Res
         Ok(())
     })?;
     Ok(result)
+}
+#[tauri::command]
+async fn media(app: AppHandle, window: tauri::WebviewWindow, request: Value) -> Res<Value> {
+    if window.label() != "main" {
+        return Err("无效窗口。".into());
+    }
+    let mut input = None;
+    with_host(&app, |host| {
+        host.ensure_context(&request)?;
+        input = host
+            .media
+            .as_ref()
+            .filter(|s| s.id == request["ticket"])
+            .cloned();
+        Ok(())
+    })?;
+    media::run(input.ok_or("请先打开图片或 PDF。")?, request).await
 }
 #[tauri::command]
 async fn draw_model(
@@ -187,6 +206,7 @@ fn start() -> Res<()> {
             dispatch,
             stencil_thumbnails,
             workshop,
+            media,
             draw_model
         ])
         .on_menu_event(|app, event| {

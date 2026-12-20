@@ -23,4 +23,5 @@ target/debug/scidraw-desktop --qa-handoff
 target/debug/scidraw-desktop --qa-workspace
 target/debug/scidraw-desktop --qa-publish
 target/debug/scidraw-desktop --qa-production
+target/debug/scidraw-desktop --qa-figures
 printf '已完成 Rust、前端、渲染、兼容性、实窗与接力测试。\n'

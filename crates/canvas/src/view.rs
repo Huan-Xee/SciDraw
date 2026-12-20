@@ -126,6 +126,16 @@ pub(super) fn invoke(tag: &str, args: &V) -> Result<V> {
             json!([next, [pan(0), pan(1)]])
         }
         "pan" => json!([num(&args[0][0]) + n(1), num(&args[0][1]) + n(2)]),
+        "region" => {
+            let (w, h) = (n(6), n(7));
+            if w <= 0. || h <= 0. {
+                return Err(invalid("图片尚未就绪"));
+            }
+            let x = |v: f64| ((v - n(4)) / w).clamp(0., 1.);
+            let y = |v: f64| ((v - n(5)) / h).clamp(0., 1.);
+            let (x0, y0, x1, y1) = (x(n(0)), y(n(1)), x(n(2)), y(n(3)));
+            json!([x0.min(x1), y0.min(y1), (x0 - x1).abs(), (y0 - y1).abs()])
+        }
         "pointer" => json!([round((n(0) - n(2)) / n(4)), round((n(1) - n(3)) / n(4))]),
         "drag" => {
             let (x, y) = (n(0) - n(2), n(1) - n(3));

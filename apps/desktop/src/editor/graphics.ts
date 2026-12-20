@@ -32,6 +32,7 @@ interface Results {
   'ShapeLibrary.sync': void;
   'art.thumb': string;
   'art.candidate': string;
+  'art.compare': { left: string; right: string; focus: string; full: string };
   'art.strip': { colors: string[]; normal: number; node: Shape } | null;
   'art.draw': Artwork;
   'art.selection': SelectionPatch;
@@ -54,6 +55,7 @@ interface Results {
   'view.percent': number;
   'view.fit': number;
   'view.zoom': [number, Point];
+  'view.region': [number, number, number, number];
   'view.pointer': Point;
   'view.drag': { ux: number; uy: number; dx: number; dy: number; started: boolean };
   'view.pan': Point;

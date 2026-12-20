@@ -17,6 +17,7 @@ export function createStudio(setTool: Parameters<typeof createComposition>[0]) {
     ['palette', 'palette', '科研配色', '按选区或整张画板套用'],
     ['importFigure', 'open', '导入图形', 'SVG、draw.io 与 XML'],
     ['saveDrawio', 'export', '导出 draw.io', '将所有画板写入同一文件'],
+    ['recognize', 'grid', 'AI 论文识图', '框选 PDF 或图片，重建节点与连线'],
     ['aiDraw', 'matrix', 'AI 论文绘图', '从论文生成流程图或模型结构图'],
     ['packStudio', 'plugin', '从选区制作插件', '保存为可重复使用的模板'],
     ['brush', 'brush', '格式刷', '复制颜色、线宽和文字样式'],
@@ -222,7 +223,7 @@ export function createStudio(setTool: Parameters<typeof createComposition>[0]) {
 ${val('sci-paper').trim() || '请使用我随附的论文。'}`;
   }
   function intake(ai: boolean) {
-    const paperForm = `<div class="spread"><label for="sci-graph">图稿类型</label><select id="sci-graph"><option value="flow">研究流程图</option><option value="model">模型结构图</option></select><button class="secondary" id="sci-pdf">提取 PDF 文字…</button></div>
+    const paperForm = `<div class="spread"><label for="sci-graph">图稿类型</label><select id="sci-graph"><option value="flow">研究流程图</option><option value="model">模型结构图</option></select><button class="secondary" data-action="recognize">框选插图</button><button class="secondary" id="sci-pdf">提取 PDF 文字…</button></div>
     <label>论文摘要或方法段落<textarea id="sci-paper" rows="4" maxlength="16000" placeholder="粘贴论文内容，或从 PDF 读取文字层。可修改后再生成。"></textarea></label>
     <div class="sci-local"><label>本机模型<input id="sci-model" value="qwen3:8b" maxlength="120"></label>${field('sci-port', '端口', 11434, 1, 65535, 1)}
      <button id="sci-generate" class="primary">本机生成</button><button id="sci-copy" class="secondary">复制提示词</button></div>
@@ -346,6 +347,8 @@ ${val('sci-paper').trim() || '请使用我随附的论文。'}`;
     preflight,
     importFigure: () => intake(false),
     aiDraw: () => intake(true),
+    recognize: () =>
+      void import('./recognition').then((m) => m.recognition()).catch((e) => tip(String(e), true)),
     equation: () => SciEquations.open(),
     editEquation: () => SciEquations.open(chosen()[0]),
     packStudio: () => SciPackStudio.open(),

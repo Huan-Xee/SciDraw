@@ -94,6 +94,7 @@ export async function startDesktop() {
       .then(() => invoke<void>('dispatch', { message }))
       .catch((reason: unknown) => window.receive('error', describe(reason)));
   };
+  window.sciMedia = (request) => queue.then(() => invoke('media', { request }));
   window.sciWorkshop = (request) => queue.then(() => invoke('workshop', { request }));
   window.sciModel = (args) => invoke<string>('draw_model', args);
   window.receive = (kind, data) => {

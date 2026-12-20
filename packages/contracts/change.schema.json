@@ -266,6 +266,70 @@
               "preserveManual"
             ],
             "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "id" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "node.resize",
+                "type" : "string"
+              },
+              "patch" : {
+                "minProperties" : 1,
+                "type" : "object"
+              }
+            },
+            "required" : [
+              "op",
+              "id",
+              "patch"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "id" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "style.patch",
+                "type" : "string"
+              },
+              "patch" : {
+                "minProperties" : 1,
+                "type" : "object"
+              }
+            },
+            "required" : [
+              "op",
+              "id",
+              "patch"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "id" : {
+                "minLength" : 1,
+                "type" : "string"
+              },
+              "op" : {
+                "const" : "object.delete",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "op",
+              "id"
+            ],
+            "type" : "object"
           }
         ]
       },
@@ -298,6 +362,9 @@
       ],
       "properties" : {
         "allowCreate" : {
+          "type" : "boolean"
+        },
+        "allowDelete" : {
           "type" : "boolean"
         },
         "boardId" : {

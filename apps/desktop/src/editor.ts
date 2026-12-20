@@ -90,6 +90,7 @@ declare global {
     scidrawCanvas: Surface;
     scidrawGraphics: ReturnType<typeof bindCanvas>;
     scidrawThumbnails: (keys: string[]) => Promise<string[]>;
+    sciMedia: (request: Record<string, unknown>) => Promise<unknown>;
     sciWorkshop: (request: Record<string, unknown>) => Promise<unknown>;
     sciModel: (args: { prompt: string; port: number; model: string }) => Promise<string>;
     scidrawUI: WorkbenchHost;
