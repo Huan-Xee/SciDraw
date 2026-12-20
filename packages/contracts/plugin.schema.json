@@ -12,7 +12,7 @@
     },
     "version": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){2}$"},
     "apiVersion": {"const": 1},
-    "minAppVersion": {"type": "string", "pattern": "^(0\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})|1\\.0\\.0)$"},
+    "minAppVersion": {"type": "string", "pattern": "^(0\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})|1\\.[0-3]\\.(0|[1-9][0-9]{0,8})|1\\.4\\.0)$"},
     "name": {"$ref": "#/$defs/label"}, "author": {"$ref": "#/$defs/label"}, "license": {"$ref": "#/$defs/label"},
     "rights": {
       "type": "object", "additionalProperties": false, "required": ["snapshot", "shareSnapshot", "export"],
@@ -125,7 +125,7 @@
       "else": {"$ref": "#/$defs/classicTemplate"}
     },
     "fragment": {
-      "description": "选区模板要求 manifest.minAppVersion 至少为 0.8.0。坐标以选区左上角为原点，boardId 统一为 b1。仅包含选中图形、内部连线和完整分组，快照按 snapshotRef 一一对应。默认授权 LicenseRef-SciDraw-Personal 仅供作者本人复用；LicenseRef-SciDraw-Team 允许经作者授权的协作者在项目内共享。第三方素材仍遵守原许可。",
+      "description": "选区模板要求 manifest.minAppVersion 至少为 0.8.0。自定义线宽需要 1.0.0，数据图表需要 1.4.0。照片不进入模板。坐标以选区左上角为原点，boardId 统一为 b1。仅包含选中图形、内部连线和完整分组，快照按 snapshotRef 一一对应。默认授权 LicenseRef-SciDraw-Personal 仅供作者本人复用；LicenseRef-SciDraw-Team 允许经作者授权的协作者在项目内共享。第三方素材仍遵守原许可。",
       "type": "object", "additionalProperties": false,
       "required": ["format", "category", "boardMm", "nodes", "edges", "order", "groups", "snapshots"],
       "properties": {
@@ -134,7 +134,7 @@
         "boardMm": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0.05, "maximum": 1000}},
         "nodes": {
           "$ref": "document.schema.json#/properties/nodes", "minItems": 1,
-          "items": {"properties": {"boardId": {"const": "b1"}}}
+          "items": {"properties": {"boardId": {"const": "b1"}, "type": {"not": {"const": "core.photo"}}}}
         },
         "edges": {"$ref": "document.schema.json#/properties/edges"},
         "order": {"$ref": "document.schema.json#/properties/order", "minItems": 1},

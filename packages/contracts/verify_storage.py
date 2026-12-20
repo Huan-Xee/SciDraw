@@ -141,7 +141,8 @@ if __name__ == "__main__":
         (["nodes", 0, "type"], "core.unknown"), (["nodes", 0, "overrides", "ink"], "url(x)"),
     ])
     invalid(plugin, manifest, [
-        (["minAppVersion"], "1.0.1"), (["minAppVersion"], "1.1.0"),
+        (["minAppVersion"], "1.4.1"), (["minAppVersion"], "1.5.0"),
+        (["minAppVersion"], "1.04.0"), (["minAppVersion"], "2.0.0"),
         (["id"], "core.injected"), (["version"], "1.1"), (["apiVersion"], 2),
         (["permissions"], ["network"]), (["contributes", 0, "src"], "../file.svg"),
         (["contributes", 2, "kind"], "script"), (["rights", "shareSnapshot"], False),
@@ -168,7 +169,9 @@ if __name__ == "__main__":
                    "fill": "#215B9C" if i >= 13 else "#CEDBE8"} for i in range(25)],
     }
     check(snapshot, snap)
-    for minimum in ("0.8.0", "0.8.1", "0.9.0", "1.0.0"):
+    desktop_version = load(ROOT / "apps/desktop/src-tauri/tauri.conf.json")["version"]
+    for minimum in ("0.8.0", "0.8.1", "0.9.0", "1.0.0", "1.0.1", "1.1.0",
+                    "1.2.0", "1.3.999999999", desktop_version):
         check(plugin, {**manifest, "minAppVersion": minimum})
     fragment = {
         "format": "scidraw.fragment", "category": "我的模板", "boardMm": [75, 6],
@@ -188,6 +191,22 @@ if __name__ == "__main__":
         (["parts", 0, "kind"], "script"), (["parts", 0, "fill"], "url(file:///x)"),
         (["parts", 0, "onclick"], "run"), (["parts", 0, "w"], 0), (["rights", "export"], False),
     ])
+    # The standalone authoring contract must accept charts created by the host
+    # and reject a photo even when its document-level parameters are valid.
+    example = EXAMPLES / "science.scidraw"
+    inspect_archive(example)
+    with ZipFile(example) as archive:
+        science = json.loads(archive.read("document.json"))
+    chart = science["pages"][2]["content"]["nodes"][0]
+    photo = science["nodes"][0]
+    assert chart["type"] == "core.chart" and photo["type"] == "core.photo"
+    def as_fragment(node):
+        return {**fragment, "boardMm": [156, 110], "nodes": [{**node, "boardId": "b1"}],
+                "order": [node["id"]], "snapshots": {}}
+    check(template, as_fragment(chart))
+    if template.is_valid(as_fragment(photo)):
+        raise AssertionError("Embedded photos do not belong in plug-in templates")
+    results["rejected"] += 1
     for path in sys.argv[1:]:
         inspect_archive(path)
     print(json.dumps(results))
