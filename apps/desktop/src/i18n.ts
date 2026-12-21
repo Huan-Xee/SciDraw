@@ -42,7 +42,25 @@ export async function setLanguage(code: Language) {
   return true;
 }
 
-const lookup = (source: string) => (Object.hasOwn(messages, source) ? messages[source]! : source);
+export const isWindows = typeof window !== 'undefined' && window.navigator.platform.startsWith('Win');
+
+// Only transform UI strings before interpolation. Never rewrite artwork,
+// file names, formulae or user data passed into a translation slot.
+export function keyLabel(text: string, windows = isWindows) {
+  if (!windows) return text;
+  return text
+    .replaceAll('⇧⌘', 'Ctrl+Shift+')
+    .replaceAll('⌥⌘', 'Ctrl+Alt+')
+    .replaceAll('⌘', 'Ctrl+')
+    .replaceAll('Wahltaste', 'Alt-Taste')
+    .replace(/\b(?:Option|Opción)\b/g, 'Alt');
+}
+const lookup = (source: string) => {
+  const label = Object.hasOwn(messages, source) ? messages[source]! : source;
+  return isWindows && /⌘|Option|Contents\/Resources\//.test(source)
+    ? keyLabel(label).replaceAll('Contents/Resources/ShapeNotices.txt', 'ShapeNotices.txt')
+    : label;
+};
 const format = (pattern: string, args: unknown[]) =>
   args.length ? pattern.replace(/\{(\d+)\}/g, (_, n) => String(args[Number(n)] ?? '')) : pattern;
 

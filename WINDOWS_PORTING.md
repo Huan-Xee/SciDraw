@@ -52,4 +52,11 @@ git status -sb
 
 渲染提交 cde4c0b。首次集成桌面端时，历史版本及旧稿标记在较深的临时目录中触发 Win32 错误 3。修复后使用同一父目录的扩展长度路径执行排他移动。2026-12-21 运行 storage 的 1 项 Win32 单测和 11 项集成测试全部通过，覆盖超过 260 字符的中文路径、新建冲突和替换。复测 5 项版本测试和旧稿恢复均通过。
 
-下一步验证 WebView2 宿主。尚未覆盖 Mac 反向打开、Windows Agent 授权写入和实机印刷。
+### WebView2 绘图原型
+
+2026-12-21，长路径基线 3a085ab。Windows 在本地构建 `cargo build --locked -p scidraw-desktop -p scidraw-cli`，运行 `target/debug/scidraw-desktop.exe`。用 `cargo test --locked --workspace --no-fail-fast` 实测 205 项通过、0 失败。前端 npm test 9 项通过。Apple Silicon `cargo check --locked --target aarch64-apple-darwin -p scidraw-desktop --all-targets` 通过，依赖编译器使用 clang 和 llvm-ar。这里没有 Mac 链接、启动或反向读回结果。
+
+- Win32 的打开、另存、确认、剪贴板和本地偏好由 [Windows 平台模块](apps/desktop/src-tauri/src/windows/platform.rs) 实现。正式程序接收绝对工程或插件路径。快捷键和提示映射 Ctrl、Alt，另支持 Ctrl+Y 重做。QA 不写真实偏好或剪贴板，原生文件面板、输入法与物理键盘仍须手测。
+- 实窗参数 `--qa-ui`、`--qa-workspace`、`--qa-production` 和 `--qa-publish` 通过。每轮保存后重新打开并逐项比较工程，再导出 PDF、SVG 和 PNG。覆盖窄窗、对齐、网格、组件、样式、路径、画板、图层、组合图、公式和出版检查。调试模式会将测试文件写到系统临时目录中的 scidraw-client-*。
+- PDF 选区的左上原点、磅值、图片方向、中文与英文流程图读回通过。WinRT 按词返回矩形，合并时需按行和横向位置排序，不能只按字顶端高度排序。系统没有返回置信分值，识别结果标为待确认。本机有 en-US、zh-CN OCR。图像识别和论文文字层提取各自独立。
+- 这一阶段外部桥接关闭。`--qa-figures` 的识图转画板和撤销重做到修订 3 后因开启桥接失败。`--qa-settings` 在桥接配置复制处中止。语言场景首次在 PDF 预览中止，需重跑。下一步实现本机受限授权与窗口验收，保留 Mac 反向打开和实机印刷待测项。

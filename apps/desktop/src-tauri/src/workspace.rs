@@ -1,7 +1,8 @@
+#[cfg(target_os = "macos")]
 #[path = "agent.rs"]
 mod agent;
-use crate::{language::Language, legacy, platform::MacServices, storage, Res};
-use scidraw_document::Engine;
+use crate::{language::Language, legacy, storage, Res};
+use scidraw_document::{Engine, Services};
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -23,8 +24,31 @@ pub fn is_pack(path: &Path) -> bool {
     has_extension(path, "scidrawpack") || has_extension(path, legacy::PACK)
 }
 
+pub struct DocumentServices {
+    recovery: storage::Recovery,
+}
+impl DocumentServices {
+    pub fn new(recovery: PathBuf) -> Res<Self> {
+        Ok(Self {
+            recovery: storage::Recovery::new(recovery),
+        })
+    }
+}
+impl Services for DocumentServices {
+    fn journal(&self, doc: &Value) -> bool {
+        self.recovery.commit(None, doc).is_ok()
+    }
+    fn try_journal(&self, previous: Option<&Value>, doc: &Value) -> Res<()> {
+        self.recovery.commit(previous, doc)
+    }
+    fn check(&self, scene: &Value) -> Value {
+        scidraw_rendering::check(scene)
+    }
+}
+
 pub struct Workspace {
-    engine: Engine<MacServices>,
+    engine: Engine<DocumentServices>,
+    #[cfg(target_os = "macos")]
     grants: std::collections::HashMap<String, agent::Grant>,
     language: Language,
     pub dirty: bool,
@@ -61,10 +85,11 @@ impl Workspace {
             eprintln!("SciDraw 未能完整导入旧插件：{error}");
         }
         let mut work = Self {
+            #[cfg(target_os = "macos")]
             grants: Default::default(),
             _lease: lease,
             language,
-            engine: Engine::new(MacServices::new(recovery.clone())?),
+            engine: Engine::new(DocumentServices::new(recovery.clone())?),
             dirty: false,
             history_warning: None,
             location: None,
@@ -86,16 +111,28 @@ impl Workspace {
 
     pub fn call(&mut self, input: Value) -> Res<Value> {
         let action = input["action"].as_str().unwrap_or_default();
+        #[cfg(target_os = "macos")]
         if action == "remote" {
             return Ok(self.route_agent(input));
         }
+        #[cfg(windows)]
+        if action == "remote" {
+            // Internal protocol exercises return pairing/rejection envelopes
+            // unchanged. Desktop::dispatch never accepts remote requests.
+            let before = self.revision();
+            let reply = self.engine.call(input);
+            self.dirty |= self.revision() != before;
+            return Ok(reply);
+        }
         let edit = matches!(action, "edit" | "undo" | "redo" | "restoreVersion");
         let before = matches!(action, "decide" | "page").then(|| self.revision());
+        #[cfg(target_os = "macos")]
         let prune = matches!(
             action,
             "bridge" | "deny" | "new" | "open" | "page" | "restoreVersion" | "undo" | "redo"
         );
         let result = self.engine.call(input);
+        #[cfg(target_os = "macos")]
         if prune {
             self.prune_grants();
         }
@@ -119,6 +156,7 @@ impl Workspace {
     pub fn active_document(&self) -> &Value {
         self.engine.active_document()
     }
+    #[cfg(target_os = "macos")]
     pub fn awaiting_pairing(&self, client: &str) -> bool {
         self.engine.awaiting_pairing(client)
     }
@@ -129,10 +167,14 @@ impl Workspace {
         self.engine.active_page_id()
     }
     pub fn selection_delta(&mut self) -> Value {
-        let mut state = self.engine.selection_delta();
+        let state = self.engine.selection_delta();
+        #[cfg(target_os = "macos")]
+        let mut state = state;
+        #[cfg(target_os = "macos")]
         self.describe_grants(&mut state);
         state
     }
+    #[cfg(target_os = "macos")]
     pub fn expire_access(&mut self) -> bool {
         let changed = self.engine.expire_access();
         if changed {
@@ -142,10 +184,18 @@ impl Workspace {
     }
     pub fn state(&mut self) -> Res<Value> {
         let mut state = self.call(json!({"action":"state"}))?;
+        #[cfg(target_os = "macos")]
         self.describe_grants(&mut state);
         state["filename"] = json!(self.location.as_deref().map(filename).unwrap_or_default());
         state["dirty"] = json!(self.dirty);
-        state["cli"] = json!(scidraw_bridge::cli_path()?);
+        #[cfg(target_os = "macos")]
+        {
+            state["cli"] = json!(scidraw_bridge::cli_path()?);
+        }
+        #[cfg(windows)]
+        {
+            state["cli"] = json!("");
+        }
         state["installed"] = json!(self
             .packs
             .iter()
@@ -976,5 +1026,6 @@ mod tests {
 }
 
 #[cfg(test)]
+#[cfg(target_os = "macos")]
 #[path = "agent_tests.rs"]
 mod agent_tests;

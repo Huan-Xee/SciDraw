@@ -1,6 +1,6 @@
 //! macOS preferences and native window controls. Drawing and layout live in
 //! Rust crates and never pass through the system dialog dispatcher.
-use crate::{legacy, storage, Res};
+use crate::{legacy, Res};
 use objc2::{
     class, msg_send,
     rc::{autoreleasepool, Retained},
@@ -15,9 +15,7 @@ use objc2_foundation::{
     NSArray, NSData, NSJSONReadingOptions, NSJSONSerialization, NSJSONWritingOptions,
     NSPropertyListFormat, NSPropertyListSerialization, NSString, NSUserDefaults, NSURL,
 };
-use scidraw_document::Services;
 use serde_json::{json, Value};
-use std::path::PathBuf;
 
 const INVALID: &str = "平台服务输入无效。";
 const EDITOR: &str = "local.scidraw.editor";
@@ -277,28 +275,6 @@ pub fn invoke(op: &str, request: Value) -> Res<Value> {
             _ => Err(INVALID.into()),
         }
     })
-}
-
-pub struct MacServices {
-    recovery: storage::Recovery,
-}
-impl MacServices {
-    pub fn new(recovery: PathBuf) -> Res<Self> {
-        Ok(Self {
-            recovery: storage::Recovery::new(recovery),
-        })
-    }
-}
-impl Services for MacServices {
-    fn journal(&self, doc: &Value) -> bool {
-        self.recovery.commit(None, doc).is_ok()
-    }
-    fn try_journal(&self, previous: Option<&Value>, doc: &Value) -> Res<()> {
-        self.recovery.commit(previous, doc)
-    }
-    fn check(&self, scene: &Value) -> Value {
-        scidraw_rendering::check(scene)
-    }
 }
 
 #[cfg(test)]

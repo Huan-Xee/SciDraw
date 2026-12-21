@@ -17,6 +17,7 @@ kurbo = "0.11"
 png = "0.18"
 resvg = { version = "0.45", default-features = false, features = ["text", "raster-images"] }
 svg2pdf = { version = "0.13", default-features = false, features = ["image", "text"] }
+windows = { version = "0.62", features = ["Data_Pdf", "Graphics_Imaging", "Storage_Streams"] }
 
 [dev-dependencies]
 png = "0.18"

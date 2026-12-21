@@ -1,4 +1,4 @@
-import { locale, tr, th } from '../i18n.ts';
+import { keyLabel, locale, tr, th } from '../i18n.ts';
 import type { Card } from './model';
 import { $, dlg, esc, icon, button, ib, fmt } from './elements';
 import { graphics } from './graphics';
@@ -274,7 +274,7 @@ export const Palette = (() => {
       ]),
       ...Object.entries(special),
     ];
-    section.innerHTML = `<div class="catalog-tools"><div class="search">${icon('find', 15)}<input type="search" value="${esc(search)}" id="query" aria-label="${th('搜索组件')}" placeholder="${th('搜索组件')}"><kbd>⌘K</kbd></div>
+    section.innerHTML = `<div class="catalog-tools"><div class="search">${icon('find', 15)}<input type="search" value="${esc(search)}" id="query" aria-label="${th('搜索组件')}" placeholder="${th('搜索组件')}"><kbd>${keyLabel('⌘K')}</kbd></div>
      <div class="catalog-filter"><select id="library-group" aria-label="${th('组件分类')}">${options.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('')}</select>
      ${ib('favorites', tr('我的收藏'), 'star')}${ib('recent', tr('最近使用'), 'recent')}</div>
      <select id="library-source" aria-label="${th('组件子分类')}" hidden></select></div>

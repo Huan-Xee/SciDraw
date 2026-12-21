@@ -1,10 +1,15 @@
 //! Compiled out of the distributed app. Isolated defaults, pasteboard,
 //! application support, bridge endpoint, process identities and test files.
 use crate::{Desktop, Host, Res};
+#[cfg(target_os = "macos")]
 use block2::RcBlock;
+#[cfg(target_os = "macos")]
 use objc2::MainThreadMarker;
+#[cfg(target_os = "macos")]
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+#[cfg(target_os = "macos")]
 use objc2_foundation::{NSDictionary, NSError, NSNumber, NSString};
+#[cfg(target_os = "macos")]
 use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
 use serde_json::Value;
 use std::{
@@ -16,6 +21,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager, WebviewWindow};
+#[cfg(target_os = "macos")]
 fn capture(win: WebviewWindow, path: PathBuf) -> Res<()> {
     let reply = win.clone();
     win.with_webview(move |wv| {
@@ -60,6 +66,11 @@ fn capture(win: WebviewWindow, path: PathBuf) -> Res<()> {
     .map_err(|e| e.to_string())
 }
 
+#[cfg(windows)]
+#[path = "windows/capture.rs"]
+mod webview;
+#[cfg(windows)]
+use webview::capture;
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 fn handoff() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-handoff")
@@ -86,14 +97,14 @@ fn agent() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-agent")
 }
 pub fn requested() -> bool {
-    agent()
+    (cfg!(target_os = "macos") && agent())
         || settings()
         || languages()
         || figures()
         || production()
         || publication()
         || workspace()
-        || handoff()
+        || (cfg!(target_os = "macos") && handoff())
         || std::env::args().nth(1).as_deref() == Some("--qa-ui")
 }
 fn dir() -> &'static Path {

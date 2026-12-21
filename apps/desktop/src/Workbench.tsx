@@ -1,4 +1,4 @@
-import { languages, locale, tr } from './i18n.ts';
+import { keyLabel, languages, locale, tr } from './i18n.ts';
 import { gridSteps } from './preferences';
 import { useWorkbench, type View } from './store';
 
@@ -60,7 +60,7 @@ function Brand() {
 
 function SnapSwitch({ grid = false, enabled }: { grid?: boolean; enabled: boolean }) {
   const title = grid ? tr('网格对齐') : tr('智能对齐');
-  const shortcut = grid ? "⌥⌘'" : '⌘;';
+  const shortcut = keyLabel(grid ? "⌥⌘'" : '⌘;');
   return (
     <button
       className="snap-toggle"
@@ -246,7 +246,7 @@ function Status({ view }: { view: View }) {
       </button>
       <Tool action="right" title={tr('显示或隐藏属性栏')} />
       <LanguagePicker />
-      <Tool action="settings" title={tr('设置') + '  ⌘,'} />
+      <Tool action="settings" title={tr('设置') + keyLabel('  ⌘,')} />
       <Tool action="help" title={tr('入门与快捷键')} />
     </>
   );
@@ -267,7 +267,7 @@ function FileItem({
     <button data-action={action} title={label}>
       <Glyph name={icon} />
       {label}
-      <small>{shortcut}</small>
+      <small>{shortcut && keyLabel(shortcut)}</small>
     </button>
   );
 }
@@ -301,7 +301,7 @@ function GridPreferences() {
       <label>
         <input id="rulers-visible" type="checkbox" />
         {tr('显示标尺')}
-        <kbd>⌘R</kbd>
+        <kbd>{keyLabel('⌘R')}</kbd>
       </label>
       <label>
         <input id="guides-visible" type="checkbox" defaultChecked />
@@ -314,7 +314,7 @@ function GridPreferences() {
       <label>
         <input id="grid-visible" type="checkbox" />
         {tr('显示网格')}
-        <kbd>⌘'</kbd>
+        <kbd>{keyLabel("⌘'")}</kbd>
       </label>
       <label>
         {tr('网格间距')}

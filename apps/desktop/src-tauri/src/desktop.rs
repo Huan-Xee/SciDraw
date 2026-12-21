@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+use crate::Host;
 use crate::{
     emit,
     language::Language,
@@ -6,8 +8,9 @@ use crate::{
     platform::{editor_closed, invoke},
     send_event, stencils, storage,
     workspace::{filename, is_pack, Workspace, GEO, PAPER},
-    Host, Res,
+    Res,
 };
+#[cfg(target_os = "macos")]
 use scidraw_bridge::Bridge;
 use serde_json::{json, Value};
 use std::{
@@ -23,6 +26,7 @@ pub struct Desktop {
     prefs: Prefs,
     checks: Checks,
     pub ready: bool,
+    #[cfg(target_os = "macos")]
     pub bridge: Option<Bridge>,
     testing: bool,
     waiting: Option<PathBuf>,
@@ -57,6 +61,7 @@ impl Desktop {
             checks,
             testing,
             ready: false,
+            #[cfg(target_os = "macos")]
             bridge: None,
             waiting: None,
             media: None,
@@ -79,7 +84,13 @@ impl Desktop {
             let title = s["doc"]["title"]
                 .as_str()
                 .unwrap_or(self.prefs.language.tr("未命名图稿"));
-            let _ = win.set_title(&format!("{title}  —  SciDraw"));
+            let marker = if cfg!(windows) && self.work.dirty {
+                "*"
+            } else {
+                ""
+            };
+            let _ = win.set_title(&format!("{marker}{title}  —  SciDraw"));
+            #[cfg(target_os = "macos")]
             let _ = invoke(
                 "edited",
                 json!({"dirty":self.work.dirty,"path":self.work.location}),
@@ -282,6 +293,7 @@ impl Desktop {
         }
         Ok(())
     }
+    #[cfg(target_os = "macos")]
     fn set_bridge(&mut self, app: &AppHandle, on: bool) -> Res<()> {
         if on && self.bridge.is_none() {
             let app = app.clone();
@@ -613,7 +625,9 @@ impl Desktop {
                     self.publish(app, "state")?;
                 }
             }
+            #[cfg(target_os = "macos")]
             "bridge" => self.set_bridge(app, flag("enabled"))?,
+            #[cfg(target_os = "macos")]
             "doctor" => {
                 let app = app.clone();
                 std::thread::spawn(move || {
@@ -624,7 +638,15 @@ impl Desktop {
                     emit(&app, "toast", json!(text));
                 });
             }
+            #[cfg(windows)]
+            "bridge" | "doctor" | "allow" => {
+                return Err("Windows 版暂未启用外部 Agent 桥接。".into())
+            }
             "copyPaperPrompt" | "copy" => {
+                #[cfg(windows)]
+                if action == "copy" {
+                    return Err("Windows 版暂未启用外部 Agent 桥接。".into());
+                }
                 let (content, tip) = if action == "copy" {
                     (json!({"mcpServers":{"scidraw":{"command":scidraw_bridge::cli_path()?,"args":["mcp","--stdio","--lang",self.prefs.language]}}}).to_string(),"已复制 MCP 配置")
                 } else {
@@ -680,6 +702,7 @@ impl Desktop {
                 self.work.call(message)?;
                 send_event(app, "selectionDelta", &self.work.selection_delta())?;
             }
+            #[cfg(target_os = "macos")]
             "allow" => {
                 let options = &message["permissions"];
                 if message

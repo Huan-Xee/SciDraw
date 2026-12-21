@@ -2993,6 +2993,8 @@ dependencies = [
  "tauri",
  "tauri-build",
  "uuid",
+ "webview2-com",
+ "windows",
  "windows-sys 0.61.2",
 ]
 
@@ -3056,6 +3058,7 @@ dependencies = [
  "scidraw-archive",
  "serde_json",
  "svg2pdf",
+ "windows",
 ]
 
 [[package]]

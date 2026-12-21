@@ -1,16 +1,20 @@
 //! Local Vision OCR plus a conservative diagram recognizer. Never infer an
 //! edge solely from reading order. Low-confidence labels remain reviewable.
 use crate::{language::Language, Res};
+#[cfg(target_os = "macos")]
 use objc2::{
     class, msg_send,
     rc::{autoreleasepool, Allocated, Retained},
     runtime::AnyObject,
 };
+#[cfg(target_os = "macos")]
 use objc2_core_foundation::CGRect;
+#[cfg(target_os = "macos")]
 use objc2_foundation::{NSArray, NSData, NSError, NSString};
 use scidraw_rendering::raster::Raster;
 use serde_json::{json, Value};
 
+#[cfg(target_os = "macos")]
 #[link(name = "Vision", kind = "framework")]
 extern "C" {}
 
@@ -20,10 +24,12 @@ struct Label {
     rect: [usize; 4], // x0, y0, x1, y1 in top-left pixel coordinates
     confidence: f32,
 }
+#[cfg(target_os = "macos")]
 const UNSUPPORTED: &str = "当前 macOS 的本机识别不支持所选语言。请选择其他语言或使用本机视觉模型。";
 
 // A paper's language can differ from the editor's. Keep English available
 // for notation and labels alongside the selected language.
+#[cfg(target_os = "macos")]
 fn recognition_languages(
     lang: Language,
     available: &NSArray<NSString>,
@@ -48,6 +54,7 @@ fn recognition_languages(
     Ok(NSArray::from_retained_slice(&values))
 }
 
+#[cfg(target_os = "macos")]
 fn recognize(img: &Raster, language: Language) -> Res<Vec<Label>> {
     let bytes = img.png()?;
     // SAFETY: all selectors below belong to the documented Objective-C
@@ -119,6 +126,11 @@ fn recognize(img: &Raster, language: Language) -> Res<Vec<Label>> {
     })
 }
 
+#[cfg(windows)]
+#[path = "windows/ocr.rs"]
+mod ocr;
+#[cfg(windows)]
+use ocr::recognize;
 type Frame = [usize; 4];
 struct Ink {
     data: Vec<u8>,
@@ -293,8 +305,14 @@ struct Region {
     name: String,
     confidence: f32,
 }
+fn is_cjk(ch: char) -> bool {
+    matches!(ch, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}')
+}
 fn trace(pixels: &Ink, mut labels: Vec<Label>, ui: Language) -> Res<Value> {
     let frames = pixels.boxes();
+    #[cfg(windows)]
+    ocr::reading_order(&mut labels, |label| label.rect);
+    #[cfg(target_os = "macos")]
     labels.sort_by_key(|l| (l.rect[1], l.rect[0]));
     let mut regions = Vec::<Region>::new();
     for Label {
@@ -313,7 +331,12 @@ fn trace(pixels: &Ink, mut labels: Vec<Label>, ui: Language) -> Res<Value> {
                 && b - t >= rect[3] - rect[1]
         });
         if let Some(prev) = regions.iter_mut().find(|r| Some(&r.rect) == frame) {
-            prev.name.push(' ');
+            if !(cfg!(windows)
+                && prev.name.chars().last().is_some_and(is_cjk)
+                && text.chars().next().is_some_and(is_cjk))
+            {
+                prev.name.push(' ');
+            }
             prev.name.push_str(&text);
             prev.confidence = prev.confidence.min(confidence);
         } else {
@@ -352,6 +375,9 @@ fn trace(pixels: &Ink, mut labels: Vec<Label>, ui: Language) -> Res<Value> {
             regions.len()
         ));
     }
+    #[cfg(windows)]
+    ocr::reading_order(&mut regions, |n| n.rect);
+    #[cfg(target_os = "macos")]
     regions.sort_by_key(|n| (n.rect[1], n.rect[0]));
     let id = |i: usize| format!("n{}", i + 1);
     let mut edges = vec![];
@@ -491,6 +517,7 @@ mod tests {
         );
     }
     #[test]
+    #[cfg(target_os = "macos")]
     fn vision_can_select_supported_languages_without_changing_the_interface() {
         let codes = [
             "zh-Hans", "zh-Hant", "en-US", "fr-FR", "ja-JP", "de-DE", "es-ES",
@@ -505,10 +532,27 @@ mod tests {
         assert!(recognition_languages(Language("fr"), &limited).is_err());
     }
     #[test]
+    #[cfg(windows)]
+    fn chinese_flowchart_preserves_reviewable_labels_and_order() -> Res<()> {
+        let language = Language("zh-CN");
+        let data = example("pdf", language)?;
+        let img = scidraw_rendering::raster::read(&data, 1, [0.02, 0.04, 0.96, 0.92], 2000)?;
+        let result = extract(&img, language, language)?;
+        let g: Value = serde_json::from_str(result["source"].as_str().unwrap()).unwrap();
+        assert_eq!(g["edges"], json!([["n1", "n2"], ["n2", "n3"]]), "{g}");
+        assert_eq!(g["nodes"][1]["label"], "数据分析", "{g}");
+        assert_eq!(result["uncertain"], 3);
+        Ok(())
+    }
+    #[test]
     fn offline_text_on_a_printed_flowchart() {
         let data = example("pdf", Language("en")).unwrap();
         let img = scidraw_rendering::raster::read(&data, 1, [0., 0., 1., 1.], 1760).unwrap();
-        let result = extract(&img, Language("zh-CN"), Language("fr")).unwrap();
+        #[cfg(target_os = "macos")]
+        let language = Language("zh-CN");
+        #[cfg(windows)]
+        let language = Language("en");
+        let result = extract(&img, language, Language("fr")).unwrap();
         assert_eq!(result["ambiguous"], 0);
         assert_eq!(result["nodes"], 3);
         assert_eq!(result["boxes"], 3);

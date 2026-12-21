@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { hostTemplates } from '../src/host-templates.ts';
 import {
   isLanguage,
+  keyLabel,
   languages,
   locale,
   message,
@@ -15,6 +16,12 @@ import {
 } from '../src/i18n.ts';
 
 const src = new URL('../src/', import.meta.url);
+test('Windows key hints preserve macOS labels and localized words', () => {
+  const keys = "⌘S ⇧⌘Z ⌥⌘' ⌘,";
+  assert.equal(keyLabel(keys, false), keys);
+  assert.equal(keyLabel(keys, true), "Ctrl+S Ctrl+Shift+Z Ctrl+Alt+' Ctrl+,");
+  assert.equal(keyLabel('Optional Option Opción Wahltaste', true), 'Optional Alt Alt Alt-Taste');
+});
 const read = (file) => readFileSync(new URL(file, src), 'utf8');
 const json = (file) => JSON.parse(read(file));
 const native = json('../src-tauri/src/native-keys.json');

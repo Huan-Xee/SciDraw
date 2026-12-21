@@ -10,13 +10,20 @@ mod wire;
 #[cfg(target_os = "macos")]
 pub use wire::{call, Bridge};
 
+// Protocol discovery and validation are portable. A Windows transport must
+// verify the peer and capability scope before it may perform a single call.
+#[cfg(windows)]
+pub fn call(tool: &str, args: Value, _mcp: bool) -> Value {
+    contract::invalid(tool, &args).unwrap_or_else(contract::unavailable)
+}
+
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
 
 pub fn cli_path() -> Result<PathBuf, String> {
     std::env::current_exe()
-        .map(|path| path.with_file_name("scidraw"))
+        .map(|path| path.with_file_name(format!("scidraw{}", std::env::consts::EXE_SUFFIX)))
         .map_err(|_| "无法定位随附的 scidraw。".into())
 }
 

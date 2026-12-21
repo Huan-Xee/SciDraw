@@ -1,4 +1,4 @@
-import { isLanguage, locale, tr, th } from '../i18n.ts';
+import { isLanguage, isWindows, locale, tr, th } from '../i18n.ts';
 import { applyTheme, initialPreferences, type AppPreferences } from '../preferences';
 import { openSettings, refreshSettings } from './settings';
 import type { GridPreferences, Panels, ShapePreferences, SnapshotEvent } from '../editor';
@@ -868,7 +868,7 @@ function command(k: string, el?: HTMLElement) {
       break;
     case 'redo':
     case 'undo':
-      if (document.activeElement instanceof HTMLInputElement) {
+      if (document.activeElement?.matches('input, textarea, [contenteditable="true"]')) {
         document.execCommand(k);
         return;
       }
@@ -1066,7 +1066,13 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') t.blur();
     return;
   }
-  if (state && e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'g') {
+  if (t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+  if (isWindows && state && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    if (!e.repeat) command('redo');
+    return;
+  }
+  if (state && e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'g') {
     e.preventDefault();
     command(e.shiftKey ? 'ungroup' : 'group');
     return;
