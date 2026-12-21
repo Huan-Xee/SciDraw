@@ -130,6 +130,8 @@ fn recognize(img: &Raster, language: Language) -> Res<Vec<Label>> {
 #[path = "windows/ocr.rs"]
 mod ocr;
 #[cfg(windows)]
+pub(crate) use ocr::available as installed_ocr;
+#[cfg(windows)]
 use ocr::recognize;
 type Frame = [usize; 4];
 struct Ink {
@@ -536,12 +538,14 @@ mod tests {
     fn chinese_flowchart_preserves_reviewable_labels_and_order() -> Res<()> {
         let language = Language("zh-CN");
         let data = example("pdf", language)?;
-        let img = scidraw_rendering::raster::read(&data, 1, [0.02, 0.04, 0.96, 0.92], 2000)?;
-        let result = extract(&img, language, language)?;
-        let g: Value = serde_json::from_str(result["source"].as_str().unwrap()).unwrap();
-        assert_eq!(g["edges"], json!([["n1", "n2"], ["n2", "n3"]]), "{g}");
-        assert_eq!(g["nodes"][1]["label"], "数据分析", "{g}");
-        assert_eq!(result["uncertain"], 3);
+        for area in [scidraw_rendering::raster::FULL, [0.02, 0.04, 0.96, 0.92]] {
+            let img = scidraw_rendering::raster::read(&data, 1, area, 2000)?;
+            let result = extract(&img, language, language)?;
+            let g: Value = serde_json::from_str(result["source"].as_str().unwrap()).unwrap();
+            assert_eq!(g["edges"], json!([["n1", "n2"], ["n2", "n3"]]), "{g}");
+            assert_eq!(g["nodes"][1]["label"], "数据分析", "{g}");
+            assert_eq!(result["uncertain"], 3);
+        }
         Ok(())
     }
     #[test]

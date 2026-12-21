@@ -20,7 +20,6 @@ mod workspace;
 use desktop::Desktop;
 use scidraw_storage as storage;
 use serde_json::{json, Value};
-#[cfg(target_os = "macos")]
 use std::time::Duration;
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
@@ -219,7 +218,6 @@ fn start() -> Res<()> {
             if testing {
                 qa::watch(&handle);
             }
-            #[cfg(target_os = "macos")]
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_secs(30));
                 let a = handle.clone();
@@ -294,7 +292,6 @@ fn start() -> Res<()> {
             let mut allow = false;
             let result = with_host(app, |host| {
                 if host.confirm_replace(app)? {
-                    #[cfg(target_os = "macos")]
                     host.bridge.take();
                     if host.ready {
                         host.work.clear_recovery()

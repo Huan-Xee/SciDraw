@@ -37,6 +37,7 @@ export async function setLanguage(code: Language) {
   active = code;
   if (typeof document !== 'undefined') {
     document.documentElement.lang = code;
+    if (isWindows) document.documentElement.dataset.platform = 'windows';
     document.title = tr('SciDraw 科研绘图');
   }
   return true;

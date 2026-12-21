@@ -1,4 +1,6 @@
 {
+  "未安装此语言的 Windows OCR 组件。请选择其他语言，或安装后重启 SciDraw。": "Windows OCR for this language is missing. Choose another language or install the component and restart SciDraw.",
+  "Windows 将在本机识别文字和连线。请逐项核对标签、箭头和公式。": "Windows recognizes text and connectors locally. Review each label, arrow and formula.",
   "文件菜单": "File menu",
   "网格对齐": "Snap to grid",
   "智能对齐": "Smart guides",

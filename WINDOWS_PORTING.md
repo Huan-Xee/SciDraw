@@ -59,4 +59,12 @@ git status -sb
 - Win32 的打开、另存、确认、剪贴板和本地偏好由 [Windows 平台模块](apps/desktop/src-tauri/src/windows/platform.rs) 实现。正式程序接收绝对工程或插件路径。快捷键和提示映射 Ctrl、Alt，另支持 Ctrl+Y 重做。QA 不写真实偏好或剪贴板，原生文件面板、输入法与物理键盘仍须手测。
 - 实窗参数 `--qa-ui`、`--qa-workspace`、`--qa-production` 和 `--qa-publish` 通过。每轮保存后重新打开并逐项比较工程，再导出 PDF、SVG 和 PNG。覆盖窄窗、对齐、网格、组件、样式、路径、画板、图层、组合图、公式和出版检查。调试模式会将测试文件写到系统临时目录中的 scidraw-client-*。
 - PDF 选区的左上原点、磅值、图片方向、中文与英文流程图读回通过。WinRT 按词返回矩形，合并时需按行和横向位置排序，不能只按字顶端高度排序。系统没有返回置信分值，识别结果标为待确认。本机有 en-US、zh-CN OCR。图像识别和论文文字层提取各自独立。
-- 这一阶段外部桥接关闭。`--qa-figures` 的识图转画板和撤销重做到修订 3 后因开启桥接失败。`--qa-settings` 在桥接配置复制处中止。语言场景首次在 PDF 预览中止，需重跑。下一步实现本机受限授权与窗口验收，保留 Mac 反向打开和实机印刷待测项。
+
+### 本机桥接与七语界面
+
+2026-12-21，桌面基线 8b01da3。初版在开启桥接、复制配置和多语言 PDF 预览时中止。接入本机通信、处理缺语言包提示和法语紧凑布局后，分别实跑 `--qa-settings`、`--qa-figures`、`--qa-agent`、`--qa-handoff`、`--qa-languages` 通过，包含全部 13 个工具、最小化交接、识图建板、撤销重做、七语切换、保存重开和三格式导出。
+
+- [本机管道](crates/bridge/src/windows.rs) 拒绝远程客户端，按用户 SID 和登录会话隔离。访问控制表限制管道与临时内存映射，连接时校验进程路径、PID、启动时间和用户。独立 CLI 绑定调用方，stdio 会话按进程区分。复用 Mac 的挑战、消息认证和长度限制。普通用户桌面上测试，不因受限沙箱拒绝命名管道而放宽权限。设计参考 [Microsoft 命名管道访问控制](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)。
+- [授权输出](crates/storage/src/windows/output.rs) 绑定本机卷和目录文件标识，写入时持有父目录链，拒绝重解析点、网络路径、设备路径及备用数据流。默认关闭桥接，授权和撤权经过相同的 Workspace 检查。
+- WinRT 在原尺寸未返回文字时尝试缩小后识别，并还原坐标。实测简体中文和英语，全图与局部。其他五种界面在缺少 OCR 包时验证提示和切换，尚无对应文字识别结果。论文 PDF 文字层暂用粘贴文本。
+- `cargo test --locked --workspace --no-fail-fast` 216 项通过，Clippy 全目标拒绝警告检查通过。后续识图调整另跑 3 项通过。前端 9 项通过。Apple Silicon 目标复查桌面和 CLI 的全部目标通过。仍须在 Mac 上链接、启动与回读。

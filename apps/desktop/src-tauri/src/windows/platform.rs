@@ -50,6 +50,57 @@ fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain([0]).collect()
 }
 
+fn output_folder(request: &Value) -> Res<Value> {
+    use windows::{
+        core::{HRESULT, HSTRING},
+        Win32::{
+            Foundation::{ERROR_CANCELLED, HWND},
+            System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER},
+            UI::Shell::{
+                FileOpenDialog, IFileOpenDialog, FOS_DONTADDTORECENT, FOS_FORCEFILESYSTEM,
+                FOS_NOCHANGEDIR, FOS_NODEREFERENCELINKS, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS,
+                SIGDN_FILESYSPATH,
+            },
+        },
+    };
+    let select = || -> windows::core::Result<Value> {
+        // SAFETY: call the standard file dialog in Tauri's UI apartment.
+        // The result string is copied and freed while the Shell item is live.
+        unsafe {
+            let panel: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            panel.SetOptions(
+                panel.GetOptions()?
+                    | FOS_PICKFOLDERS
+                    | FOS_FORCEFILESYSTEM
+                    | FOS_PATHMUSTEXIST
+                    | FOS_NOCHANGEDIR
+                    | FOS_DONTADDTORECENT
+                    | FOS_NODEREFERENCELINKS,
+            )?;
+            panel.SetTitle(&HSTRING::from(
+                request["message"].as_str().unwrap_or("SciDraw"),
+            ))?;
+            panel.SetOkButtonLabel(&HSTRING::from(request["prompt"].as_str().unwrap_or("OK")))?;
+            if let Err(e) = panel.Show(Some(HWND(OWNER.get()))) {
+                return if e.code() == HRESULT::from_win32(ERROR_CANCELLED.0) {
+                    Ok(Value::Null)
+                } else {
+                    Err(e)
+                };
+            }
+            let selected = panel.GetResult()?;
+            let name = selected.GetDisplayName(SIGDN_FILESYSPATH)?;
+            let path = name.to_string();
+            CoTaskMemFree(Some(name.0.cast()));
+            Ok(json!(path.map_err(|_| windows::core::Error::from(
+                windows::Win32::Foundation::E_INVALIDARG
+            ))?))
+        }
+    };
+    select().map_err(|_| "请选择有效的本机输出文件夹。".to_owned())
+}
+
 fn preferences(dir: &Path, patch: Option<Value>) -> Res<Value> {
     storage::directory(dir)?;
     let file = dir.join("Preferences.json");
@@ -233,6 +284,7 @@ pub fn invoke(op: &str, request: Value) -> Res<Value> {
         "remember" => preferences(&root()?, Some(request)),
         "alert" => alert(&request),
         "choose" | "destination" => file_panel(&request, op == "choose"),
+        "outputFolder" => output_folder(&request),
         "clipboard" if request["testing"] == true => Ok(Value::Bool(true)),
         "clipboard" => clipboard(request["text"].as_str().ok_or("复制内容无效")?),
         _ => Err("此 Windows 版本尚不支持该系统操作。".into()),

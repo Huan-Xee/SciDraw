@@ -1,7 +1,7 @@
+use super::protocol::*;
 use crate::{cli_path, contract, macos};
-use hmac::{Hmac, Mac};
+use hmac::Mac;
 use serde_json::{json, Value};
-use sha2::Sha256;
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
@@ -11,33 +11,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
-const UNAVAILABLE: &str = "无法连接 SciDraw。请启动桌面应用，启用外部 Agent 并使用随附的 scidraw。";
-const MAX_WORKERS: usize = 8;
-const REQUEST_LIMIT: usize = contract::LIMIT + 256;
-const RESPONSE_LIMIT: usize = 8 * contract::LIMIT;
-type Secret = [u8; 32];
-type Tag = Hmac<Sha256>;
-
-fn random() -> io::Result<Secret> {
-    let mut bytes = [0; 32];
-    getrandom::fill(&mut bytes).map_err(|_| ErrorKind::Other)?;
-    Ok(bytes)
-}
-
-fn instance() -> Result<String, String> {
-    // Keep an existing client's chosen instance isolated after upgrading.
-    // Both variable names select the same new endpoint namespace.
-    std::env::var_os("SCIDRAW_BRIDGE_INSTANCE")
-        .or_else(|| std::env::var_os("SFIG_BRIDGE_INSTANCE"))
-        .unwrap_or_default()
-        .into_string()
-        .map_err(|_| "SCIDRAW_BRIDGE_INSTANCE 必须是 UTF-8。".into())
-}
-
 struct Endpoint(PathBuf);
 impl Endpoint {
     fn new(name: &str) -> Result<Self, String> {
-        if name.len() > 24 || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        if !valid_instance(name) {
             return Err("SCIDRAW_BRIDGE_INSTANCE 只允许 24 位以内的英文、数字和横线。".into());
         }
         let suffix = if name.is_empty() {
@@ -128,15 +105,6 @@ impl Drop for Lease {
     fn drop(&mut self) {
         self.endpoint.cleanup();
     }
-}
-
-// The domain byte distinguishes the two directions of each fresh challenge.
-fn authenticate(key: &Secret, challenge: &Secret, domain: u8, body: &[u8]) -> Tag {
-    let mut mac = Tag::new_from_slice(key).expect("fixed-length HMAC key");
-    mac.update(challenge);
-    mac.update(&[domain]);
-    mac.update(body);
-    mac
 }
 
 fn send(

@@ -1,6 +1,8 @@
 //! Windows operations for user-selected documents and local recovery.
 //! Agent writes require a separate, directory-bound capability.
+mod output;
 use super::{journal::Stamp, Res, CONFLICT};
+pub use output::OutputDirectory;
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
 use std::os::windows::{

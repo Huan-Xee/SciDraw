@@ -1,6 +1,6 @@
 //! Exercise the actual installed command path and two independent stdio
 //! processes on a disposable namespace, never a running workbench.
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", windows))]
 
 use scidraw_bridge::contract::{parse, reject, tools, PROTOCOL_VERSION};
 use scidraw_bridge::Bridge;

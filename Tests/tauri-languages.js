@@ -1,4 +1,4 @@
-// Real WebKit, native menus, private QA workspace. No user defaults are written.
+// Real WebKit or WebView2, native menus and a private QA workspace.
 (async () => {
   const q = (selector) => document.querySelector(selector);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -72,6 +72,9 @@
           .map((n) => n.textContent),
       ];
       for (const text of strings) {
+        // The exact path supplied by the native host is data. The selected
+        // install directory can contain Han characters in any UI language.
+        if (el.tagName === 'CODE' && text === window.snapshot.cli) continue;
         if (typeof text === 'string' && /\p{Script=Han}/u.test(text)) {
           untranslated.add([sel, el.tagName, el.id, text.slice(0, 75)].join(' '));
         }
@@ -227,6 +230,25 @@
           'recognition language',
         );
         q('#media-open').click();
+        const installed = window.snapshot.ocrLanguages;
+        if (Array.isArray(installed) && !installed.includes(code)) {
+          // Verify that a missing system OCR pack is visible and that a
+          // supported language can be selected without changing the UI.
+          await until(() => q('#media-photo img')?.naturalWidth, 'PDF preview without OCR pack');
+          check(q('#recognize-offline:disabled') && q('#recognize-support.warn')?.textContent,
+            'unavailable OCR pack must not silently fall back');
+          const select = q('#recognize-language');
+          if (installed.length) {
+            select.value = installed[0];
+            select.dispatchEvent(new Event('change', {bubbles: true}));
+            await until(() => q('#recognize-offline:enabled'), 'select installed OCR pack');
+            check(document.documentElement.lang === code, 'OCR choice must not change UI language');
+          }
+          checkLabels('#dialog');
+          fits('#dialog', '#dialog .body');
+          act('close', '#dialog');
+          continue;
+        }
         await until(
           () => q('#recognize-offline:enabled') && q('#media-photo img')?.naturalWidth,
           'load test PDF',

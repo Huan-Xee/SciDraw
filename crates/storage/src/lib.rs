@@ -28,6 +28,8 @@ use std::{
 };
 use uuid::Uuid;
 #[cfg(windows)]
+pub use windows::OutputDirectory;
+#[cfg(windows)]
 use windows::{open, publish_new, same_file};
 type Res<T> = Result<T, String>;
 const MAX: u64 = 32 << 20;

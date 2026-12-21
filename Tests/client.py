@@ -8,10 +8,12 @@ no document data, session IDs or credentials.
 import json
 import os
 from pathlib import Path
+import queue
 import re
 import select
 import subprocess
 import sys
+import threading
 import time
 
 TIMEOUT = 45.0
@@ -44,6 +46,18 @@ class MCP:
                                       stdout=subprocess.PIPE, bufsize=0)
         self.seq = 0
         self.buffer = bytearray()
+        if os.name == "nt":
+            # Windows select() only accepts sockets, not child-process pipes.
+            self.blocks = queue.Queue(maxsize=16)
+            self.reader = threading.Thread(target=self.read_pipe, daemon=True)
+            self.reader.start()
+
+    def read_pipe(self):
+        while True:
+            block = os.read(self.child.stdout.fileno(), 16384)
+            self.blocks.put(block)
+            if not block:
+                return
 
     def close(self):
         self.child.stdin.close()
@@ -52,6 +66,8 @@ class MCP:
         except subprocess.TimeoutExpired:
             self.child.terminate()
             self.child.wait(timeout=2)
+        if os.name == "nt":
+            self.reader.join(timeout=2)
         self.child.stdout.close()
 
     def rpc(self, method, params, deadline, notification=False):
@@ -63,10 +79,16 @@ class MCP:
         if notification:
             return
         while b"\n" not in self.buffer:
-            fd = self.child.stdout.fileno()
-            readable, _, _ = select.select([fd], [], [], remaining(deadline))
-            ensure(readable, "MCP 等待超时 " + method)
-            block = os.read(fd, 16384)
+            if os.name == "nt":
+                try:
+                    block = self.blocks.get(timeout=remaining(deadline))
+                except queue.Empty as error:
+                    raise TimeoutError("MCP 等待超时 " + method) from error
+            else:
+                fd = self.child.stdout.fileno()
+                readable, _, _ = select.select([fd], [], [], remaining(deadline))
+                ensure(readable, "MCP 等待超时 " + method)
+                block = os.read(fd, 16384)
             ensure(block, "MCP 在回执前退出")
             self.buffer.extend(block)
             ensure(len(self.buffer) <= 20 * 1024 * 1024, "MCP 回执过大")

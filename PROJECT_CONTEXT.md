@@ -33,4 +33,5 @@ SciDraw 是离线的科研插图编辑器。主线 1.5.0 build 20 已交付 Appl
 ## 验证与下一步
 
 - Mac 历史结果来自仓库，当前 Windows 会话没有复测 Mac。build 20 记录 217 项 Rust、81 项 Node、21 项 WASM 复测、九轮实窗通过，发布前前端单独复测 8 项通过。
-- Windows 交接基线 8e9eca7，工程存储 3700393。Windows 使用相同的几何解析和 SVG，系统字体经 usvg 排版，resvg 绘制 PNG，svg2pdf 输出矢量 PDF。两端字体和抗锯齿有可量化差异，见 [路线](WINDOWS_PORTING.md)。长路径修复 3a085ab 之后已构建、启动 WebView2 原型。Windows 从 `%LOCALAPPDATA%\SciDraw` 读偏好和恢复记录，Win32 提供原生对话框，Windows.Data.Pdf 负责页图，Windows.Media.Ocr 处理裁切后的像素。桌面阶段 Windows 全工作区 205 项 Rust 测试通过。下一步接入受限本机桥接、补足未验收的实窗场景并生成可运行包。
+- Windows 交接基线 8e9eca7，工程存储 3700393，渲染 cde4c0b，长路径 3a085ab，WebView2 原型 8b01da3。Windows 使用相同的几何解析和 SVG，系统字体经 usvg 排版，resvg 绘制 PNG，svg2pdf 输出矢量 PDF。两端字体和抗锯齿有可量化差异，见 [路线](WINDOWS_PORTING.md)。Windows 从 `%LOCALAPPDATA%\SciDraw` 读偏好和恢复记录，Win32 提供原生对话框，Windows.Data.Pdf 负责页图，Windows.Media.Ocr 处理裁切后的像素。
+- Windows 本机桥接默认关闭。CLI 和 MCP 复用同一协议、权限和事务，连接走当前用户及会话的本地命名管道。桥接阶段 216 项 Rust 测试通过，识图后续修正后另跑 3 项通过。九个实窗场景分别通过，七种界面可切换。本机仅验证中英文 OCR。下一步生成并实测便携包、集中复跑整套验收、把 Windows 产生的样例交回 Mac。论文 PDF 文字层仍需粘贴文本。

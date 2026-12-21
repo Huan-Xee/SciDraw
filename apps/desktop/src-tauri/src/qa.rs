@@ -97,14 +97,14 @@ fn agent() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-agent")
 }
 pub fn requested() -> bool {
-    (cfg!(target_os = "macos") && agent())
+    agent()
         || settings()
         || languages()
         || figures()
         || production()
         || publication()
         || workspace()
-        || (cfg!(target_os = "macos") && handoff())
+        || handoff()
         || std::env::args().nth(1).as_deref() == Some("--qa-ui")
 }
 fn dir() -> &'static Path {
@@ -118,6 +118,10 @@ pub fn watch(app: &AppHandle) {
     let folder = std::env::temp_dir().join(format!("scidraw-client-{}", uuid::Uuid::new_v4()));
     crate::storage::directory(&folder).unwrap();
     eprintln!("QA client {}", folder.display());
+    #[cfg(windows)]
+    if languages() || figures() {
+        eprintln!("QA installed OCR {:?}", crate::vision::installed_ocr());
+    }
     DIR.set(folder).unwrap();
     let window = app.get_webview_window("main").unwrap();
     thread::spawn(move || {
@@ -333,7 +337,8 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             });
         }
         "start-client" if handoff() && host.driver.is_none() => {
-            let process = Command::new("python3")
+            let process = Command::new(if cfg!(windows) { "python" } else { "python3" })
+                .env("PYTHONUTF8", "1")
                 .arg(concat!(
                     env!("CARGO_MANIFEST_DIR"),
                     "/../../../Tests/client.py"
