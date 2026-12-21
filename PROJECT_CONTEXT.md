@@ -1,0 +1,36 @@
+# SciDraw 项目现场
+
+## 从这里接手
+
+2026-12-21，Windows 开发分支 `windows-dev` 从 [main 的 9508027](https://github.com/Huan-Xee/SciDraw/commit/9508027db0a50ac0b7d1766d2718a1aac0d6b74c) 建立。当时远端仅有 main。复用原有公开仓库，保持可见性，未改 main。提交前用 `git log -5 --oneline --decorate` 确认实际最新提交。Windows 进度和验收见 [移植路线](WINDOWS_PORTING.md)。
+
+SciDraw 是离线的科研插图编辑器。主线 1.5.0 build 20 已交付 Apple Silicon macOS 13+ 版本。手动绘图、编辑和导出无需模型。选区授权的 AI 修改可预览、决定和整步撤销。项目保存全部可编辑画板，投稿成品只输出活动画板。不要把说明书中的愿景、历史构建记录或其他平台的测试当成本机已有能力。
+
+## 版本脉络
+
+| 提交 | 对当前工作的意义 |
+|---|---|
+| bc0139c → e955b93 | 1.0 后移除旧 Swift 桌面端。统一 TypeScript 编辑器并复用 SVG，旧脚本只作回归对照。 |
+| 37c4678 → 34c3c5b | 大图容量检查、增量同步、恢复日志、布线缓存。 |
+| 9b0b3d3 → a5ebce1 → 2de2cfe | 识图与局部重绘、四类数据图表和显微照片、模板版本校验。 |
+| 9508027 | 七种界面语言、统一设置和 13 项 CLI/MCP 工具。具体发布实测见 [build 20](docs/verification/build20/verification.txt)。 |
+
+## 沿一次编辑追踪代码
+
+1. [Tauri 入口](apps/desktop/src-tauri/src/main.rs) 建窗口、菜单和工作区。React [Workbench](apps/desktop/src/Workbench.tsx) 保留 SVG 根节点，Zustand 保存显示状态。[通信层](apps/desktop/src/desktop.ts) 先监听事件再发 ready，串行提交 dispatch。图形库路径按需同步，照片按摘要复用。
+2. [手势](apps/desktop/src/editor/interaction.ts) 与 [场景](apps/desktop/src/editor/scene.ts) 通过 WASM 调用 [canvas](crates/canvas/src/lib.rs)。拖动预览、标尺、网格、吸附、选区和路由都在本地计算。原生端和 WASM 共享 [geometry](crates/geometry/src/lib.rs) 的图元展开、端口、公式、图表与路线。选区更新复用 SVG，切页、修订或预览变化时失效。
+3. [Desktop](apps/desktop/src-tauri/src/desktop.rs) → [Workspace](apps/desktop/src-tauri/src/workspace.rs) → [Engine](crates/document/src/lib.rs)。文档单写，校验对象、权限、修订和活动画板，写入恢复日志后发布状态。历史记录保留最近 50 步差异，另有完整工程版本。切页清理选区和授权，语言、主题、网格等偏好不入工程。
+4. [工程契约](packages/contracts/document.schema.json) 与 [存储](crates/storage/src/lib.rs) 约束 v1 归档。活动页在顶层，其他页在 pages 的 content；nodes、edges、order、groups、guides、样式和端口引用须一起保存。插件快照和 PNG 分离存储，归档校验清单及资源锁回读。旧 .sfig 只读导入。独立副本分配新标识，普通保存保留工程身份。
+5. [渲染](crates/rendering/src/lib.rs) 从已确认场景预检并输出。毫米坐标、文字基线、磅值、物理页宽与像素密度独立于窗口。公式由本地 MathJax 生成受限几何。Mac 版使用 Core Text、Quartz 和 ImageIO。导出前后校验修订，存储层负责落盘。
+
+## 功能和交互基准
+
+- 工具栏、左侧组件库、中央白纸、右侧属性及图层、底部状态栏。标准侧栏 224 / 272 逻辑像素，主色 #285fda，深色主题保留画稿颜色。默认 1400 × 870，紧凑 1016 × 600，最小 830 × 560。以 [样式](apps/desktop/src/editor/styles/app.css)、[响应式工作台](apps/desktop/src/workbench.css) 和 [实窗截图](docs/verification/build20/zh-CN.png) 对照。
+- 选择、移动、缩放、连线、排版、编组、分层、格式刷、布尔运算、多画板和组合图。12,759 项组件库条目，含转换轮廓。图库与许可在 packages/shapes 和 resources。插件、模板与快照由 crates/packages 校验，禁止执行外来脚本。
+- [data](crates/data) 读表，[interop](crates/interop/README.md) 交换 SVG 和 draw.io，转换有损。图表支持折线、散点、箱线和热图。照片记录标定和局部放大。识图由 Vision 等系统服务支持。CLI 和 MCP 共用 [协议](crates/bridge/src/contract.rs)，与手工编辑共享权限与事务检查。
+- Mac 的 AppKit、NSUserDefaults、WKWebView 测试、PDFKit、Vision、Darwin 文件操作和校验进程身份的 Unix socket 都有明确平台依赖。不能只换打包目标。保留目录与共享实现，排除复活 Swift、另建 WPF 编辑器、复制数据模型或用网页截图导出的方案。
+
+## 验证与下一步
+
+- Mac 历史结果来自仓库，当前 Windows 会话没有复测 Mac。build 20 记录 217 项 Rust、81 项 Node、21 项 WASM 复测、九轮实窗通过，发布前前端单独复测 8 项通过。
+- Windows 初检通过前端类型检查和 48 项 JS 参考测试。下一阶段在真实 Windows 文件系统验证共享文档和存储，接入 WebView2 并跑实际窗口。请按 [路线](WINDOWS_PORTING.md) 的最新状态接续。

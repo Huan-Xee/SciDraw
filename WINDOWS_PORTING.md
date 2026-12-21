@@ -1,0 +1,34 @@
+# Windows 移植与验收
+
+## 基线与开发环境
+
+2026-12-21 · `windows-dev` · 从 `main@9508027`（1.5.0 build 20）分出。首次接手先读 [AGENTS](AGENTS.md) 和 [项目现场](PROJECT_CONTEXT.md)。已有仓库先 fetch 并核对分叉。新设备在分支发布后可执行
+
+```powershell
+git clone --branch windows-dev https://github.com/Huan-Xee/SciDraw.git
+Set-Location SciDraw
+git branch -vv
+git status -sb
+```
+
+优先复用 Rust + Tauri 2、React 19 + TypeScript、Zustand、Vite、Rust/WASM 和系统 WebView2。本机 Windows 11 x64，已有 MinGW-w64 和 WebView2，缺 npm、Rust、MSVC 和 Windows SDK。先在隔离工具目录试用 GNU Rust 与 Node 24，保留 MSVC 验证项。开发需要 Node 22.13+、npm、Rust stable、wasm32-unknown-unknown。运行成品不依赖 Node 服务。不要提交本机工具链或代理设置。
+
+| 范围 | Mac 现状 | Windows 目标和验收 |
+|---|---|---|
+| 文档与存储 | v1 归档、历史和恢复，Darwin 排他重命名 | 同一编解码器，验证 Unicode 路径、新建不覆盖、冲突保护、故障恢复及多画板往返。 |
+| 桌面 | Tauri / WKWebView、AppKit、系统偏好 | WebView2、原生对话框、用户独立配置。沿用工作台，Ctrl 对应 Command，Alt 对应 Option。输入法、文本撤销与画布命令互不抢占。 |
+| 绘图 | 共享几何和 WASM、SVG 预览 | 实窗创建、选择、拖动、缩放、编辑文字、连线、吸附、撤销重做、保存重开。比较普通与高 DPI 下的毫米位置。 |
+| 出版 | SVG、Quartz PDF 和 PNG、Core Text | 复用校验和 SVG。PDF 检查页框、嵌字、文字和图像对象。PNG 检查透明度、300/600 ppi 和尺寸。对比实际样例与字体替代，禁止整页栅格化 PDF。 |
+| 扩展 | 模板、SVG/draw.io、表格、照片、Vision、PDFKit | 先验证纯 Rust 逻辑，再接解码和离线 OCR。未支持格式需明确提示，不能私自上传原稿。 |
+| 外部工具 | 13 个工具，Unix socket 和进程身份验证 | 复用 contract。具备同用户限制、对端身份、授权目录绑定和撤权测试前关闭入口，不用裸 TCP 替代。 |
+| 交付 | Scripts/build.sh 与 package-macos.sh | Windows 独立脚本与平台配置。先验证解压可运行的原型，再评估分发和签名。独立记录冷启动、内存、包体和拖动延迟。 |
+
+## 目录与验证原则
+
+共享层就是 crates、packages、resources 和 apps/desktop/src。保留现有 Mac 路径，在 src-tauri 与相关 crate 内以 cfg 和目标依赖隔离系统实现。Mac 继续执行 Scripts/test.sh，Windows 不运行签名、DMG 或 Apple 框架脚本。先在 windows-dev 验证，再由两端复测后合并 main。
+
+在副本上用 resources/examples 的 minimal、branch、handoff、gallery、geology、science 覆盖单页、多页、快照、图表、照片、中文、连线和顺序。Mac 生成 → Win 编辑 → Mac 再开，以及 Win 生成 → Mac 编辑 → Win 再开都要记录，区分本机往返与跨机确认。参考 [渲染阈值](docs/render.md)，156 × 96 mm 的 PNG 应为 1843 × 1134 或 3685 × 2268，PDF 各边偏差须小于 0.1 mm。检查中英混排、字形、公式、边界、虚线、图片和细线。跨系统字体差异应单独复核。
+
+## 实测记录
+
+2026-12-21 Windows x64，Node 24.14.0 / npm 11.9.0。初检 `npm --prefix apps/desktop ci --ignore-scripts` 后 `npm --prefix apps/desktop run typecheck` 通过，`node --test Tests/document.test.cjs Tests/alignment.test.cjs Tests/grid.test.cjs Tests/library.test.cjs` 48/48 通过。这是参考实现的基线。下一步编译 WASM，实测工程文件与原生宿主。
