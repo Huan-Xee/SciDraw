@@ -17,6 +17,7 @@ Mac 和 Windows 共用 `main`。WKWebView 与 WebView2 加载同一前端，文�
 | 快捷键 | `node --experimental-strip-types --test apps/desktop/tests/shortcuts.test.mjs` |
 | 界面文案和模板参数 | `node --experimental-strip-types --test apps/desktop/tests/i18n.test.mjs` |
 | CLI 与 MCP 语言声明 | `cargo test --locked -p scidraw-cli --test languages` |
+| 中英单栏草图与独立副本 | `cargo test --locked -p scidraw-desktop structure_copies`，再用 `--qa-agent` 验证预览和新建。内置 SVG 由相应示例工程直接导出。 |
 | 工具协议 | `cargo test --locked -p scidraw-bridge --test contract` |
 | 文档中的绘制、样式与变换 | `cargo test --locked -p scidraw-document --test design` |
 | 画布手势 | `cargo build --locked --release --target wasm32-unknown-unknown -p scidraw-canvas` 后运行 `node --experimental-strip-types --test Tests/design-wasm.test.cjs` |

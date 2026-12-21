@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="85mm" height="77mm" viewBox="0 0 85 77" stroke-linejoin="round" stroke-linecap="butt">
+<rect width="85" height="77" fill="#FFFFFF"/>
+<path d="M80 16L82 16L82 24L4 24L4 36L9 36" id="part-0" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M9 36L7 35L7 37Z" id="part-1" fill="#253653"/>
+<path d="M80 16L82 16L82 24L4 24L4 57L9 57" id="part-2" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M9 57L7 56L7 58Z" id="part-3" fill="#253653"/>
+<path d="M34 36L37 36L37 44.333L40 44.333" id="part-4" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M40 44.333L38 43.333L38 45.333Z" id="part-5" fill="#253653"/>
+<path d="M34 57L37 57L37 48.667L40 48.667" id="part-6" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M40 48.667L38 47.667L38 49.667Z" id="part-7" fill="#253653"/>
+<path d="M53 46.5L57.5 46.5" id="part-8" fill="none" stroke="#253653" stroke-width="0.36"/>
+<path d="M57.5 46.5L55.5 45.5L55.5 47.5Z" id="part-9" fill="#253653"/>
+<rect x="5.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-10" fill="#CEDBE8"/>
+<rect x="8.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-11" fill="#CEDBE8"/>
+<rect x="11.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-12" fill="#CEDBE8"/>
+<rect x="14.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-13" fill="#CEDBE8"/>
+<rect x="17.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-14" fill="#CEDBE8"/>
+<rect x="20.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-15" fill="#CEDBE8"/>
+<rect x="23.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-16" fill="#CEDBE8"/>
+<rect x="26.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-17" fill="#CEDBE8"/>
+<rect x="29.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-18" fill="#CEDBE8"/>
+<rect x="32.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-19" fill="#CEDBE8"/>
+<rect x="35.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-20" fill="#CEDBE8"/>
+<rect x="38.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-21" fill="#CEDBE8"/>
+<rect x="41.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-22" fill="#CEDBE8"/>
+<rect x="44.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-23" fill="#215B9C"/>
+<rect x="47.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-24" fill="#215B9C"/>
+<rect x="50.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-25" fill="#215B9C"/>
+<rect x="53.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-26" fill="#215B9C"/>
+<rect x="56.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-27" fill="#215B9C"/>
+<rect x="59.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-28" fill="#215B9C"/>
+<rect x="62.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-29" fill="#215B9C"/>
+<rect x="65.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-30" fill="#215B9C"/>
+<rect x="68.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-31" fill="#215B9C"/>
+<rect x="71.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-32" fill="#215B9C"/>
+<rect x="74.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-33" fill="#215B9C"/>
+<rect x="77.15" y="13" width="2.7" height="6" rx="0" ry="0" id="part-34" fill="#215B9C"/>
+<text id="part-35" fill="#253653" x="14" y="7.488" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">A  1–6</text>
+<text id="part-36" fill="#253653" x="33.5" y="7.488" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">B  7–13</text>
+<text id="part-37" fill="#253653" x="53" y="7.488" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">C  14–19</text>
+<text id="part-38" fill="#253653" x="71" y="7.488" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">D  20–25</text>
+<rect x="9" y="30" width="25" height="12" rx="0.9" ry="0.9" id="part-39" fill="#E6EFFB" stroke="#215B9C" stroke-width="0.3"/>
+<text id="part-40" fill="#253653" x="21.5" y="36.988" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="500" xml:space="preserve">全局  1–25</text>
+<rect x="9" y="51" width="25" height="12" rx="0.9" ry="0.9" id="part-41" fill="#E6EFFB" stroke="#215B9C" stroke-width="0.3"/>
+<text id="part-42" fill="#253653" x="21.5" y="57.988" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="500" xml:space="preserve">局部  14–25</text>
+<ellipse cx="46.5" cy="46.5" rx="6.5" ry="6.5" id="part-43" fill="#ECF5F2" stroke="#215B9C" stroke-width="0.32"/>
+<text id="part-44" fill="#253653" x="46.5" y="47.488" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="500" xml:space="preserve">拼接</text>
+<rect x="57.5" y="40.5" width="25" height="12" rx="0.9" ry="0.9" id="part-45" fill="#E6EFFB" stroke="#215B9C" stroke-width="0.3"/>
+<text id="part-46" fill="#253653" x="70" y="47.488" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="500" xml:space="preserve">输出特征</text>
+<text id="part-47" fill="#253653" x="42.5" y="71.488" text-anchor="middle" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="2.822222222222222" font-weight="400" xml:space="preserve">深色格 ＝ 两路共享</text>
+</svg>

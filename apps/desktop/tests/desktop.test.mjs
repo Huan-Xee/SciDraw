@@ -217,6 +217,14 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
     await send('command', 'agent');
     await until(() => q('#drawing-guide'));
     assert.equal(q('#drawing-guide').textContent, source);
+    click('.drawing-example summary');
+    assert.equal(q('.drawing-example').open, true);
+    const image = q('.drawing-example img');
+    assert.match(image.src, /^https:\/\/tauri\.localhost\/assets\/structure-85\./);
+    assert.equal(read(new URL(image.src).pathname.slice(1)), read('../src/editor/structure-85.' + code + '.svg'));
+    assert.match(image.alt, /14–25/);
+    assert.equal(q('[data-action=structureSample]').textContent,
+      code === 'zh-CN' ? '用此示例新建图稿' : 'Start a new drawing from this example');
     click('.drawing-guide [data-action=copyDrawingGuide]:not([data-example])');
     click('.drawing-guide [data-example=purpose]');
     click('.drawing-guide [data-example=sketch]');

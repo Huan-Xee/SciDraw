@@ -275,6 +275,8 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
         | "capture-settings-fr"
         | "capture-permissions"
         | "capture-guide"
+        | "capture-structure"
+        | "capture-structure-edit"
         | "capture-granted"
         | "capture-photo"
         | "capture-micrograph"

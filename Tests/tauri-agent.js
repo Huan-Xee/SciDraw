@@ -52,7 +52,7 @@
     state().undo,state().redo,state().events,state().proposals,state().pending,state().access,state().enabled]);
   const before=current();
   window.scidrawCanvas.command('agent');
-  q('.drawing-guide details:last-child').open=true;
+  q('.drawing-prompts').open=true;
   await capture('capture-guide');
   for(const example of ['purpose','sketch']){
     q('#problem').textContent='';
@@ -60,7 +60,43 @@
     await until(()=>q('#problem').textContent.includes('已复制绘图指引'),'copy guide');
     check(current()===before && !state().enabled,'guide changed the workspace');
   }
-  q('#dialog').close();
+  q('.drawing-prompts').open=false;
+  q('.drawing-example summary').click();
+  const image=q('.drawing-example img');
+  await until(()=>image.complete && image.naturalWidth>0,'local preview missing');
+  q('.drawing-example').scrollIntoView({block:'center'});
+  await capture('capture-structure');
+  check(current()===before,'preview changed document, selection or grants');
+  const previous=state().doc.documentId;
+  q('[data-action=structureSample]').click();
+  await until(()=>state().doc.documentId!==previous && !q('#dialog[open]'),'new example');
+  const sample=state().doc;
+  check(sample.boards[0].widthMm===85 && sample.nodes.length===10 && sample.edges.length===5,
+    'single-column geometry');
+  check(!state().dirty && !state().enabled && !state().undo && !state().filename,'new sample bound to original');
+  const legend=sample.nodes.find(n=>n.name==='共享项图例');
+  check(legend?.type==='core.text','missing independent legend');
+  window.post('select',{ids:[legend.id]});
+  await until(()=>state().selected[0]===legend.id,'legend selection');
+  await capture('capture-structure-edit');
+  const selected=current();
+  window.post('language',{language:'en'});
+  await until(()=>document.documentElement.lang==='en','English guide');
+  window.scidrawCanvas.command('agent');
+  q('.drawing-example summary').click();
+  const english=q('.drawing-example img');
+  await until(()=>english.complete && english.naturalWidth>0,'English example missing');
+  check(english.src!==image.src && !/\p{Script=Han}/u.test(q('.drawing-example').textContent),
+    'English guide used the wrong sample');
+  check(current()===selected,'language or preview changed the diagram');
+  q('[data-action=structureSample]').click();
+  await until(()=>state().doc.documentId!==sample.documentId && !q('#dialog[open]'),'English copy');
+  const shared=state().doc.nodes.find(n=>n.name==='Shared inputs legend');
+  check(shared?.type==='core.text' && shared.params.text.includes('shared'),'English copy has no legend');
+  window.post('language',{language:'zh-CN'});
+  window.post('select',{ids:[shared.id]});
+  await until(()=>document.documentElement.lang==='zh-CN' && state().selected[0]===shared.id,'switch back');
+  check(state().doc.nodes.some(n=>n.params.text===shared.params.text),'language changed user artwork');
   window.post('install',{demo:true});
   await until(()=>state().catalog.some(x=>x.type==='org.example.geology@1.0.0/sample-strip'),'neutral strip');
   window.post('bridge',{enabled:true});

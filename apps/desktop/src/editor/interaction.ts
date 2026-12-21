@@ -1028,6 +1028,9 @@ function command(k: string, el?: HTMLElement) {
     case 'copyDrawingGuide':
       copyDrawingGuide(prop.example);
       break;
+    case 'structureSample':
+      post('new', { demo: 'structure', documentId: current().documentId });
+      break;
     case 'copyPaperPrompt':
       post('copyPaperPrompt', { text: $('#paper-prompt').textContent });
       break;

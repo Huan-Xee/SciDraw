@@ -259,7 +259,22 @@ impl Workspace {
         Ok(())
     }
     pub fn blank(&mut self, request: Value) -> Res<()> {
-        self.call(request)?;
+        if request["demo"] == "structure" {
+            // Only the explicit New command reaches this point, after the
+            // ordinary unsaved-work confirmation. Never bind to the example.
+            let bytes: &[u8] = match self.language.0 {
+                "zh-CN" => {
+                    include_bytes!("../../../../resources/examples/structure-85.zh-CN.scidraw")
+                }
+                _ => include_bytes!("../../../../resources/examples/structure-85.en.scidraw"),
+            };
+            let mut doc = storage::decode(bytes)?;
+            doc["documentId"] = json!(Uuid::new_v4());
+            doc["revision"] = json!(0);
+            self.call(json!({"action":"open","doc":doc}))?;
+        } else {
+            self.call(request)?;
+        }
         self.location = None;
         self.digest = None;
         self.dirty = false;
@@ -393,6 +408,60 @@ mod tests {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
+    #[test]
+    fn structure_copies_match_their_previews_and_start_unbound() -> Res<()> {
+        for (code, svg) in [
+            (
+                "zh-CN",
+                include_str!("../../src/editor/structure-85.zh-CN.svg"),
+            ),
+            ("en", include_str!("../../src/editor/structure-85.en.svg")),
+        ] {
+            let dir = Scratch::new();
+            let mut work = Workspace::localized(&dir.0, Language(code), None)?;
+            let path = dir.0.join("original.scidraw");
+            work.save(&path)?;
+            let source = fs::read(&path).unwrap();
+            let new = json!({"action":"new","demo":"structure"});
+            work.blank(new.clone())?;
+            let first = work.doc();
+            assert_eq!(first["nodes"].as_array().unwrap().len(), 10);
+            assert_eq!(first["edges"].as_array().unwrap().len(), 5);
+            assert_eq!(first["boards"][0]["widthMm"], 85);
+            assert_eq!(
+                first["nodes"][0]["params"],
+                json!({"count":25,"highlight":12})
+            );
+            assert_eq!(work.revision(), 0);
+            assert!(!work.dirty && work.location.is_none() && work.digest.is_none());
+            assert_eq!(work.state()?["undo"], false);
+            let scene = work.call(json!({"action":"scene"}))?;
+            assert_eq!(
+                scidraw_rendering::render(&scene, "svg", 300)?,
+                svg.as_bytes()
+            );
+            let report =
+                scidraw_rendering::preflight(&scene, &json!({"widthMm":85,"format":"png"}))?;
+            assert_eq!(report["minFont"], 8.0);
+            assert_eq!(report["issues"], json!([]));
+            let legend = &first["nodes"][9]["id"];
+            work.call(json!({"action":"edit","revision":0,"ops":[
+                {"op":"node.setText","id":legend,"text":"14–25"}
+            ]}))?;
+            assert!(work.dirty);
+            let copy = dir.0.join("copy.scidraw");
+            work.save(&copy)?;
+            work.blank(new)?;
+            let second = work.doc();
+            assert_ne!(first["documentId"], second["documentId"]);
+            assert_eq!(first["nodes"], second["nodes"]);
+            assert_eq!(fs::read(&path).unwrap(), source);
+            work.open(&copy)?;
+            assert_eq!(work.doc()["nodes"][9]["params"]["text"], "14–25");
+        }
+        Ok(())
+    }
+
     #[test]
     fn blank_start_uses_saved_size_and_preserves_unopened_recovery() -> Res<()> {
         let dir = Scratch::new();

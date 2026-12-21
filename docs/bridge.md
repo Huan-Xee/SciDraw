@@ -6,6 +6,10 @@ SciDraw 1.7 沿用 13 个以 `scidraw_` 开头的工具。以前的工具调用�
 
 ## 先在对话里试画
 
+**不连接 AI 也可试用。** 在「外部 Agent → 先看结构草图」展开「预览 85 mm 单栏草图」。此处显示随应用附带的合成图，不会读取或修改当前图稿。点「用此示例新建图稿」后按常规流程处理未保存的修改，打开独立副本。选中底部「共享项图例」改字或拖动，按撤销复原。保存时选择新的文件位置。示例保留 8 pt 文字和 5 条连线，修改采样带参数需安装内置的地学示例插件。
+
+[中文单栏示例](../resources/examples/structure-85.zh-CN.scidraw) · [预览](../apps/desktop/src/editor/structure-85.zh-CN.svg) · [英文单栏示例](../resources/examples/structure-85.en.scidraw)
+
 进入「外部 Agent → 先看结构草图」。可复制[中文指引](../apps/desktop/src/editor/drawing-guide.zh-CN.txt)并附上自己的材料，也可展开「用同一份材料试两种问法」。分别把两个示例粘到新的 AI 对话中。示例只复制文字，桥接可保持关闭。绘图指引由外部模型执行，SciDraw 负责工具调用的权限和事务检查。
 
 1. **画项目框架图**。用途未定，先问一个会改变构图的问题。例如“读者最需要理解采集到输出的流程，还是两个分支如何复用数据？”说明各自布局、推荐理由并接受自由回答。回答后直接沿用决定。
@@ -25,6 +29,8 @@ SciDraw 1.7 沿用 13 个以 `scidraw_` 开头的工具。以前的工具调用�
 需要从空白画板复现成图时，在「管理插件」安装随附的地学示例，在 200 × 72 mm 空白画板配对，替换[示例请求](../resources/examples/structure.json)的文档、修订、范围和请求编号。示例组件不附带求和公式。打开现成工程查看和移动图例无需安装插件。仅看结构时不要发送示例请求。`create` 会切换工程，`change` 的 preview 会生成审批单。
 
 ## Sketch in the current chat
+
+**Try a drawing offline.** In External Agent, expand **Preview an 85 mm single-column sketch**. The bundled [example](../resources/examples/structure-85.en.scidraw) opens as a [read-only preview](../apps/desktop/src/editor/structure-85.en.svg) until you choose **Start a new drawing from this example**. Save any pending work when prompted. You can rename or move the legend at the bottom of the new drawing, undo and save a separate copy. Editing the sampling band parameters requires the bundled geology plug-in.
 
 In External Agent, choose **Copy drawing guide** or try the two sample requests in separate chats. Leave the bridge off. The [English guide](../apps/desktop/src/editor/drawing-guide.en.txt) is also available as `instructions` in `scidraw help --lang en --json` and the MCP initialize response. The external model follows the guide. SciDraw checks permissions and transactions.
 

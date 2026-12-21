@@ -21,6 +21,8 @@ import { review, reviewSlot } from './review';
 import paperPrompt from './paper-prompt.txt?raw';
 import drawingGuideZh from './drawing-guide.zh-CN.txt?raw';
 import drawingGuideEn from './drawing-guide.en.txt?raw';
+import structureZh from './structure-85.zh-CN.svg?url';
+import structureEn from './structure-85.en.svg?url';
 
 export let validation: CheckResult | null = null;
 
@@ -70,10 +72,16 @@ function drawingGuidePanel() {
     <div class="spread"><b>${th('先看结构草图')}</b>${button('copyDrawingGuide', tr('复制绘图指引'), 'duplicate', 'secondary')}</div>
     <p>${th('把指引和需求发给你正在用的 AI。只讨论构图时无需启用桥接。')}</p>
     <details><summary>${th('查看指引')}</summary><pre id="drawing-guide" tabindex="0">${esc(guide())}</pre></details>
-    <details><summary>${th('用同一份材料试两种问法')}</summary>
+    <details class="drawing-prompts"><summary>${th('用同一份材料试两种问法')}</summary>
       <p>${esc(sample())}</p>
       <p>${th('选一个示例，粘贴到新对话。复制内容含指引和示例，不含当前图稿。')}</p>
       <div class="row">${button('copyDrawingGuide', tr('复制「画项目框架图」'), '', 'secondary', '', 'data-example="purpose"')}${button('copyDrawingGuide', tr('复制「突出算法创新」'), '', 'secondary', '', 'data-example="sketch"')}</div>
+    </details>
+    <details class="drawing-example"><summary>${th('预览 85 mm 单栏草图')}</summary>
+      <img src="${esc(locale() === 'zh-CN' ? structureZh : structureEn)}" width="340" height="308"
+        alt="${th('第 14–25 项由全局和局部两路共用，两路特征在拼接处汇合。')}">
+      <p>${th('这是合成示例。展开预览不会改变当前图稿。新建后可改字、移动图例或调整连线。')}</p>
+      ${button('structureSample', tr('用此示例新建图稿'), 'new', 'secondary')}
     </details>
   </div>`;
 }
