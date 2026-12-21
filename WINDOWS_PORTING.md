@@ -30,10 +30,17 @@ pwsh -NoProfile -File Scripts/test-windows.ps1
 $qa = Get-ChildItem target/windows-qa -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'figures.log') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 python Scripts/check-windows-exports.py $qa.FullName
 python Scripts/test-windows-scale.py
+cargo test --locked --release --workspace --no-fail-fast
+cargo test --locked --release -p scidraw-desktop platform::tests::native_file_panels -- --ignored --exact --test-threads=1
+$proofs = Join-Path target ("print-" + [guid]::NewGuid())
+cargo run --locked --release -p scidraw-document --example fixed_exports -- $proofs
+python Scripts/check-windows-exports.py --fixed $proofs --match-ui $qa.FullName
 pwsh -NoProfile -File Scripts/build-windows.ps1 -Package
 $zip = Get-ChildItem dist/SciDraw-Windows-*.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName -Example design
+$folder = Join-Path $zip.DirectoryName $zip.BaseName
+python Scripts/verify-packaged-cli.py (Join-Path $folder 'bin/scidraw.exe')
 ```
 
 只在本地测试自己刚构建的可信 ZIP。包内清单核对文件完整性，不提供签名认证。调试阶段可用 `-NoGui` 仅跑控制台，或在已有调试构建上用 `-GuiOnly` 重跑实窗，选配 `-Scenario workspace` 复测一项。GUI 日志在 `target/windows-qa`，每次用独立目录。实窗调试入口不编入 Release。运行便携包不需要 Node 服务，参阅[试用说明](docs/windows/START.zh-CN.md)。
@@ -59,15 +66,18 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName -E
 
 ## 最新验收
 
-2026-12-21，`windows-dev` 合入 1.6。Windows 11 x64、Node 24.14.0 / npm 11.9.0、Rust 1.100.1 GNU、MinGW-w64 和 Clang / LLD 19.1.7。使用已缓存依赖。旧阶段的逐次结果保留在对应提交。
+2026-12-21，`windows-dev` 通过 [a70d343](https://github.com/Huan-Xee/SciDraw/commit/a70d34368b0708e8de634f69df14097529e9584a) 合入 1.6。Windows 11 x64、Node 24.14.0 / npm 11.9.0、Rust 1.100.1 GNU、MinGW-w64 和 Clang / LLD 19.1.7。使用已缓存依赖。旧阶段的逐次结果保留在对应提交。
 
 | 本轮检查 | 实际结果 |
 |---|---|
-| `Scripts/test-windows.ps1 -LocalTools -Offline` | 前端 12、Node 85、WASM 重跑 21。提示包、格式和 Clippy 全目标通过。Rust 工作区 256 项通过，原生窗口另跑 1 项通过。随后新增的固定工程 SVG 测试单独通过，共 258 项。Rust 测试内的文档 23 项和图库 4 项 Node 复测单列。 |
-| 契约 | 存储 46 接受、70 拒绝，协议 3 接受、11 拒绝。 |
+| `Scripts/test-windows.ps1 -LocalTools -Offline` | 调试版退出码 0。前端 12、Node 85、WASM 重跑 21。提示包、格式和 Clippy 全目标通过。Rust 常规 258 项加原生窗口 1 项，共 259 项通过。Rust 测试内的文档 23 项和图库 4 项 Node 复测单列。 |
+| Release | `cargo test --locked --release --workspace --no-fail-fast` 258 项通过。单独运行原生窗口 1 项通过，共 259 项。另跑 CLI 的 Release Clippy 通过。 |
+| GitHub 干净检出 | a70d343 在 Windows 默认 `core.autocrlf=true` 的独立克隆中离线安装锁定依赖，重建 WASM、前端、原生程序及 CLI。19 个前端产物逐字节一致。当时 258 项 Rust、10 轮实窗通过，导出复核报告与本机最新回归逐字节一致。随后加测了无关宿主拒绝。 |
+| 契约 | 标准脚本存储检查接受 46 例、拒绝 70 例。另将仓库全部 20 份工程、开发目录与新克隆实窗各写出的 10 份工程一起送检，累计接受 90 例、拒绝 70 例。协议 3 例接受、11 例拒绝。 |
 | 回读 | main 的全部 14 份工程与 [6 份 Windows 工程](docs/verification/windows/README.md) 共 35 个画板，逐页核对文档、场景、编辑后独立回读、撤销及导出。含 300 图元、285 条连线的超大画板。 |
-| 固定工程导出 | `windows_fixed_svg_exports` 从同一存档导出 13 个活动画板。7 份历史 Mac 工程和 4 份 Windows 工程与 Mac 存档 SVG 一致。design、science 与 Windows 1.6 实窗生成的 SVG 摘要一致，待 Mac 端用同一文件复测。 |
-| 窗口与导出 | ui、handoff、workspace、languages、settings、design、agent、publish、production、figures 共 10 轮通过。每轮保存、重开并导出 PDF、SVG、PNG。对照 [Mac 1.6 记录](docs/verification/build21/outputs.json)，10 组物理尺寸与 PNG 宽高相同，8 组 SVG 的 SHA-256 相同。design、figures 有差异，待取得 Mac 原输出进一步核对。 |
+| 固定工程导出 | `windows_fixed_svg_exports` 对比 13 个活动画板。7 份历史 Mac 工程和 4 份 Windows 工程与归档 Mac SVG 一致。另两份与 Windows 实窗 SVG 摘要一致，待 Mac 用相同文件复测。 |
+| 独立印刷样例 | [fixed_exports](crates/document/examples/fixed_exports.rs) 从 8 份固定工程生成 32 份输出，Release 单次耗时 5.869 s，不含编译。其中 7 组 SVG 和两档 PNG 的调试与优化输出逐字节相同。对照 Windows 实窗，SVG 和 300 ppi PNG 逐字节相同，PDF 以 144 ppi 渲染的像素、文字及位置、路径和字体清单一致。8 组 600 ppi 尺寸、密度和非空检查通过，误标反例被拒绝。见[实测表](docs/verification/windows/README.md#固定工程印刷样例)。 |
+| 窗口与导出 | ui、handoff、workspace、languages、settings、design、agent、publish、production、figures 共 10 轮通过。每轮保存、重开并导出 PDF、SVG、PNG。对照 [Mac 1.6 记录](docs/verification/build21/outputs.json)，10 组物理尺寸与 PNG 宽高相同，8 组独立绘制的 SVG 摘要相同。design、figures 有差异。Windows 直接打开主线自带的 Mac 科研工程再导出，SVG 与 Mac figures 摘要一致。 |
 | 存储 | 2 项单测和 12 项集成测试通过。包括 Unicode 长路径、排他新建与替换、恢复、摘要冲突与真实目录连接点。 |
 | Apple Silicon 目标 | 桌面、CLI、文档、渲染、存储、桥接和互操作的 `cargo check --locked --target aarch64-apple-darwin --all-targets` 通过。未在 Mac 链接、启动或反向回读。 |
 
@@ -84,6 +94,8 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName -E
 
 ### 授权与识图
 
+- 首次 Windows Release 回归有两项 CLI 子进程测试失败。发布版会拒绝将 Cargo 测试程序识别为桌面宿主，调试版才接受指定测试父进程。[集成测试](apps/cli/tests/bridge.rs)现按实际便携包布局创建独立测试目录，运行同一构建的 CLI 和隔离测试宿主，校验实际命令、stdio 进程、旧实例变量优先级和撤销。另测无关宿主被拒绝且处理函数未被调用。产品端的身份鉴别和授权范围未改。
+
 - [本机管道](crates/bridge/src/windows.rs) 拒绝远程客户端，按用户 SID 和登录会话隔离。访问控制表限制管道与临时内存映射，连接时校验进程路径、PID、启动时间和用户。独立 CLI 绑定调用方，stdio 会话按进程区分。复用 Mac 的挑战、消息认证和长度限制。普通用户桌面上测试，不因受限沙箱拒绝命名管道而放宽权限。设计参考 [Microsoft 命名管道访问控制](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)。
 - [授权输出](crates/storage/src/windows/output.rs) 绑定本机卷和目录文件标识，写入时持有父目录链，拒绝重解析点、网络路径、设备路径及备用数据流。默认关闭桥接，授权和撤权经过相同的 Workspace 检查。
 - PDF 选区的左上原点、磅值、图片方向、中文与英文流程图读回通过。WinRT 按词返回矩形，合并时需按行和横向位置排序，不能只按字顶端高度排序。系统没有返回置信分值，识别结果标为待确认。本机有 en-US、zh-CN OCR。图像识别和论文文字层提取各自独立。
@@ -91,7 +103,9 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName -E
 
 ### 便携包和性能
 
-5f19e89 的本机未签名 x64 ZIP 为 20,065,742 字节。根目录是 GUI 应用，CLI 在 bin 下，避免大小写冲突。包内附 GNU 构建使用的 WebView2Loader.dll。实测解压到含中文与空格的新目录，核对 15 项清单并隔离数据，仅保留系统 PATH。打开四画板 science.scidraw 至显示标题耗时 1,840 ms，主进程工作集 55.4 MiB。该单次观测不含 WebView2 子进程，也不表示首帧时间。CLI 枚举 13 项，默认桥接不可达，窗口正常退出。未上传发布页。
+a70d343 的本机未签名 x64 ZIP 为 20,244,110 字节。根目录是 GUI 应用，CLI 在 bin 下，避免大小写冲突。附 GNU 构建使用的 WebView2Loader.dll。包只在本机生成，SHA-256 为 `065ca867928aaace3317205bd10e9f83c226e4540e0bafa1360eb38452faa3e8`。打包写入构建时间，重新构建应检查自己的清单。
+
+两轮独立解压到含中文与空格的新目录，核对清单中 16 项，隔离数据，只保留系统 PATH。四画板 science.scidraw 至标题出现耗时 1,896 ms，主进程工作集 67.8 MiB。两画板 design.scidraw 为 1,502 ms、67.2 MiB。均为单次观测，不含 WebView2 子进程，标题出现时间不能代表首帧。默认桥接不可达，窗口正常退出，原件摘要不变。另用[命令行复核](Scripts/verify-packaged-cli.py)验证七种语言的版本、帮助、13 项工具的输入输出声明、stdio 握手、拒绝无效请求及后续 ping。该脚本不发起文档修改。
 
 `node Scripts/benchmark-canvas.cjs` 在本机测 300 图元、285 条连线。1.5（818427f）与 1.6 交替各跑 3 轮，每轮预热 5 帧，采样 60 帧。按各轮统计量取中位数，增量拖动中位耗时 0.794 → 0.922 ms，P95 为 0.886 → 1.064 ms，末帧 JSON 由 1,482 增至 2,809 字节。1.6 新增控制柄和交互后需持续观察开销。包含 WASM、传参与几何，不含 WebView2 布局和绘制。
 

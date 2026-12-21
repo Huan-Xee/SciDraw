@@ -14,6 +14,46 @@ use std::sync::{Arc, Mutex};
 const CLI: &str = env!("CARGO_BIN_EXE_scidraw");
 const SAMPLE: &[u8] = include_bytes!("../../../resources/examples/change.json");
 
+// The release CLI only accepts a desktop host installed alongside it. Run
+// the two positive integration tests in their own disposable portable layout.
+// Keep the regular debug harness path and the production identity checks.
+fn test_cli(test: &str) -> Option<std::path::PathBuf> {
+    #[cfg(all(windows, not(debug_assertions)))]
+    {
+        use std::fs;
+        let harness = std::env::current_exe().unwrap();
+        if harness.file_name().unwrap() == "SciDraw.exe" {
+            return Some(scidraw_bridge::cli_path().unwrap());
+        }
+        let root = Path::new(CLI).parent().unwrap().join(instance());
+        fs::create_dir(&root).unwrap();
+        let bin = root.join("bin");
+        fs::create_dir(&bin).unwrap();
+        let app = root.join("SciDraw.exe");
+        let cli = bin.join("scidraw.exe");
+        fs::copy(harness, &app).unwrap();
+        fs::copy(CLI, &cli).unwrap();
+        let result = Command::new(&app).args(["--exact", test]).output();
+        fs::remove_file(cli).unwrap();
+        fs::remove_file(app).unwrap();
+        fs::remove_dir(bin).unwrap();
+        fs::remove_dir(root).unwrap();
+        let result = result.unwrap();
+        let stdout = String::from_utf8_lossy(&result.stdout);
+        assert!(
+            result.status.success() && stdout.contains("1 passed"),
+            "{stdout}\n{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        None
+    }
+    #[cfg(not(all(windows, not(debug_assertions))))]
+    {
+        let _ = test;
+        Some(CLI.into())
+    }
+}
+
 fn instance() -> String {
     // Two test threads can read the same wall-clock timestamp. Keep every
     // listener isolated even when the system clock has coarse resolution.
@@ -47,15 +87,15 @@ fn cli(endpoint: &str, args: &[&str], stdin: &[u8], exit: i32) -> Value {
     parse(&launch(Path::new(CLI), endpoint, args, stdin, exit)).unwrap()
 }
 
-fn stdio(endpoint: &str, input: &[u8]) -> Vec<Value> {
-    launch(Path::new(CLI), endpoint, &["mcp", "--stdio"], input, 0)
+fn stdio(bin: &Path, endpoint: &str, input: &[u8]) -> Vec<Value> {
+    launch(bin, endpoint, &["mcp", "--stdio"], input, 0)
         .split(|b| *b == b'\n')
         .filter(|line| !line.is_empty())
         .map(|line| parse(line).unwrap())
         .collect()
 }
 
-fn mcp_session(endpoint: &str, prefix: &str) -> Value {
+fn mcp_session(bin: &Path, endpoint: &str, prefix: &str) -> Value {
     let sample = parse(SAMPLE).unwrap();
     let messages = [
         json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":PROTOCOL_VERSION,"capabilities":{},"clientInfo":{"name":"test","version":"1"}}}),
@@ -66,7 +106,7 @@ fn mcp_session(endpoint: &str, prefix: &str) -> Value {
         json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":format!("{prefix}changes"),"arguments":{"since":41,"documentId":"doc-7"}}}),
     ];
     let input = messages.map(|m| m.to_string()).join("\n");
-    let replies = stdio(endpoint, input.as_bytes());
+    let replies = stdio(bin, endpoint, input.as_bytes());
     assert_eq!(replies.len(), 5);
     assert_eq!(replies[0]["result"]["protocolVersion"], PROTOCOL_VERSION);
     assert_eq!(replies[0]["result"]["serverInfo"]["name"], "scidraw");
@@ -91,7 +131,10 @@ fn mcp_session(endpoint: &str, prefix: &str) -> Value {
 
 #[test]
 fn cli_and_mcp_real_subprocesses() {
-    let bin = Path::new(CLI);
+    let Some(exe) = test_cli("cli_and_mcp_real_subprocesses") else {
+        return;
+    };
+    let bin = exe.as_path();
     let name = instance();
     let calls = Arc::new(Mutex::new(vec![]));
     let log = calls.clone();
@@ -121,10 +164,10 @@ fn cli_and_mcp_real_subprocesses() {
     let rejected = call(&["changes", "--document", "doc-7", "--since", "41"], &[], 4);
     assert_eq!(rejected["code"], "REVISION_CONFLICT");
 
-    let first_mcp = mcp_session(&name, "scidraw_");
-    let other_mcp = mcp_session(&name, "scidraw_");
+    let first_mcp = mcp_session(bin, &name, "scidraw_");
+    let other_mcp = mcp_session(bin, &name, "scidraw_");
     assert_ne!(first_mcp, other_mcp);
-    assert_ne!(first_mcp, mcp_session(&name, "sfig_"));
+    assert_ne!(first_mcp, mcp_session(bin, &name, "sfig_"));
     assert_eq!(
         *calls.lock().unwrap(),
         ["context", "change", "changes"].repeat(4)
@@ -145,10 +188,13 @@ fn cli_and_mcp_real_subprocesses() {
 
 #[test]
 fn legacy_instance_keeps_its_isolation_and_new_variable_takes_priority() {
+    let Some(bin) = test_cli("legacy_instance_keeps_its_isolation_and_new_variable_takes_priority")
+    else {
+        return;
+    };
     let name = instance();
-    let _bridge =
-        Bridge::start_at(&name, Path::new(CLI), |_, _, _| json!({"status":"ok"})).unwrap();
-    let mut doctor = Command::new(CLI);
+    let _bridge = Bridge::start_at(&name, &bin, |_, _, _| json!({"status":"ok"})).unwrap();
+    let mut doctor = Command::new(bin);
     doctor
         .args(["doctor", "--json"])
         .env_remove("SCIDRAW_BRIDGE_INSTANCE")
@@ -160,6 +206,22 @@ fn legacy_instance_keeps_its_isolation_and_new_variable_takes_priority() {
         doctor.env("SCIDRAW_BRIDGE_INSTANCE", instance())
     ));
     assert!(!reachable(doctor.env("SCIDRAW_BRIDGE_INSTANCE", "../")));
+}
+
+#[cfg(windows)]
+#[test]
+fn unrelated_host_is_rejected_before_dispatch() {
+    let name = format!("other-{}", instance());
+    let calls = Arc::new(AtomicU32::new(0));
+    let observed = calls.clone();
+    let _bridge = Bridge::start_at(&name, Path::new(CLI), move |_, _, _| {
+        observed.fetch_add(1, Ordering::Relaxed);
+        json!({"status":"ok"})
+    })
+    .unwrap();
+    let reply = cli(&name, &["doctor", "--json"], &[], 6);
+    assert_eq!(reply["code"], "APP_UNAVAILABLE");
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
 }
 
 #[test]
@@ -211,7 +273,7 @@ fn mcp_protocol_errors_and_oversize_recovery() {
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"sfig_changes","arguments":{"since":-1}}}
 {"jsonrpc":"2.0","id":"final","method":"ping"}"#
     );
-    let replies = stdio(&name, input.as_bytes());
+    let replies = stdio(Path::new(CLI), &name, input.as_bytes());
     assert_eq!(replies.len(), 11);
     for (index, code) in [
         (0, -32600),

@@ -1,5 +1,6 @@
-"""Offline export checks for a trusted SciDraw 1.6 Windows QA log directory."""
+"""Offline checks for a trusted Windows QA log or the fixed_exports example."""
 import argparse
+import base64
 import hashlib
 import json
 from math import ceil, floor
@@ -31,8 +32,8 @@ def artifacts(logs, scenario):
     return Path(paths[0]) / "roundtrip"
 
 
-def inspect(path, scenario):
-    with ZipFile(path.with_suffix(".scidraw")) as project:
+def inspect(path, scenario, source=None):
+    with ZipFile(source or path.with_suffix(".scidraw")) as project:
         doc = json.loads(project.read("document.json"))
     board = doc["boards"][0]
     size = [board["widthMm"], board["heightMm"]]
@@ -60,6 +61,84 @@ def inspect(path, scenario):
         check(bool(images) == (scenario == "figures"), "Unexpected raster content")
         return dict(board_mm=size, png_px=pixels, vectors=len(drawings),
                     fonts=len(fonts), images=len(images))
+
+
+def pdf_content(path):
+    # Compare what a reader sees and can extract, independent of object numbering.
+    with pymupdf.open(path.with_suffix(".pdf")) as pdf:
+        page = pdf[0]
+        fonts = sorted((entry[3], entry[2], entry[5]) for entry in page.get_fonts())
+        bitmap = page.get_pixmap(dpi=144, alpha=False)
+        return (bitmap.width, bitmap.height, bitmap.samples, page.get_text("words"),
+                page.get_drawings(), fonts)
+
+
+def check_embedded_photo(base, source):
+    """Compare the embedded asset with its own project, before any display scaling."""
+    with ZipFile(source) as project:
+        photo = json.loads(project.read("document.json"))["nodes"][0]["params"]
+        key = photo["key"]
+        data = project.read(f"media/{key}.png")
+    check(hashlib.sha256(data).hexdigest() == key, "Photo key mismatch")
+    svg = ElementTree.parse(base.with_suffix(".svg"))
+    href = "{http://www.w3.org/1999/xlink}href"
+    ns = "{http://www.w3.org/2000/svg}"
+    image, = svg.iter(ns + "image")
+    prefix, payload = image.attrib[href].split(",", 1)
+    check(prefix == "data:image/png;base64" and base64.b64decode(payload, validate=True) == data,
+          f"{base.name} embedded PNG differs from the archive")
+    check(image.attrib["id"] == f"img-{key}" and
+          [use.attrib[href] for use in svg.iter(ns + "use")] == [f"#img-{key}"] * 2,
+          f"{base.name} photo and inset references")
+    views = [list(map(float, v.attrib["viewBox"].split())) for v in svg.iter(ns + "svg")]
+    check(views[1:] == [[0, 0, 1, 1], photo["inset"]["crop"]], f"{base.name} inset crop")
+    labels = ["".join(el.itertext()) for el in svg.iter(ns + "text")]
+    scale = photo["scale"]
+    check(f'{scale["length"]} {scale["unit"]}' in labels and photo["marks"][0]["text"] in labels,
+          f"{base.name} scale bar and label")
+    return key
+
+
+def fixed_proofs(folder, logs=None):
+    """Check prints made by the document engine without any WebView input."""
+    report = {}
+    scenarios = {"handoff": "handoff", "workspace": "workspace", "snapshots": "ui",
+                 "publication": "publish", "panels": "production", "science": "figures",
+                 "design": "design", "mac-science": None}
+    for name, scenario in scenarios.items():
+        base = folder / name
+        docs = REFERENCE if name == "handoff" else REFERENCE.parent / "windows"
+        source = docs / (name + ".scidraw")
+        if name == "mac-science":
+            source = ROOT / "resources/examples/science.scidraw"
+        record = inspect(base, scenario or "figures", source)
+        if name in ("science", "mac-science"):
+            record["embedded_png_sha256"] = check_embedded_photo(base, source)
+        record["source_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+        record["svg_sha256"] = hashlib.sha256(base.with_suffix(".svg").read_bytes()).hexdigest()
+        if name == "mac-science":
+            data = (REFERENCE.parent / "build21" / "outputs.json").read_text(encoding="utf-8")
+            check(record["svg_sha256"] == json.loads(data)["figures"]["v16"]["svg"],
+                  "Bundled Mac photo project no longer matches the build 21 SVG")
+            record["matches_mac_build21_svg"] = True
+        with Image.open(base.with_suffix(".600.png")) as high, Image.open(base.with_suffix(".png")) as low:
+            expected = tuple(floor(v * 600 / 25.4 + .5) for v in record["board_mm"])
+            check(high.size == expected and high.mode == low.mode, f"{name} 600 ppi size or mode")
+            check(all(abs(dpi - 600) < .1 for dpi in high.info["dpi"]), f"{name} 600 ppi density")
+            reduced = high.convert("RGB").resize(low.size, Image.Resampling.LANCZOS)
+            check(any(a != b for a, b in reduced.getextrema()), f"{name} blank 600 ppi print")
+            diff = ImageChops.difference(reduced, low.convert("RGB"))
+            record["png_600_px"] = high.size
+            record["downsample_mean_rgb_255"] = ImageStat.Stat(diff).mean
+        if logs is not None and scenario is not None:
+            ui = artifacts(logs, scenario)
+            for suffix in (".svg", ".png"):
+                check(base.with_suffix(suffix).read_bytes() == ui.with_suffix(suffix).read_bytes(),
+                      f"{name} {suffix} differs from the WebView2 export")
+            check(pdf_content(base) == pdf_content(ui), f"{name} PDF differs from the WebView2 export")
+            record["matches_ui"] = True
+        report[name] = record
+    return report
 
 
 def rgb8(color):
@@ -221,11 +300,18 @@ def compare_handoff(path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("logs", type=Path, help="Logs directory printed by test-windows.ps1")
-    logs = parser.parse_args().logs
-    paths = {name: artifacts(logs, name) for name in SCENARIOS}
-    report = {name: inspect(path, name) for name, path in paths.items()}
-    report["vs_mac_build21"] = compare_build21(paths, report)
-    report["design_effects"] = compare_design(paths["design"])
-    report["vs_archived_rust_mac"] = compare_handoff(paths["handoff"])
+    parser.add_argument("directory", type=Path, help="Windows QA Logs directory or fixed_exports output")
+    parser.add_argument("--fixed", action="store_true", help="Check the eight 300/600 ppi fixture sets")
+    parser.add_argument("--match-ui", type=Path, help="Compare fixed exports with this Windows QA Logs directory")
+    args = parser.parse_args()
+    if args.match_ui and not args.fixed:
+        parser.error("--match-ui requires --fixed")
+    if args.fixed:
+        report = fixed_proofs(args.directory, args.match_ui)
+    else:
+        paths = {name: artifacts(args.directory, name) for name in SCENARIOS}
+        report = {name: inspect(path, name) for name, path in paths.items()}
+        report["vs_mac_build21"] = compare_build21(paths, report)
+        report["design_effects"] = compare_design(paths["design"])
+        report["vs_archived_rust_mac"] = compare_handoff(paths["handoff"])
     print(json.dumps(report, indent=2))
