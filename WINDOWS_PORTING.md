@@ -2,7 +2,7 @@
 
 ## 基线与开发环境
 
-2026-12-21 · `windows-dev` · 从 `main@9508027`（1.5.0 build 20）分出。首次接手先读 [AGENTS](AGENTS.md) 和 [项目现场](PROJECT_CONTEXT.md)。已有仓库先 fetch 并核对分叉。新设备在分支发布后可执行
+2026-12-21 · `windows-dev` · 从 `main@9508027`（1.5.0 build 20）分出。首次接手先读 [AGENTS](AGENTS.md) 和 [项目现场](PROJECT_CONTEXT.md)。已有仓库先 fetch 并核对分叉。新设备用以下命令获取分支。
 
 ```powershell
 git clone --branch windows-dev https://github.com/Huan-Xee/SciDraw.git
@@ -11,7 +11,29 @@ git branch -vv
 git status -sb
 ```
 
-优先复用 Rust + Tauri 2、React 19 + TypeScript、Zustand、Vite、Rust/WASM 和系统 WebView2。本机 Windows 11 x64，已有 MinGW-w64 和 WebView2，缺 npm、Rust、MSVC 和 Windows SDK。先在隔离工具目录试用 GNU Rust 与 Node 24，保留 MSVC 验证项。开发需要 Node 22.13+、npm、Rust stable、wasm32-unknown-unknown。运行成品不依赖 Node 服务。不要提交本机工具链或代理设置。
+复用 Rust + Tauri 2、React 19 + TypeScript、Zustand、Vite、Rust/WASM 和系统 WebView2。Mac 的视图树、文档引擎和几何已和系统服务分开。另写 C# / .NET / WPF 会重复实现手势、WASM 调用与场景同步，现阶段不采用。优先保留原渲染和编辑链路，只替换依赖 Apple 框架的环节。
+
+### 从源码构建
+
+- 实测 Windows 11 x64、PowerShell 7、Git、WebView2、Node.js 24 和 npm、rustup 的 stable-x86_64-pc-windows-gnu、MinGW-w64 的 dlltool 和 windres、LLVM 的 clang 和 ld.lld。Node 最低 22.13。MSVC + Windows SDK 的构建路径尚待实测。GNU 工具需要纯英文无空格开发路径或可用的 8.3 短路径。用 `rustc -vV` 确认 host。安装多个工具链时只在当前进程设置 `$env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'`。
+- 测试另需 rustfmt、Clippy、Python 3 和简体中文、英语的系统 OCR 包。独立 Python 环境中安装 jsonschema 可执行契约检查。可选的 Poppler 工具 pdftotext 和 pdffonts 提供 PDF 校验。WebView2 实窗、CLI 和命名管道集成测试使用正常登录的交互式用户。
+- 首次联网安装依赖。脚本在缺少 Vite 时按锁文件执行 npm ci。锁文件更新后在干净工作区重新运行 npm ci。已缓存依赖可传 `-Offline`。`-LocalTools` 仅供已在 target/win-tools 准备隔离工具链的开发机，普通克隆不需要。不要提交工具链、个人配置或代理设置。
+
+```powershell
+rustup target add wasm32-unknown-unknown
+rustup component add rustfmt clippy
+pwsh -NoProfile -File Scripts/build-windows.ps1
+./target/debug/scidraw-desktop.exe
+# 关闭调试窗口后再重建
+pwsh -NoProfile -File Scripts/test-windows.ps1
+pwsh -NoProfile -File Scripts/build-windows.ps1 -Package
+$zip = Get-ChildItem dist/SciDraw-Windows-*.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
+```
+
+只在本地测试自己刚构建的可信 ZIP。包内清单核对文件完整性，不提供签名认证。调试阶段可用 `-NoGui` 仅跑控制台，或在已有调试构建上用 `-GuiOnly` 重跑实窗，选配 `-Scenario workspace` 复测一项。GUI 日志在 `target/windows-qa`，每次用独立目录。实窗调试入口不编入 Release。运行便携包不需要 Node 服务，参阅[试用说明](docs/windows/START.zh-CN.md)。
+
+## 功能对照
 
 | 范围 | Mac 现状 | Windows 目标和验收 |
 |---|---|---|
@@ -20,7 +42,7 @@ git status -sb
 | 绘图 | 共享几何和 WASM、SVG 预览 | 实窗创建、选择、拖动、缩放、编辑文字、连线、吸附、撤销重做、保存重开。比较普通与高 DPI 下的毫米位置。 |
 | 出版 | SVG、Quartz PDF 和 PNG、Core Text | 复用校验和 SVG。PDF 检查页框、嵌字、文字和图像对象。PNG 检查透明度、300/600 ppi 和尺寸。对比实际样例与字体替代，禁止整页栅格化 PDF。 |
 | 扩展 | 模板、SVG/draw.io、表格、照片、Vision、PDFKit | 先验证纯 Rust 逻辑，再接解码和离线 OCR。未支持格式需明确提示，不能私自上传原稿。 |
-| 外部工具 | 13 个工具，Unix socket 和进程身份验证 | 复用 contract。具备同用户限制、对端身份、授权目录绑定和撤权测试前关闭入口，不用裸 TCP 替代。 |
+| 外部工具 | 13 个工具，Unix socket 和进程身份验证 | 同一 contract，本机命名管道。校验用户、会话、进程、目录绑定与撤权，默认关闭。 |
 | 交付 | Scripts/build.sh 与 package-macos.sh | Windows 独立脚本与平台配置。先验证解压可运行的原型，再评估分发和签名。独立记录冷启动、内存、包体和拖动延迟。 |
 
 ## 目录与验证原则
@@ -68,3 +90,9 @@ git status -sb
 - [授权输出](crates/storage/src/windows/output.rs) 绑定本机卷和目录文件标识，写入时持有父目录链，拒绝重解析点、网络路径、设备路径及备用数据流。默认关闭桥接，授权和撤权经过相同的 Workspace 检查。
 - WinRT 在原尺寸未返回文字时尝试缩小后识别，并还原坐标。实测简体中文和英语，全图与局部。其他五种界面在缺少 OCR 包时验证提示和切换，尚无对应文字识别结果。论文 PDF 文字层暂用粘贴文本。
 - `cargo test --locked --workspace --no-fail-fast` 216 项通过，Clippy 全目标拒绝警告检查通过。后续识图调整另跑 3 项通过。前端 9 项通过。Apple Silicon 目标复查桌面和 CLI 的全部目标通过。仍须在 Mac 上链接、启动与回读。
+
+### Windows 本机打包
+
+2026-12-21，桥接基线 75ca092。PowerShell 7 通过 `Scripts/test-windows.ps1 -LocalTools -Offline` 完整执行，退出码 0。前端 9/9，Node 81/81，WASM 复测 21/21，Rust 216/216，忽略 0 项，九轮实窗全部通过。格式、Clippy、提示包校验、存储契约 35 接受 / 63 拒绝、协议 3 接受 / 11 拒绝通过。脚本已修复 PowerShell 消耗双横线、误认 -p 和拆分单参数的问题。
+
+首个本机测试 ZIP 为 20,055,810 字节。Release 程序使用 GUI 子系统，CLI 在 bin 下，避免文件名大小写冲突。GNU 运行时所需 WebView2Loader.dll 与锁定依赖的 x64 文件 SHA-256 相符。核对清单 15 项，解压到含中文与空格的新目录，隔离本机数据，仅保留系统 PATH。读取随附四画板 science.scidraw 至显示标题耗时 2,060 ms，主进程工作集 55.5 MiB。该单次观测不含 WebView2 子进程，也不表示首帧时间。CLI 枚举 13 项，默认桥接不可达，窗口正常退出。只生成本机未签名包，未上传发布页。

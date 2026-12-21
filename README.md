@@ -66,6 +66,8 @@ For structural changes, select the affected nodes and connections and grant **Pa
 
 ## Build from source
 
+For the Windows prototype, check out `windows-dev` and follow the [Windows setup and test plan](WINDOWS_PORTING.md). From PowerShell 7, run `./Scripts/build-windows.ps1 -Package` to create a local test ZIP. See the [project handoff](PROJECT_CONTEXT.md) for tested features and remaining cross-platform checks.
+
 Use an Apple Silicon Mac with Xcode and the macOS SDK, stable Rust via rustup, Node.js 22.13 or newer and npm. The first build downloads dependencies.
 
 ~~~sh

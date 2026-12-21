@@ -5,6 +5,8 @@ docs/verification/** linguist-generated=true
 *.scidraw binary
 *.scidrawpack binary
 *.sh text eol=lf
+*.py text eol=lf
+*.js text eol=lf
 *.rs text eol=lf
 *.ts text eol=lf
 *.tsx text eol=lf
