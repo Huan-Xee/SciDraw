@@ -1,13 +1,19 @@
 //! A scene owns each decoded source once. The same normalized crop rectangle
 //! drives vector overlays in the editor, SVG viewBoxes and Quartz clipping.
-use crate::{coord, ffi::*, number, raster, Budget, Failure, Result, LIMIT};
+#[cfg(target_os = "macos")]
+use crate::ffi::*;
+use crate::{bounds::Rect, coord, number, raster, Budget, Failure, Result, LIMIT};
+#[cfg(target_os = "macos")]
 use core_foundation_sys::data::CFDataCreate;
 use serde_json::Value;
-use std::{ptr::null, rc::Rc};
+#[cfg(target_os = "macos")]
+use std::ptr::null;
+use std::rc::Rc;
 
 pub struct Asset {
     pub key: String,
     pub data: String,
+    #[cfg(target_os = "macos")]
     pub raw: Owned,
     size: [usize; 2],
 }
@@ -55,6 +61,7 @@ impl Photo {
             .ok_or_else(|| Failure::limit("照片超出容量限制"))?;
         // SAFETY: CFData copies the checked PNG. The CGImage owns its backing
         // bytes. ImageIO can defer decoding large sources until raster output.
+        #[cfg(target_os = "macos")]
         let (raw, size) = unsafe {
             let data =
                 Owned::take(CFDataCreate(null(), bytes.as_ptr(), bytes.len() as isize).cast())?;
@@ -63,12 +70,15 @@ impl Photo {
             let size = [CGImageGetWidth(raw.ptr()), CGImageGetHeight(raw.ptr())];
             (raw, size)
         };
+        #[cfg(windows)]
+        let size = crate::windows::raster_size(&bytes)?;
         if fields["pixels"][0] != size[0] || fields["pixels"][1] != size[1] {
             return Err(Failure::invalid("照片解码尺寸不一致"));
         }
         let asset = Rc::new(Asset {
             key: key.into(),
             data: fields["data"].as_str().unwrap().into(),
+            #[cfg(target_os = "macos")]
             raw,
             size,
         });
@@ -82,6 +92,7 @@ impl Photo {
     }
     // SAFETY: the caller provides a live context with a saved graphics
     // state. Quartz image coordinates point up while board coordinates point down.
+    #[cfg(target_os = "macos")]
     pub unsafe fn draw(&self, c: Ref) {
         let [x, y, w, h] = self.crop;
         let r = self.frame;

@@ -11,11 +11,11 @@ impl Services for Host {
         encode(doc).is_ok()
     }
     fn check(&self, scene: &Value) -> Value {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         {
             scidraw_rendering::check(scene)
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             let _ = scene;
             json!([])
@@ -54,8 +54,8 @@ fn render(e: &mut Editor) -> Value {
 }
 
 // The pre-save scene and the independently reopened scene must produce
-// identical vector and raster exports in the native macOS renderer.
-#[cfg(target_os = "macos")]
+// identical vector and raster exports in the native renderer on this platform.
+#[cfg(any(target_os = "macos", windows))]
 fn compare_exports(before: &Value, after: &Value) {
     for format in ["svg", "png"] {
         let a = scidraw_rendering::render(before, format, 300).unwrap();
@@ -94,7 +94,7 @@ fn verify(bytes: &[u8], expected: &[(usize, usize, usize)]) {
         switch(&mut reopened, page_id);
         let scene = render(&mut reopened);
         assert_eq!(scene, original);
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         compare_exports(&original, &scene);
 
         let before = doc(&mut reopened);

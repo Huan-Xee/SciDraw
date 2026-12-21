@@ -15,9 +15,25 @@ scidraw-interop = {path = "../../../crates/interop"}
 reqwest = { version = "0.13", default-features=false,features=["json"] }
 scidraw-geometry = {path = "../../../crates/geometry"}
 scidraw-rendering = {path = "../../../crates/rendering"}
+base64 = "0.23"
+tauri = { version = "2", features = [] }
+scidraw-packages = {path = "../../../crates/packages"}
+scidraw-storage = {path = "../../../crates/storage"}
+scidraw-document = {path = "../../../crates/document"}
+scidraw-bridge = {path = "../../../crates/bridge"}
+serde_json = {version = "1", features = ["float_roundtrip"]}
+serde = {version = "1", features = ["derive"]}
+uuid = {version = "1",features=["v4"]}
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_System_DataExchange",
+    "Win32_System_Memory", "Win32_UI_Controls_Dialogs", "Win32_UI_WindowsAndMessaging"
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-core-foundation = {version="0.3",default-features=false,features=["std","CFCGTypes","objc2"]}
-base64 = "0.23"
 objc2-foundation = {version = "0.3", default-features = false, features = [
     "std", "NSString", "NSLocale", "NSData", "NSArray", "NSURL", "NSJSONSerialization",
     "NSUserDefaults", "NSDictionary", "NSError", "NSValue", "NSPropertyList", "NSEnumerator"
@@ -31,14 +47,6 @@ objc2-web-kit = {version = "0.3", default-features = false, features = [
     "std", "WKWebView", "WKSnapshotConfiguration", "block2", "objc2-app-kit"
 ]}
 block2 = "0.6"
-tauri = { version = "2", features = [] }
-scidraw-packages = {path = "../../../crates/packages"}
-scidraw-storage = {path = "../../../crates/storage"}
-scidraw-document = {path = "../../../crates/document"}
-scidraw-bridge = {path = "../../../crates/bridge"}
-serde_json = {version = "1", features = ["float_roundtrip"]}
-serde = {version = "1", features = ["derive"]}
-uuid = {version = "1",features=["v4"]}
 
 [features]
 default = ["custom-protocol"]

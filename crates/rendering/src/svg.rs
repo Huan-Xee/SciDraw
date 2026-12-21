@@ -1,7 +1,6 @@
 //! Static export and the much more restricted API-1 illustration import.
 //! Imported markup and attributes never reach WebKit.
 use crate::{
-    ffi::*,
     geometry::{Part, Shape},
     Budget, Failure, Scene,
 };
@@ -10,7 +9,7 @@ use quick_xml::{
     Reader,
 };
 use serde_json::{json, Value};
-use std::{collections::BTreeMap, ffi::c_void, fmt::Write};
+use std::{collections::BTreeMap, fmt::Write};
 
 pub fn num(n: f64) -> String {
     if n == 0. {
@@ -30,76 +29,86 @@ pub fn num(n: f64) -> String {
 }
 impl Scene {
     pub fn svg(&self) -> crate::Result<Vec<u8>> {
-        let w = num(self.width);
-        let h = num(self.height);
-        let mut xml = format!(
-            r##"<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}" stroke-linejoin="round" stroke-linecap="butt">
-<rect width="{w}" height="{h}" fill="#FFFFFF"/>
-"##
-        );
-        let mut images = std::collections::HashSet::new();
-        for (i, p) in self.parts.iter().enumerate() {
-            let attrs = format!(r#"id="part-{i}" fill="{}""#, p.fill.name);
-            match &p.shape {
-                Shape::Image(photo) => {
-                    let key = &photo.asset.key;
-                    let frame = photo.frame;
-                    let [x, y, w, h] = photo.crop.map(num);
-                    if images.insert(key) {
-                        writeln!(xml,r#"<defs><image id="img-{key}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,{}"/></defs>"#,photo.asset.data).unwrap();
-                    }
-                    writeln!(xml,r##"<svg {attrs} x="{}" y="{}" width="{}" height="{}" viewBox="{x} {y} {w} {h}" preserveAspectRatio="none" overflow="hidden"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#img-{key}"/></svg>"##,num(frame.origin.x),num(frame.origin.y),num(frame.w),num(frame.h)).unwrap();
-                }
-                Shape::Label(t) => {
-                    let text = t
-                        .value
-                        .replace('&', "&amp;")
-                        .replace('<', "&lt;")
-                        .replace('>', "&gt;");
-                    let style = if t.italic {
-                        r#" font-style="italic""#
-                    } else {
-                        ""
-                    };
-                    writeln!(xml,r#"<text {attrs} x="{}" y="{}" text-anchor="{}" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="{}" font-weight="{}"{style} xml:space="preserve">{text}</text>"#,num(t.x),num(t.y),t.anchor,num(t.size),t.weight).unwrap();
-                }
-                Shape::Path { svg, .. } => {
-                    write!(xml, "<{svg} {attrs}").unwrap();
-                    if p.sw > 0. {
-                        write!(
-                            xml,
-                            r#" stroke="{}" stroke-width="{}""#,
-                            p.stroke.name,
-                            num(p.sw)
-                        )
-                        .unwrap();
-                        if !p.dash.is_empty() {
-                            let d = p
-                                .dash
-                                .iter()
-                                .copied()
-                                .map(num)
-                                .collect::<Vec<_>>()
-                                .join(" ");
-                            write!(xml, r#" stroke-dasharray="{d}""#).unwrap();
-                        }
-                    }
-                    xml.push_str("/>\n");
-                }
-            }
-        }
-        xml.push_str("</svg>\n");
-        let mut reader = Reader::from_str(&xml);
-        loop {
-            match reader.read_event() {
-                Ok(Event::Eof) => break,
-                Ok(_) => {}
-                Err(_) => return Err(Failure::new("导出的 SVG 结构校验未通过", "EXPORT_INVALID")),
-            }
-        }
-        Ok(xml.into_bytes())
+        encode(self.width, self.height, true, &self.parts)
     }
+}
+pub(super) fn encode(
+    width: f64,
+    height: f64,
+    white: bool,
+    parts: &[Part],
+) -> crate::Result<Vec<u8>> {
+    let w = num(width);
+    let h = num(height);
+    let mut xml = format!(
+        r##"<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}" stroke-linejoin="round" stroke-linecap="butt">
+"##
+    );
+    if white {
+        writeln!(xml, r##"<rect width="{w}" height="{h}" fill="#FFFFFF"/>"##).unwrap();
+    }
+    let mut images = std::collections::HashSet::new();
+    for (i, p) in parts.iter().enumerate() {
+        let attrs = format!(r#"id="part-{i}" fill="{}""#, p.fill.name);
+        match &p.shape {
+            Shape::Image(photo) => {
+                let key = &photo.asset.key;
+                let frame = photo.frame;
+                let [x, y, w, h] = photo.crop.map(num);
+                if images.insert(key) {
+                    writeln!(xml,r#"<defs><image id="img-{key}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,{}"/></defs>"#,photo.asset.data).unwrap();
+                }
+                writeln!(xml,r##"<svg {attrs} x="{}" y="{}" width="{}" height="{}" viewBox="{x} {y} {w} {h}" preserveAspectRatio="none" overflow="hidden"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#img-{key}"/></svg>"##,num(frame.origin.x),num(frame.origin.y),num(frame.w),num(frame.h)).unwrap();
+            }
+            Shape::Label(t) => {
+                let text = t
+                    .value
+                    .replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;");
+                let style = if t.italic {
+                    r#" font-style="italic""#
+                } else {
+                    ""
+                };
+                writeln!(xml,r#"<text {attrs} x="{}" y="{}" text-anchor="{}" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="{}" font-weight="{}"{style} xml:space="preserve">{text}</text>"#,num(t.x),num(t.y),t.anchor,num(t.size),t.weight).unwrap();
+            }
+            Shape::Path { svg, .. } => {
+                write!(xml, "<{svg} {attrs}").unwrap();
+                if p.sw > 0. {
+                    write!(
+                        xml,
+                        r#" stroke="{}" stroke-width="{}""#,
+                        p.stroke.name,
+                        num(p.sw)
+                    )
+                    .unwrap();
+                    if !p.dash.is_empty() {
+                        let d = p
+                            .dash
+                            .iter()
+                            .copied()
+                            .map(num)
+                            .collect::<Vec<_>>()
+                            .join(" ");
+                        write!(xml, r#" stroke-dasharray="{d}""#).unwrap();
+                    }
+                }
+                xml.push_str("/>\n");
+            }
+        }
+    }
+    xml.push_str("</svg>\n");
+    let mut reader = Reader::from_str(&xml);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Eof) => break,
+            Ok(_) => {}
+            Err(_) => return Err(Failure::new("导出的 SVG 结构校验未通过", "EXPORT_INVALID")),
+        }
+    }
+    Ok(xml.into_bytes())
 }
 
 type Attributes = BTreeMap<String, String>;
@@ -198,10 +207,7 @@ fn shape(tag: &BytesStart<'_>, size: [f64; 2], budget: &mut Budget) -> Result<Va
         return Err(format!("{kind} 超出插图边界。"));
     }
     if let ("path", Shape::Path { raw, .. }) = (kind, &part.shape) {
-        let mut out = String::new();
-        // SAFETY: CGPathApply visits the live path synchronously. The parser
-        // permits only move, line and close segments in an API-1 snapshot.
-        unsafe { CGPathApply(raw.ptr(), (&mut out as *mut String).cast(), segment) };
+        let out = raw.polyline();
         if out.len() > 16384 {
             return Err(bad());
         }
@@ -209,23 +215,6 @@ fn shape(tag: &BytesStart<'_>, size: [f64; 2], budget: &mut Budget) -> Result<Va
     }
     Ok(value)
 }
-unsafe extern "C" fn segment(state: *mut c_void, element: *const PathElement) {
-    let out = &mut *state.cast::<String>();
-    let el = &*element;
-    if !out.is_empty() {
-        out.push(' ')
-    }
-    if el.kind == 4 {
-        out.push('Z');
-        return;
-    }
-    let point = *el.points;
-    out.push(if el.kind == 0 { 'M' } else { 'L' });
-    out.push_str(&num(point.x));
-    out.push(' ');
-    out.push_str(&num(point.y));
-}
-
 fn read_svg(reader: &mut Reader<&[u8]>, size: [f64; 2]) -> Result<Value, String> {
     let mut parts = vec![];
     let mut seen = false;

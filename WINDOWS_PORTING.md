@@ -40,4 +40,12 @@ git status -sb
 | cargo test --locked --workspace --exclude scidraw-desktop --exclude scidraw-cli --exclude scidraw-rendering | 135/135，含 11 项 storage。新建、替换、忙锁、摘要冲突、恢复、中文路径、旧版编辑与四画板照片回读通过。 |
 | cargo clippy --locked -p scidraw-storage --all-targets -- -D warnings | 通过。Windows 拒绝末级重解析点，尚未单独验证链接场景。 |
 
-下一步验证 Windows 渲染和真实 WebView2 宿主。共享测试未覆盖 Mac 反向打开、Windows Agent 授权写入或导出质量。
+### Windows 渲染阶段
+
+存储提交 3700393。2026-12-21 在上述环境运行 `cargo test --locked -p scidraw-rendering -- --nocapture`，4 项单元测试和 10 项导出集成测试通过。执行 `cargo test --locked -p scidraw-document --test legacy_projects -p scidraw-interop --test roundtrip`，6 项旧工程及 8 项互操作通过。用 Apple Silicon 目标对存储和渲染执行 cargo check --all-targets 通过，未链接 Mac 应用。
+
+- 两端共享路径语法、资源预算、SVG、场景与预检规则。Windows 用 kurbo 计算贝塞尔精确边界，usvg 排版同一份内部 SVG，resvg 输出带分辨率的 PNG，svg2pdf 嵌入字体子集。只加载本机字体，不随程序分发。照片经受限解码并重编码。
+- handoff 场景与历史 SVG 逐行相同。PDF 在本机通过 pdftotext 与 pdffonts 的文本内容和嵌入检查，尚未确认不同字体的逐词位置等同。测试还覆盖透明 PNG、300/600 ppi 尺寸、无照片的 PDF 不含位图、曲线极值及超限拒绝。
+- 差异需保留：handoff 300 ppi 的 8,359,848 个 RGBA 通道中 148,648 个值不同（1.78%），超过既有 Mac 同环境 1% 门槛。原 Mac 字体与坐标断言保持不变。Windows 另测平均绝对误差除以 255 为 0.427%，临时回归阈值为 1%。这两项指标含义不同，仍须复查局部字体、字重与偏移。不能把当前结果当成两端逐像素一致。
+
+下一步验证 WebView2 宿主。尚未覆盖 Mac 反向打开、Windows Agent 授权写入和实机印刷。

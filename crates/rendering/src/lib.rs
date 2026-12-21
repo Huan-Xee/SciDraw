@@ -1,11 +1,23 @@
 //! Offline SciDraw scene renderer. Input coordinates and type sizes are in mm.
 //! Input is always a validated snapshot, never a WebView capture or a URL.
+mod bounds;
+#[cfg(target_os = "macos")]
 mod ffi;
 mod geometry;
+#[cfg_attr(windows, path = "windows/path.rs")]
+#[cfg_attr(target_os = "macos", path = "mac_path.rs")]
+mod path;
 mod photo;
 mod publication;
+#[cfg(target_os = "macos")]
 mod quartz;
+#[cfg(windows)]
+#[path = "windows/raster.rs"]
 pub mod raster;
+#[cfg(target_os = "macos")]
+pub mod raster;
+#[cfg(windows)]
+mod windows;
 pub use publication::{preflight, print_metrics};
 mod svg;
 mod text;
@@ -119,6 +131,8 @@ struct Scene {
     height: f64,
     transparent: bool,
     parts: Vec<Part>,
+    #[cfg(windows)]
+    tree: resvg::usvg::Tree,
 }
 
 impl Scene {
@@ -147,11 +161,15 @@ impl Scene {
             part.id = id;
             parts.push(part);
         }
+        #[cfg(windows)]
+        let tree = windows::layout(width, height, transparent, &mut parts)?;
         Ok(Self {
             width,
             height,
             transparent,
             parts,
+            #[cfg(windows)]
+            tree,
         })
     }
 
@@ -248,7 +266,7 @@ pub fn thumbnail(scene: &Value) -> std::result::Result<Vec<u8>, String> {
 
 /// Developer-only full-palette audit. Exercise SVG and measure contrast on
 /// the same white Quartz surface used by the PNG renderer, without encoding.
-#[cfg(feature = "palette-audit")]
+#[cfg(all(feature = "palette-audit", target_os = "macos"))]
 pub fn palette_metrics(scene: &Value) -> std::result::Result<(u8, f64), String> {
     Scene::new(scene)
         .and_then(|s| {

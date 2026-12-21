@@ -1,6 +1,9 @@
 //! Text uses the measured CTLine itself at draw time. No browser font metrics
 //! or bitmap fallback enters a document or a vector export.
-use crate::{coord, ffi::*, flag, number, Budget, Failure, Result, PT_PER_MM};
+use crate::{bounds::Rect, coord, flag, number, Budget, Failure, Result};
+#[cfg(target_os = "macos")]
+use crate::{ffi::*, PT_PER_MM};
+#[cfg(target_os = "macos")]
 use core_foundation_sys::{
     array::{kCFTypeArrayCallBacks, CFArrayCreate, CFArrayGetCount, CFArrayGetValueAtIndex},
     attributed_string::CFAttributedStringCreate,
@@ -13,6 +16,7 @@ use core_foundation_sys::{
     },
 };
 use serde_json::Value;
+#[cfg(target_os = "macos")]
 use std::ptr::{null, null_mut};
 
 pub struct Label {
@@ -24,10 +28,13 @@ pub struct Label {
     pub y: f64,
     pub size: f64,
     pub bounds: Rect,
+    #[cfg(target_os = "macos")]
     origin: f64,
+    #[cfg(target_os = "macos")]
     line: Owned,
 }
 
+#[cfg(target_os = "macos")]
 fn prepare(value: &str, weight: u16, italic: bool, size: f64) -> Result<Owned> {
     let (face, han) = match weight {
         600 | 700 => ("Bold", "PingFangSC-Semibold"),
@@ -72,6 +79,7 @@ fn prepare(value: &str, weight: u16, italic: bool, size: f64) -> Result<Owned> {
 }
 
 // SAFETY: line must be a live CTLineRef. Each run and font is borrowed from it.
+#[cfg(target_os = "macos")]
 unsafe fn verify_glyphs(line: Ref) -> Result<()> {
     let unknown = || Failure::new("本机没有能显示此字符的字体，请检查符号", "FONT_UNAVAILABLE");
     let runs = CTLineGetGlyphRuns(line);
@@ -169,30 +177,37 @@ impl Label {
             return Err(Failure::limit("画板文字超出 1 MiB"));
         }
         budget.text_bytes -= value.len();
-        let line = prepare(value, weight, italic, size)?;
-        const USE_GLYPH_PATH_BOUNDS: usize = 1 << 3;
-        // SAFETY: getters borrow the live line and accept NULL for unused metrics.
-        let (advance, ink) = unsafe {
-            (
-                CTLineGetTypographicBounds(line.ptr(), null_mut(), null_mut(), null_mut())
-                    / PT_PER_MM,
-                CTLineGetBoundsWithOptions(line.ptr(), USE_GLYPH_PATH_BOUNDS),
-            )
-        };
-        let origin = x - match anchor {
-            "middle" => advance / 2.,
-            "end" => advance,
-            _ => 0.,
-        };
-        let bounds = if ink.w <= 0. || ink.h <= 0. || !ink.origin.x.is_finite() {
-            Rect::new(origin, y, advance, 0.)
-        } else {
-            Rect::new(
-                origin + ink.origin.x / PT_PER_MM,
-                y - (ink.origin.y + ink.h) / PT_PER_MM,
-                ink.w / PT_PER_MM,
-                ink.h / PT_PER_MM,
-            )
+        #[cfg(windows)]
+        // Filled from the same laid-out glyphs used by the PDF and PNG exporters.
+        let bounds = Rect::new(x, y, 0., 0.);
+        #[cfg(target_os = "macos")]
+        let (line, origin, bounds) = {
+            let line = prepare(value, weight, italic, size)?;
+            const USE_GLYPH_PATH_BOUNDS: usize = 1 << 3;
+            // SAFETY: getters borrow the live line and accept NULL for unused metrics.
+            let (advance, ink) = unsafe {
+                (
+                    CTLineGetTypographicBounds(line.ptr(), null_mut(), null_mut(), null_mut())
+                        / PT_PER_MM,
+                    CTLineGetBoundsWithOptions(line.ptr(), USE_GLYPH_PATH_BOUNDS),
+                )
+            };
+            let origin = x - match anchor {
+                "middle" => advance / 2.,
+                "end" => advance,
+                _ => 0.,
+            };
+            let bounds = if ink.w <= 0. || ink.h <= 0. || !ink.origin.x.is_finite() {
+                Rect::new(origin, y, advance, 0.)
+            } else {
+                Rect::new(
+                    origin + ink.origin.x / PT_PER_MM,
+                    y - (ink.origin.y + ink.h) / PT_PER_MM,
+                    ink.w / PT_PER_MM,
+                    ink.h / PT_PER_MM,
+                )
+            };
+            (line, origin, bounds)
         };
         Ok(Self {
             value: value.into(),
@@ -203,12 +218,15 @@ impl Label {
             y,
             size,
             bounds,
+            #[cfg(target_os = "macos")]
             origin,
+            #[cfg(target_os = "macos")]
             line,
         })
     }
 
     /// SAFETY: c is a live Quartz drawing context with a top-down mm CTM.
+    #[cfg(target_os = "macos")]
     pub unsafe fn draw(&self, c: Ref, height: f64) {
         // Absolute page positions preserve the logical order of /ActualText.
         CGContextTranslateCTM(c, 0., height);

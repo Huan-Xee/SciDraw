@@ -69,7 +69,7 @@ fn svg_curves_units_transforms_text_and_local_references() {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 #[test]
 fn svg_generated_by_scidraw_remains_editable() {
     let mut writer = Engine::new(Host);
