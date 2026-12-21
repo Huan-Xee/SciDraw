@@ -33,4 +33,4 @@ SciDraw 是离线的科研插图编辑器。主线 1.5.0 build 20 已交付 Appl
 ## 验证与下一步
 
 - Mac 历史结果来自仓库，当前 Windows 会话没有复测 Mac。build 20 记录 217 项 Rust、81 项 Node、21 项 WASM 复测、九轮实窗通过，发布前前端单独复测 8 项通过。
-- Windows 初检通过前端类型检查和 48 项 JS 参考测试。下一阶段在真实 Windows 文件系统验证共享文档和存储，接入 WebView2 并跑实际窗口。请按 [路线](WINDOWS_PORTING.md) 的最新状态接续。
+- Windows 交接基线 8e9eca7。共享文档、存储、WASM 和前端测试已运行，下一步接入 Windows 渲染和 WebView2。请按 [路线](WINDOWS_PORTING.md) 的最新状态接续。

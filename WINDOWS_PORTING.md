@@ -31,4 +31,13 @@ git status -sb
 
 ## 实测记录
 
-2026-12-21 Windows x64，Node 24.14.0 / npm 11.9.0。初检 `npm --prefix apps/desktop ci --ignore-scripts` 后 `npm --prefix apps/desktop run typecheck` 通过，`node --test Tests/document.test.cjs Tests/alignment.test.cjs Tests/grid.test.cjs Tests/library.test.cjs` 48/48 通过。这是参考实现的基线。下一步编译 WASM，实测工程文件与原生宿主。
+2026-12-21 Windows 11 x64，Node 24.14.0 / npm 11.9.0，Rust 1.100.1 GNU，MinGW-w64，Clang / LLD 19.1.7。交接基线 8e9eca7。GNU dlltool 和 ld 在有空格及中文的项目路径下失败，使用同一目录的 8.3 路径指定 Cargo target，并使用 clang + lld 后通过。无短路径时建议用简单英文开发路径。工程文件读写支持 Unicode。
+
+| 实际执行 | 结果 |
+|---|---|
+| npm --prefix apps/desktop test | 类型检查、Rust/WASM release、Vite 生产构建、8/8 测试通过。 |
+| node --experimental-strip-types --test "Tests/*.test.cjs" | 81/81，包含参考与真实 WASM。设置 SCIDRAW_RUST_CANVAS=1 重跑 alignment 和 grid，21/21。 |
+| cargo test --locked --workspace --exclude scidraw-desktop --exclude scidraw-cli --exclude scidraw-rendering | 135/135，含 11 项 storage。新建、替换、忙锁、摘要冲突、恢复、中文路径、旧版编辑与四画板照片回读通过。 |
+| cargo clippy --locked -p scidraw-storage --all-targets -- -D warnings | 通过。Windows 拒绝末级重解析点，尚未单独验证链接场景。 |
+
+下一步验证 Windows 渲染和真实 WebView2 宿主。共享测试未覆盖 Mac 反向打开、Windows Agent 授权写入或导出质量。

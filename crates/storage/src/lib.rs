@@ -1,24 +1,34 @@
 //! Project I/O. Archive members are never extracted to the filesystem.
 //! All persistent writes are staged and flushed in the destination directory.
 mod journal;
+#[cfg(target_os = "macos")]
 mod output;
+#[cfg(windows)]
+mod windows;
 pub use journal::{clear_recovery, quarantine_delta, read_recovery, Recovery};
+#[cfg(target_os = "macos")]
 pub use output::OutputDirectory;
 use scidraw_archive::photo;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    ffi::CString,
     fs::{self, File, OpenOptions},
-    io::{Error, ErrorKind, Read, Write},
+    io::{ErrorKind, Read, Write},
+    path::{Path, PathBuf},
+};
+#[cfg(unix)]
+use std::{
+    ffi::CString,
+    io::Error,
     os::unix::{
         ffi::OsStrExt,
         fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     },
-    path::{Path, PathBuf},
 };
 use uuid::Uuid;
+#[cfg(windows)]
+use windows::{open, publish_new, same_file};
 type Res<T> = Result<T, String>;
 const MAX: u64 = 32 << 20;
 const CONFLICT: &str = "磁盘上的原件已变更或无法核对。请另存副本，或重新打开原件。";
@@ -26,27 +36,36 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 pub fn directory(path: &Path) -> Res<()> {
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .recursive(true)
-        .create(path)
-        .map_err(err)?;
-    if !fs::symlink_metadata(path).map_err(err)?.is_dir() {
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    builder.mode(0o700);
+    builder.recursive(true).create(path).map_err(err)?;
+    let metadata = fs::symlink_metadata(path).map_err(err)?;
+    #[cfg(windows)]
+    windows::reject_reparse(&metadata).map_err(err)?;
+    if !metadata.is_dir() {
         return Err("数据目录无效。".into());
     }
     Ok(())
 }
 pub fn lease(dir: &Path) -> Res<File> {
     directory(dir)?;
-    let f = OpenOptions::new()
+    let mut options = OpenOptions::new();
+    #[cfg(unix)]
+    options
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    #[cfg(windows)]
+    windows::no_follow(&mut options);
+    let f = options
         .create(true)
         .truncate(false)
-        .mode(0o600)
         .read(true)
         .write(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(dir.join(".workspace.lock"))
         .map_err(err)?;
+    #[cfg(windows)]
+    windows::reject_reparse(&f.metadata().map_err(err)?).map_err(err)?;
     f.try_lock()
         .map_err(|_| "另一个 SciDraw 窗口正在使用此恢复目录。".to_string())?;
     Ok(f)
@@ -54,11 +73,31 @@ pub fn lease(dir: &Path) -> Res<File> {
 pub fn digest(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
+#[cfg(unix)]
 fn open(path: &Path) -> std::io::Result<File> {
     OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)
+}
+#[cfg(unix)]
+fn same_file(_: &File, before: &fs::Metadata, path: &Path) -> Res<bool> {
+    let after = fs::symlink_metadata(path).map_err(|_| CONFLICT)?;
+    Ok(before.len() == after.len()
+        && before.dev() == after.dev()
+        && before.ino() == after.ino()
+        && before.mtime() == after.mtime()
+        && before.mtime_nsec() == after.mtime_nsec())
+}
+#[cfg(target_os = "macos")]
+fn publish_new(stage: &Path, path: &Path) -> std::io::Result<()> {
+    let a = CString::new(stage.as_os_str().as_bytes())?;
+    let b = CString::new(path.as_os_str().as_bytes())?;
+    // SAFETY: both paths are NUL terminated and live for the exclusive rename.
+    if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL) } != 0 {
+        return Err(Error::last_os_error());
+    }
+    Ok(())
 }
 fn read_file(f: File) -> Res<Vec<u8>> {
     let m = f.metadata().map_err(err)?;
@@ -96,10 +135,12 @@ enum Commit<'a> {
 fn write(path: &Path, data: &[u8], mode: Commit) -> Res<()> {
     let dir = path.parent().ok_or("请选择本机文件位置。")?;
     let stage = Stage(dir.join(format!(".scidraw-{}.tmp", Uuid::new_v4())));
-    let mut out = OpenOptions::new()
+    let mut options = OpenOptions::new();
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut out = options
         .create_new(true)
         .write(true)
-        .mode(0o600)
         .open(&stage.0)
         .map_err(err)?;
     out.write_all(data).map_err(err)?;
@@ -107,11 +148,7 @@ fn write(path: &Path, data: &[u8], mode: Commit) -> Res<()> {
     drop(out);
     match mode {
         Commit::New => {
-            let a = CString::new(stage.0.as_os_str().as_bytes()).map_err(err)?;
-            let b = CString::new(path.as_os_str().as_bytes()).map_err(err)?;
-            // Darwin's exclusive rename also protects against a concurrent create.
-            if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_EXCL) } != 0 {
-                let e = Error::last_os_error();
+            if let Err(e) = publish_new(&stage.0, path) {
                 return Err(if e.kind() == ErrorKind::AlreadyExists {
                     "目标文件已经存在，请换一个文件名。".into()
                 } else {
@@ -129,13 +166,8 @@ fn write(path: &Path, data: &[u8], mode: Commit) -> Res<()> {
             let mut hash = Sha256::new();
             let n =
                 std::io::copy(&mut (&mut original).take(before.len()), &mut hash).map_err(err)?;
-            let after = fs::symlink_metadata(path).map_err(|_| CONFLICT)?;
             if n != before.len()
-                || before.len() != after.len()
-                || before.dev() != after.dev()
-                || before.ino() != after.ino()
-                || before.mtime() != after.mtime()
-                || before.mtime_nsec() != after.mtime_nsec()
+                || !same_file(&original, &before, path)?
                 || format!("{:x}", hash.finalize()) != expect
             {
                 return Err(CONFLICT.into());
