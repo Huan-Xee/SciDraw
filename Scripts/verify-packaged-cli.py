@@ -68,6 +68,8 @@ def verify(executable, version):
         server = answers[1]["result"]
         require(server["protocolVersion"] == protocol and server["serverInfo"]["version"] == version,
                 f"{lang} server version")
+        require(server.get("instructions") and server["instructions"] == help_data.get("instructions"),
+                f"{lang} drawing guide")
         listed = sorted(answers[2]["result"]["tools"], key=lambda t: t["name"])
         require(listed == tools, f"{lang} MCP tools")
         require([a["error"]["code"] for a in answers if "error" in a] == [-32002, -32602, -32602, -32602],

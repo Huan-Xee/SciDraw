@@ -153,10 +153,10 @@ if __name__ == "__main__":
         (["nodes", 0, "overrides", "shadow", "opacity"], 1.1),
         (["nodes", 0, "overrides", "radiusMm"], -1),
     ])
-    for version in ["1.5.1","1.6.0"]:
+    for version in ["1.5.1", "1.6.0", "1.6.1", "1.6.999999999", "1.7.0"]:
         check(plugin, {**manifest, "minAppVersion": version})
     invalid(plugin, manifest, [
-        (["minAppVersion"], "1.6.1"), (["minAppVersion"], "1.7.0"),
+        (["minAppVersion"], "1.7.1"), (["minAppVersion"], "1.8.0"),
         (["minAppVersion"], "1.04.0"), (["minAppVersion"], "2.0.0"),
         (["id"], "core.injected"), (["version"], "1.1"), (["apiVersion"], 2),
         (["permissions"], ["network"]), (["contributes", 0, "src"], "../file.svg"),

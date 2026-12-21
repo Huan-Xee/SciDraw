@@ -78,10 +78,26 @@ impl Locale {
     pub fn tr<'a>(&'a self, key: &'a str) -> &'a str {
         self.strings.get(key).map_or(key, String::as_str)
     }
+    // The desktop can copy the same instructions without starting the bridge.
+    pub fn drawing_guide(&self) -> &'static str {
+        match self.code {
+            "zh-CN" => include_str!("../../desktop/src/editor/drawing-guide.zh-CN.txt"),
+            _ => include_str!("../../desktop/src/editor/drawing-guide.en.txt"),
+        }
+        .trim()
+    }
     pub fn tools(&self) -> Value {
         let mut rows = tools().to_vec();
         for row in &mut rows {
-            row["description"] = json!(self.tr(row["description"].as_str().unwrap()));
+            // Translate each independent paragraph, keeping legacy descriptions.
+            let description = row["description"]
+                .as_str()
+                .unwrap()
+                .lines()
+                .map(|line| self.tr(line))
+                .collect::<Vec<_>>()
+                .join("\n");
+            row["description"] = json!(description);
         }
         Value::Array(rows)
     }

@@ -1318,11 +1318,23 @@ dialog .paper-assistant {
   margin: 0;
   line-height: 1.6;
 }
+.drawing-guide details[open] > * + * {
+  margin-top: 8px;
+}
+.drawing-guide .row {
+  flex-wrap: wrap;
+}
+.drawing-guide p {
+  user-select: text;
+  line-height: 1.55;
+}
+.drawing-guide summary,
 .paper-assistant summary {
   cursor: pointer;
   font-size: 12px;
   color: var(--blue);
 }
+#drawing-guide,
 #paper-prompt {
   user-select: text;
   cursor: text;

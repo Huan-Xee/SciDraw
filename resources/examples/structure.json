@@ -1,0 +1,28 @@
+{
+  "apiVersion": 1,
+  "requestId": "structure-demo",
+  "documentId": "demo",
+  "baseRevision": 0,
+  "mode": "preview",
+  "scope": {"boardId": "b1", "nodeIds": [], "allowCreate": true, "edgePolicy": "created-only"},
+  "ops": [
+    {"op": "node.create", "bind": "$band", "type": "org.example.geology@1.0.0/sample-strip", "atMm": [10,33], "params": {"count": 25, "highlight": 12}},
+    {"op": "node.create", "type": "core.text", "atMm": [1,23], "params": {"text": "A  1–6"}},
+    {"op": "node.create", "type": "core.text", "atMm": [20.5,23], "params": {"text": "B  7–13"}},
+    {"op": "node.create", "type": "core.text", "atMm": [40,23], "params": {"text": "C  14–19"}},
+    {"op": "node.create", "type": "core.text", "atMm": [58,23], "params": {"text": "D  20–25"}},
+    {"op": "node.create", "bind": "$global", "type": "core.block", "atMm": [100,14], "params": {"title": "全局  1–25"}},
+    {"op": "node.create", "bind": "$local", "type": "core.block", "atMm": [100,46], "params": {"title": "局部  14–25"}},
+    {"op": "node.create", "bind": "$merge", "type": "core.operator", "atMm": [140,29.5], "params": {"kind": "concat", "inputCount": 2, "title": "拼接"}},
+    {"op": "node.create", "bind": "$out", "type": "core.block", "atMm": [165,30], "params": {"title": "输出特征", "outputs": []}},
+    {"op": "node.create", "bind": "$legend", "type": "core.text", "atMm": [10,57], "params": {"text": "深色格 ＝ 两路共享"}},
+    {"op": "edge.connect", "bind": "$top", "from": ["$band","out"], "to": ["$global","in"]},
+    {"op": "edge.setWaypoints", "id": "$top", "points": [[96,36],[96,20]]},
+    {"op": "edge.connect", "bind": "$bottom", "from": ["$band","out"], "to": ["$local","in"]},
+    {"op": "edge.setWaypoints", "id": "$bottom", "points": [[96,36],[96,52]]},
+    {"op": "edge.connect", "from": ["$global","out"], "to": ["$merge","in1"]},
+    {"op": "edge.connect", "from": ["$local","out"], "to": ["$merge","in2"]},
+    {"op": "edge.connect", "from": ["$merge","out"], "to": ["$out","in"]}
+  ],
+  "checks": ["geometry","ports","bounds","fonts"]
+}

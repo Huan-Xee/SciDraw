@@ -156,6 +156,17 @@ fn cli_and_mcp_real_subprocesses() {
     assert_eq!(call(&["doctor"], &[], 6)["reachable"], false);
     let mut bridge = Bridge::start_at(&name, bin, handler.clone()).unwrap();
     assert!(Bridge::start_at(&name, bin, handler.clone()).is_err());
+    // Discovery must not request pairing, even with an active workspace.
+    let help = call(&["help", "--json"], &[], 0);
+    let discovery = [
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":PROTOCOL_VERSION}}),
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}),
+    ].map(|v| v.to_string()).join("\n");
+    let replies = stdio(bin, &name, discovery.as_bytes());
+    assert_eq!(replies[0]["result"]["instructions"], help["instructions"]);
+    assert_eq!(replies[1]["result"]["tools"], help["tools"]);
+    assert!(calls.lock().unwrap().is_empty());
     let first = call(&["context", "--json"], &[], 0);
     assert!(first["client"].as_str().unwrap().starts_with("CLI-"));
     let next = call(&["change", "--stdin", "--json"], SAMPLE, 0);

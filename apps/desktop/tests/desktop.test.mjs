@@ -119,6 +119,7 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
     t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
   }
   const commands = [];
+  const guides = [];
   const send = (kind, data) => emit('scidraw:event', { kind, data });
   mockIPC(
     async (cmd, { message }) => {
@@ -138,6 +139,10 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
           commands.push('save-completed');
           throw new Error('模拟写入失败');
         case 'copyPaperPrompt':
+          if (message.kind === 'drawing') {
+            guides.push(message.text);
+            return send('toast', '已复制绘图指引，请粘贴到 AI 对话中');
+          }
           assert.ok(message.text.includes('图 2b、图 4'));
           assert.ok(message.text.includes('checksums.json'));
           assert.equal(message.text, q('#paper-prompt').textContent);
@@ -191,6 +196,31 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
   await until(() => commands.includes('open'));
   assert.deepEqual(commands.slice(-4), ['save', 'save-completed', 'saveAs', 'open']);
   assert.equal(q('#toast').textContent, '模拟写入失败');
+  async function tryGuide(code) {
+    const before = JSON.stringify(window.snapshot);
+    const start = commands.length;
+    const source = read('../src/editor/drawing-guide.' + code + '.txt').trim();
+    await send('command', 'agent');
+    await until(() => q('#drawing-guide'));
+    assert.equal(q('#drawing-guide').textContent, source);
+    click('.drawing-guide [data-action=copyDrawingGuide]:not([data-example])');
+    click('.drawing-guide [data-example=purpose]');
+    click('.drawing-guide [data-example=sketch]');
+    await until(() => guides.length === 3);
+    const [guide, purpose, sketch] = guides.splice(0);
+    assert.equal(guide, source);
+    const [first, facts, ask] = purpose.split('\n\n');
+    assert.equal(first, guide);
+    assert.match(facts, /14–25/);
+    assert.match(ask, /项目框架图|project overview/);
+    assert.ok(sketch.startsWith(guide + '\n\n' + facts + '\n\n'));
+    assert.match(sketch, /结构草图。$|sketch the structure\.$/);
+    assert.doesNotMatch(purpose + sketch, /论文 <图 2>|scidrawpack|mcpServers/);
+    assert.deepEqual(commands.slice(start), Array(3).fill('copyPaperPrompt'));
+    assert.equal(JSON.stringify(window.snapshot), before);
+    click('dialog [data-action=close]');
+  }
+  await tryGuide('zh-CN');
   click('#bar [data-action=plugins]');
   const figures = q('#paper-figures');
   figures.value = '图 2b、图 4';
@@ -268,5 +298,6 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
     assert.equal(q('.filename').textContent, artwork.title);
     assert.equal(q('#canvas'), canvas);
     assert.equal(window.snapshot.doc, artwork);
+    if (lang === 'en') await tryGuide('en');
   }
 });

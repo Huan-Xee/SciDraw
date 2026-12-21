@@ -19,6 +19,8 @@ import {
 } from './session';
 import { review, reviewSlot } from './review';
 import paperPrompt from './paper-prompt.txt?raw';
+import drawingGuideZh from './drawing-guide.zh-CN.txt?raw';
+import drawingGuideEn from './drawing-guide.en.txt?raw';
 
 export let validation: CheckResult | null = null;
 
@@ -45,6 +47,34 @@ function extraAccess(s: (typeof state.access)[number]) {
   return `<div class="agent-granted"><b>${esc(labels.join(' · '))}</b>
     ${s.folderName ? `<small>${th('输出文件夹 · {0}',esc(s.folderName))}</small>`:''}
     ${rights.saveTarget==='changed' ? `<small class="warn">${th('保存位置已改变，请重新授权。')}</small>`:''}
+  </div>`;
+}
+
+// Only static text goes into these prompts. No document data or connection
+// details are needed to ask a question or sketch a figure in another app.
+const guide = () => (locale() === 'zh-CN' ? drawingGuideZh : drawingGuideEn).trim();
+const sample = () => tr('合成材料：传感器 A、B、C、D 依次提供第 1–6、7–13、14–19、20–25 项。全局分支读取第 1–25 项，局部分支复用第 14–25 项，两路特征拼接后输出。另有单次预测和评分表。');
+
+export function copyDrawingGuide(example?: string) {
+  const task = example === 'purpose'
+    ? tr('画项目框架图。先在对话里讨论，不操作画布。')
+    : example === 'sketch'
+      ? tr('给审稿人展示算法创新。用一排 25 格标出共享项和两路汇合点。只看结构草图。')
+      : '';
+  const text = task ? [guide(), sample(), task].join('\n\n') : guide();
+  post('copyPaperPrompt', { text, kind: 'drawing' });
+}
+
+function drawingGuidePanel() {
+  return `<div class="card drawing-guide">
+    <div class="spread"><b>${th('先看结构草图')}</b>${button('copyDrawingGuide', tr('复制绘图指引'), 'duplicate', 'secondary')}</div>
+    <p>${th('把指引和需求发给你正在用的 AI。只讨论构图时无需启用桥接。')}</p>
+    <details><summary>${th('查看指引')}</summary><pre id="drawing-guide" tabindex="0">${esc(guide())}</pre></details>
+    <details><summary>${th('用同一份材料试两种问法')}</summary>
+      <p>${esc(sample())}</p>
+      <p>${th('选一个示例，粘贴到新对话。复制内容含指引和示例，不含当前图稿。')}</p>
+      <div class="row">${button('copyDrawingGuide', tr('复制「画项目框架图」'), '', 'secondary', '', 'data-example="purpose"')}${button('copyDrawingGuide', tr('复制「突出算法创新」'), '', 'secondary', '', 'data-example="sketch"')}</div>
+    </details>
   </div>`;
 }
 
@@ -98,6 +128,7 @@ export function agents() {
     tr('外部 Agent'),
     `<div class="spread"><span class="row"><i class="statusDot ${state.enabled ? 'active' : ''}"></i>${th('本机桥接{0}', state.enabled ? tr('已启用') : tr('已关闭'))}</span>${state.enabled ? button('off', tr('断开全部连接'), '', 'secondary danger') : button('on', tr('启用本机桥接'), '', 'primary')}</div>
  ${pending + plans + access}<p class="note">${th('局部重绘需要逐次确认。授权绑定当前图稿和选区，30 分钟无写入后失效。外部客户端可能将内容发送给模型。插件管理仅限本机。')}</p>
+ ${drawingGuidePanel()}
  <div class="block"><b>${th('MCP 客户端配置')}</b><code>${esc(state.cli)}<br>["mcp", "--stdio", "--lang", "${locale()}"]</code><p>${th('启用桥接后，在外部客户端调用 scidraw_context，或从同一终端运行 scidraw context --json。批准配对后重试。')}</p></div>`,
     button('doctor', tr('测试连接')) + button('copy', tr('复制配置'), 'duplicate', 'primary'),
   );

@@ -2,6 +2,16 @@
 
 [当前进度](PROJECT_CONTEXT.md) · [待开发项目](ROADMAP.md) · [快速测试](apps/desktop/README.md) · [GitHub 双端运行记录](https://github.com/Huan-Xee/SciDraw/actions/workflows/desktop.yml)
 
+## v1.7 开发版
+
+| 功能与共同预期 | macOS arm64 | Windows x64 | 复测入口 |
+| --- | --- | --- | --- |
+| 外部 Agent 面板在关闭桥接时复制中英绘图指引和合成问法。CLI help 与 MCP initialize 说明相同，保留 13 项工具 | 前端和包内声明通过 | 待验 | [桌面](apps/desktop/tests/desktop.test.mjs) · [语言](apps/cli/tests/languages.rs) · [包内命令](Scripts/verify-packaged-cli.py) |
+| 合成图的 25 格中第 14–25 项共享，接入全局和局部两路并在拼接处汇合 | 实窗 MCP 建图、预览及保存通过 | 待验 | [请求](resources/examples/structure.json) · [agent](Tests/agent-client.cjs) |
+| 选中独立图例移到右上角，其他内容与层序完全相同，撤销一次还原 | 实窗直改及文档审批测试通过 | 待验 | [合成工程](resources/examples/structure.scidraw) · [逐字段核对](crates/document/tests/legacy_projects.rs) |
+
+Mac 和 Windows 复现步骤见[接入示例](docs/bridge.md)。以上为脚本测试，独立模型的问答、读者判断和内置图例另验。
+
 ## v1.6 功能基线
 
 下表按 2026-12-21 的 [Mac 复测](WINDOWS_PORTING.md#mac-主线合并复测)和 [Windows 11 x64 实机验收](WINDOWS_PORTING.md#最新验收)记录。每个场景都要保存工程、重开并导出 PDF、SVG 和 PNG。表中“通过”指对应系统的实窗场景。新提交的自动检查与实机结果分别记录。

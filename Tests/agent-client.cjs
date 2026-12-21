@@ -7,8 +7,9 @@ const { join } = require('node:path');
 const { writeFileSync } = require('node:fs');
 const { setTimeout: wait } = require('node:timers/promises');
 const [cli, out] = process.argv.slice(2);
+const { version } = require('../apps/desktop/package.json');
 const protocol = '2025-11-25';
-const args = ['mcp','--stdio','--lang','fr'];
+const args = ['mcp','--stdio','--lang','en'];
 const used = new Set();
 function command(tool, flags = []) {
   const r = spawnSync(cli, [tool,'--lang','es','--json', ...flags], { encoding:'utf8', maxBuffer: 8<<20 });
@@ -22,12 +23,12 @@ async function connect(){
     const from=require('node:module').createRequire(join(process.env.SCIDRAW_QA_SDK,'package.json'));
     const {Client}=from('@modelcontextprotocol/sdk/client/index.js');
     const {StdioClientTransport}=from('@modelcontextprotocol/sdk/client/stdio.js');
-    const client=new Client({name:'SciDraw SDK acceptance',version:'1.6.0'});
+    const client=new Client({name:'SciDraw SDK acceptance',version});
     await client.connect(new StdioClientTransport({command:cli,args,env:{
       SCIDRAW_BRIDGE_INSTANCE:process.env.SCIDRAW_BRIDGE_INSTANCE,
       HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
     }}));
-    assert.equal(client.getServerVersion().version,'1.6.0');
+    assert.equal(client.getServerVersion().version,version);
     return {list:()=>client.listTools(), call:x=>client.callTool(x), close:()=>client.close()};
   }
   const child=spawn(cli,args,{stdio:['pipe','pipe','inherit']});
@@ -41,8 +42,10 @@ async function connect(){
     assert.ok(!reply.error,JSON.stringify(reply.error));
     return reply.result;
   }
-  const init=await rpc('initialize',{protocolVersion:protocol,capabilities:{},clientInfo:{name:'SciDraw QA',version:'1.6.0'}});
+  const init=await rpc('initialize',{protocolVersion:protocol,capabilities:{},clientInfo:{name:'SciDraw QA',version}});
   assert.equal(init.protocolVersion,protocol);
+  assert.equal(init.serverInfo.version,version);
+  assert.equal(init.instructions, JSON.parse(spawnSync(cli,['help','--lang','en','--json']).stdout).instructions);
   await rpc('notifications/initialized',{},true);
   return {list:()=>rpc('tools/list',{}),call:x=>rpc('tools/call',x),close:()=>child.stdin.end()};
 }
@@ -56,6 +59,50 @@ async function pair(context){
     await wait(100);
   }
   throw Error('Timed out while pairing');
+}
+// A scripted continuation after the user asks for an editable version.
+// The initial in-chat question and sketch require no canvas operation.
+async function drawAndMoveLegend(call, context) {
+  const sample = require('../resources/examples/structure.json');
+  const doc = await call('create', { ...binding(context), requestId:'new-structure',
+    title:'双路特征拼接 · Feature fusion', widthMm:200, heightMm:72 }, 'committed');
+  const empty = await call('context');
+  assert.equal(empty.documentId,doc.documentId);
+  const drawing = await call('change', { ...sample, documentId:doc.documentId, scope:empty.scope,
+    baseRevision:empty.revision, mode:'apply' }, 'committed');
+  const before = await call('context');
+  assert.equal(before.selection.filter(item=>item.points).length,5);
+  const id = drawing.idMap.$legend;
+  const legend = before.selection.find(item=>item.id===id);
+  assert.equal(legend.type,'core.text');
+  assert.deepEqual(legend.frameMm,{x:10,y:57,w:36,h:7});
+  const band = before.selection.find(item=>item.id===drawing.idMap.$band);
+  assert.equal(band.params.count,25);
+  assert.equal(band.params.highlight,12);
+  const preview = await call('preview',binding(before));
+  assert.equal(preview.mimeType,'image/png');
+  const plan = {apiVersion:1, requestId:'legend-only', documentId:before.documentId,
+    baseRevision:before.revision, mode:'apply',
+    scope:{...before.scope,nodeIds:[id],edgeIds:[],edgePolicy:'created-only',allowCreate:false},
+    ops:[{op:'node.move',id,atMm:[156,4]}]};
+  const moved = await call('change', plan, 'committed');
+  assert.equal(moved.undoable,true);
+  assert.deepEqual(moved.diff.updated,[id]);
+  for(const field of ['created','deleted','rerouted'])assert.deepEqual(moved.diff[field],[]);
+  assert.deepEqual(await call('result',{requestId:plan.requestId},'committed'),moved);
+  const after = await call('context');
+  const expected = before.selection.map(item=>item.id===id
+    ? {...item, frameMm:{...item.frameMm,x:156,y:4}} : item);
+  assert.deepEqual(after.selection,expected);
+  await call('preview',binding(after));
+  await call('undo',{transactionId:moved.transactionId,documentId:doc.documentId,
+    baseRevision:after.revision,selectionVersion:after.selectionVersion},'committed');
+  const restored = await call('context');
+  assert.deepEqual(restored.selection,before.selection);
+  assert.equal((await call('check')).checks.errors.length,0);
+  await call('save',{...binding(restored),directoryHandle:restored.permissions.directoryHandle,
+    requestId:'save-structure',fileName:'Structure.scidraw'},'committed');
+  console.error('Verified editable branches, legend-only movement, unchanged routes, undo and save');
 }
 async function main(){
   const cliContext=await pair(async()=>command('context'));
@@ -87,13 +134,16 @@ async function main(){
         const image=Buffer.from(r.content[1].data,'base64');
         assert.equal(image.readUInt32BE(16),body.widthPx);
         assert.ok(body.widthPx<=960);
-        writeFileSync(join(out,'agent-preview.png'),image);
+        const file=fields.proposalId?'agent-preview.png':'structure-'+fields.revision+'.png';
+        writeFileSync(join(out,file),image);
       }
       return body;
     }
     let ctx=await pair(()=>call('context',{},null));
     for (const k of ['create','save','export','preview'])assert.equal(ctx.permissions[k],true);
-    assert.ok((await call('catalog',{query:'Losange'})).items.some(item=>item.type==='core.lib-diamond'&&item.label==='Losange'));
+    assert.ok((await call('catalog',{query:'Diamond'})).items.some(item=>item.type==='core.lib-diamond'&&item.label==='Diamond'));
+    await drawAndMoveLegend(call,ctx);
+    ctx=await call('context');
     const created={...binding(ctx),requestId:'make',title:'Trial {0} · 試料',widthMm:156,heightMm:96};
     const doc=await call('create',created,'committed');
     assert.deepEqual(await call('create',created,'committed'),doc);

@@ -22,7 +22,7 @@ Mac 和 Windows 共用 `main`。WKWebView 与 WebView2 加载同一前端，文�
 
 **按需扩大验证。** 改了画布并要在工作台查看时，用 `node apps/desktop/scripts/prepare-canvas.mjs` 同步开发资源。验证打包后的界面时先运行 `npm --prefix apps/desktop run build`，再用 `cargo build --locked -p scidraw-desktop -p scidraw-cli` 更新调试程序。按下表选一轮相关实窗，Mac 示例为 `target/debug/scidraw-desktop --qa-agent`。Windows 示例为 `./Scripts/test-windows.ps1 -GuiOnly -Scenario agent`。若共用模块、权限、旧稿或导出受到影响，补测对应路径。只改说明时核对命令、链接和版本表述即可。
 
-v1.6 的翻译测试和构建脚本仍按七种语言校验。首次新增中英文案时，若旧规则阻碍构建，应支持冻结译本缺项回退英文，同时保留中英完整性、占位符和旧稿测试。不要为通过旧规则逐条补译或跳过检查。
+新增界面和 CLI 文案只维护简体中文与英文，冻结译本保留旧翻译，缺项使用英语。测试继续核对已有键、占位符和用户原文。绘图指引和合成试用步骤见[接入示例](../../docs/bridge.md)。
 
 ## 首次准备和完整回归
 

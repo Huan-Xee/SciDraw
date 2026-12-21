@@ -1,4 +1,4 @@
-SciDraw 1.6.0（构建 21）
+SciDraw 1.7.0（构建 22）
 Apple Silicon · macOS 13 或更高版本
 
 English · 简体中文 · 繁體中文 · Français · 日本語 · Deutsch · Español

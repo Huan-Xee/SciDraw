@@ -11,7 +11,7 @@ import { createScene } from './scene';
 import { SciArrange } from './arrange';
 import { SciEquations } from './equations';
 import { createStudio } from './studio';
-import { agents, checks, plugins, validation, updateExportOptions } from './dialogs';
+import { agents, checks, copyDrawingGuide, plugins, validation, updateExportOptions } from './dialogs';
 import { library, inspector, stripMarkup } from './inspector';
 import {
   view,
@@ -1023,6 +1023,9 @@ function command(k: string, el?: HTMLElement) {
     case 'fork':
     case 'open':
       post(k);
+      break;
+    case 'copyDrawingGuide':
+      copyDrawingGuide(prop.example);
       break;
     case 'copyPaperPrompt':
       post('copyPaperPrompt', { text: $('#paper-prompt').textContent });

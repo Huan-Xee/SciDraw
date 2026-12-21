@@ -233,7 +233,7 @@ fn invalid_metadata_and_changed_selection_are_rejected() {
 #[test]
 fn reject_bad_fragments_even_with_correct_checksums() {
     let data = make(&board());
-    for version in ["0.7.0", "1.6.1"] {
+    for version in ["0.7.0", "1.7.1"] {
         let bad = tamper(&data, "manifest.json", |m| {
             m["minAppVersion"] = version.into()
         });

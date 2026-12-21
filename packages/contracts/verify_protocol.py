@@ -15,7 +15,7 @@ def schema(name):
 
 
 change, error = schema("change"), schema("error")
-for fixture in ("change", "branch-preview", "redraw"):
+for fixture in ("change", "branch-preview", "redraw", "structure"):
     request = json.loads((root / "resources/examples" / (fixture + ".json")).read_bytes())
     change.validate(request)
     assert not change.is_valid(dict(request, ops=[]))
@@ -28,4 +28,4 @@ error.validate(sample)
 assert not error.is_valid(dict(sample, committed=True))
 assert not error.is_valid(dict(sample, status="committed"))
 assert not error.is_valid(dict(sample, code=""))
-print("protocol: 3 valid fixtures accepted, 11 invalid requests and receipts rejected")
+print("protocol: 4 valid fixtures accepted, 19 invalid requests and receipts rejected")

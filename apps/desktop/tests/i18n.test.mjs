@@ -55,10 +55,12 @@ test('catalogs cover UI labels, commands, the common library and every prompt in
   }
   for (const line of prompt.replace(specimen(prompt), '').split('\n')) if (line) keys.add(line);
   const base = json('locales/en.json');
+  for (const key of keys) assert.ok(base[key], 'en missing ' + key);
+  const frozen = Object.keys(json('locales/fr.json')).sort();
   for (const lang of translated) {
     const catalog = json('locales/' + lang + '.json');
-    assert.deepEqual(Object.keys(catalog).sort(), Object.keys(base).sort());
-    for (const key of keys) assert.ok(catalog[key], lang + ' missing ' + key);
+    if (lang !== 'en') assert.deepEqual(Object.keys(catalog).sort(), frozen);
+    for (const key of Object.keys(catalog)) assert.ok(Object.hasOwn(base, key), 'Unknown key ' + key);
     for (const [key, value] of Object.entries(catalog)) {
       assert.ok(value.trim(), lang + ' empty ' + key);
       assert.deepEqual(slots(value), slots(key), lang + ' ' + key);
@@ -71,6 +73,7 @@ test('language changes preserve the plugin specimen, formula syntax and arbitrar
   for (const code of Object.keys(languages)) {
     await setLanguage(code);
     assert.equal(locale(), code);
+    assert.equal(tr('复制绘图指引'), code === 'zh-CN' ? '复制绘图指引' : 'Copy drawing guide');
     const output = localizedPaperPrompt(prompt);
     assert.equal(specimen(output), specimen(prompt));
     assert.ok(Buffer.byteLength(output) < 65000);

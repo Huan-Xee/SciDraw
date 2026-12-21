@@ -12,7 +12,7 @@
     },
     "version": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){2}$"},
     "apiVersion": {"const": 1},
-    "minAppVersion": {"type": "string", "pattern": "^(0\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})|1\\.[0-5]\\.(0|[1-9][0-9]{0,8})|1\\.6\\.0)$"},
+    "minAppVersion": {"type": "string", "pattern": "^(0\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})|1\\.[0-6]\\.(0|[1-9][0-9]{0,8})|1\\.7\\.0)$"},
     "name": {"$ref": "#/$defs/label"}, "author": {"$ref": "#/$defs/label"}, "license": {"$ref": "#/$defs/label"},
     "rights": {
       "type": "object", "additionalProperties": false, "required": ["snapshot", "shareSnapshot", "export"],

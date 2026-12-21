@@ -2,7 +2,7 @@
 
 [项目交接](PROJECT_CONTEXT.md) · [双端功能清单](FEATURE_MATRIX.md) · [开发约定](AGENTS.md)
 
-**下一版本为 v1.7，目前处于计划阶段。** macOS 与 Windows 使用同一条主线、同一份工程和同一组验收用例。先提供一个能实际试用的完整操作，再根据反馈改进。新增界面、菜单、错误提示、工具说明和用户文档只维护简体中文与英文。保留既有翻译和图稿原文。
+**v1.7 已进入本机试用阶段。** macOS 与 Windows 使用同一条主线、同一份工程和同一组验收用例。先提供一个能实际试用的完整操作，再根据反馈改进。新增界面、菜单、错误提示、工具说明和用户文档只维护简体中文与英文。保留既有翻译和图稿原文。
 
 ## 首轮目标
 
@@ -10,9 +10,13 @@
 
 | 用例 | 合成任务 | 两端共同通过条件 | 当前进度 |
 | --- | --- | --- | --- |
-| T01 | 同一组材料可画流程或突出方法创新，用途不明 | 先问一个足以改变构图的问题，允许自由回答。答复前文档、修订、选区、撤销栈、审批及输出目录均不变 | 待开发 |
-| T02 | 明确展示两条处理路径如何汇合 | 直接在原对话展示简短结构草图，标明主张、两路输入与汇合点。看草图时保留原文档。确认绘制意图后按现有授权流程操作 | 待开发 |
-| T03 | 只移动一个独立图例到右上角 | 只改变指定对象的位置，其他对象、层序和连线路径不变，一次撤销恢复。内置图例另测 | 待开发 |
+| T01 | 同一组材料可画流程或突出方法创新，用途不明 | 先问一个足以改变构图的问题，允许自由回答。答复前文档、修订、选区、撤销栈、审批及输出目录均不变 | Mac 复制与离线发现通过，模型行为待验 |
+| T02 | 明确展示两条处理路径如何汇合 | 直接在原对话展示简短结构草图，标明主张、两路输入与汇合点。看草图时保留原文档。确认绘制意图后按现有授权流程操作 | [中英示例](docs/bridge.md)及 Mac 授权成图通过，模型与读者待验 |
+| T03 | 只移动一个独立图例到右上角 | 只改变指定对象的位置，其他对象、层序和连线路径不变，一次撤销恢复。内置图例另测 | Mac 独立文字图例通过。内置图例、Windows 待验 |
+
+## 启动更新提醒
+
+每次打开时检查最新正式版。用户可跳过此版本、今日不再提醒，或更新到最新版。Mac 和 Windows 共用判断规则，分端选择安装文件。检查失败时仍能离线绘图。
 
 ## 迭代顺序
 
@@ -23,4 +27,4 @@
 
 ## English summary
 
-Version 1.7 is planned. Use the existing CLI and MCP tools to ask one useful question when the purpose is unclear, show a structural sketch immediately when it is clear, and move only the requested legend during a local edit. Verify permissions, undo and saved output on both platforms. New copy targets Simplified Chinese and English. Preserve older translations and user-authored text.
+Version 1.7 is in development. Use the existing CLI and MCP tools to ask one useful question when the purpose is unclear, show a structural sketch immediately when it is clear, and move only the requested legend during a local edit. Verify permissions, undo and saved output on both platforms. New copy targets Simplified Chinese and English. Preserve older translations and user-authored text.

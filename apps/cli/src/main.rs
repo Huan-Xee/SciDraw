@@ -42,6 +42,7 @@ fn help(lang: &Locale) -> Value {
         "apiVersion":1, "protocolVersion":PROTOCOL_VERSION,
         "usage":"scidraw <command> [--lang en] [--stdin | --key value ...] --json",
         "local":["help","schema <command>","doctor","mcp --stdio"],
+        "instructions":lang.drawing_guide(),
         "tools":lang.tools(),
         "examples":{
             "context":"scidraw context --json",

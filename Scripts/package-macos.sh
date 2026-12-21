@@ -50,6 +50,7 @@ mkdir "$work/$samples"
 install -m644 resources/Install.zh-Hans.txt "$work/$samples/安装与使用.txt"
 install -m644 docs/verification/v08/publication.scidraw "$work/$samples/双分支模型示例.scidraw"
 install -m644 resources/examples/science.scidraw "$work/$samples/科研绘图示例（合成数据）.scidraw"
+install -m644 resources/examples/structure.scidraw "$work/$samples/structure.scidraw"
 install -m644 resources/examples/measurements.xlsx "$work/$samples/测量数据示例.xlsx"
 install -m644 resources/examples/measurements.csv "$work/$samples/测量数据示例.csv"
 # Mark Chinese filenames as UTF-8 so readers outside macOS decode them too.

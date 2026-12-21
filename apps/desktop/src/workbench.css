@@ -471,8 +471,20 @@ html:not(:lang(zh)) .catalog-links .packlink {
 }
 
 /* Pairing rights stay visible without nesting another dialog. */
-#dialog:has(.agent-permissions, .agent-granted) {
+#dialog:has(.drawing-guide):not(:has(.review)) {
   width: min(550px, 94vw);
+}
+#dialog[open]:has(.drawing-guide) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#dialog:has(.drawing-guide) .body {
+  overflow: auto;
+  min-height: 0;
+}
+#dialog:has(.drawing-guide) .body > * {
+  flex-shrink: 0;
 }
 .agent-permissions {
   padding: 4px 12px 9px;

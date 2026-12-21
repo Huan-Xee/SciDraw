@@ -48,7 +48,7 @@ try {
     }
     Copy-Item -LiteralPath 'resources/mathjax/LICENSE' -Destination (Join-Path $dest 'MathJax-LICENSE.txt')
     Copy-Item -LiteralPath 'docs/windows/START.zh-CN.md' -Destination (Join-Path $dest '使用说明.md')
-    foreach ($sample in 'minimal.scidraw','branch.scidraw','gallery.scidraw','handoff.scidraw','geology.scidraw','science.scidraw','measurements.csv','measurements.xlsx') {
+    foreach ($sample in 'minimal.scidraw','branch.scidraw','gallery.scidraw','handoff.scidraw','geology.scidraw','science.scidraw','structure.scidraw','measurements.csv','measurements.xlsx') {
         Copy-Item -LiteralPath (Join-Path 'resources/examples' $sample) -Destination (Join-Path $dest 'examples')
     }
     Copy-Item -LiteralPath 'docs/verification/windows/design.scidraw' -Destination (Join-Path $dest 'examples')

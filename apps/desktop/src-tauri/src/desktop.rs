@@ -659,7 +659,11 @@ impl Desktop {
                             .filter(|s| !s.is_empty() && s.len() <= 65536)
                             .ok_or("提示词为空或超出长度限制")?
                             .to_owned(),
-                        "已复制完整提示词，可与论文一起发给 AI",
+                        if message["kind"] == "drawing" {
+                            "已复制绘图指引，请粘贴到 AI 对话中"
+                        } else {
+                            "已复制完整提示词，可与论文一起发给 AI"
+                        },
                     )
                 };
                 invoke("clipboard", json!({"text":content,"testing":self.testing}))?;

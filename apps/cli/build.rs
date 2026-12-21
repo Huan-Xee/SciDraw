@@ -27,11 +27,17 @@ fn main() {
         serde_json::to_vec(&labels).unwrap(),
     )
     .unwrap();
+    let english: BTreeMap<String, String> =
+        serde_json::from_str(include_str!("../desktop/src/locales/en.json")).unwrap();
     for code in ["en", "fr", "ja", "de", "es", "zh-Hant"] {
         let path = format!("../desktop/src/locales/{code}.json");
         println!("cargo:rerun-if-changed={path}");
-        let mut table: BTreeMap<String, String> =
-            serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        let mut table = english.clone();
+        if code != "en" {
+            let translated: BTreeMap<String, String> =
+                serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+            table.extend(translated);
+        }
         // Large paper-prompt paragraphs and editor help aren't CLI messages.
         table.retain(|key, _| key.len() <= 512);
         let data = serde_json::to_vec(&table).unwrap();

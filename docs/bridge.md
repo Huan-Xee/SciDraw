@@ -1,8 +1,36 @@
-# 在本机用 CLI 和 MCP 改图 · SciDraw 1.6
+# 在本机用 CLI 和 MCP 改图 · SciDraw 1.7 开发版
 
 本版支持打开的 SciDraw 工作区。多个版本并存时，仅在当前使用的版本中开启连接。更新后在新版「外部 Agent」面板重新复制 MCP 配置，确保命令行路径指向新版应用。外部连接默认关闭。只在准备交给外部客户端的图稿里启用它。已经发出的内容可能由客户端传给模型。退出或断开不会删除对方已经收到的数据。
 
-SciDraw 1.6 提供 13 个以 `scidraw_` 开头的工具。以前的工具调用名称可作为输入别名，仍需通过同样的参数和权限检查。旧配置中的程序路径必须更新，首次连接需要重新配对。旧版 v1.4.0 支持其中 9 个工具。
+SciDraw 1.7 沿用 13 个以 `scidraw_` 开头的工具。以前的工具调用名称可作为输入别名，仍需通过同样的参数和权限检查。旧配置中的程序路径必须更新，首次连接需要重新配对。
+
+## 先在对话里试画
+
+进入「外部 Agent → 先看结构草图」。可复制[中文指引](../apps/desktop/src/editor/drawing-guide.zh-CN.txt)并附上自己的材料，也可展开「用同一份材料试两种问法」。分别把两个示例粘到新的 AI 对话中。示例只复制文字，桥接可保持关闭。绘图指引由外部模型执行，SciDraw 负责工具调用的权限和事务检查。
+
+1. **画项目框架图**。用途未定，先问一个会改变构图的问题。例如“读者最需要理解采集到输出的流程，还是两个分支如何复用数据？”说明各自布局、推荐理由并接受自由回答。回答后直接沿用决定。
+2. **突出算法创新**。用途明确，直接展示结构。下例给审稿人看第 14–25 项如何被两路复用。图例同时给出编号，让灰度读者也能辨认。单次预测和评分表另列。
+
+~~~text
+      A      B      C     D
+    1–6    7–13  14–19 20–25
+    □□□□□□ □□□□□□□ ■■■■■■ ■■■■■■
+            ├── 全局 1–25  ──┐
+            └── 局部 14–25 ──┴→ 拼接 → 输出特征
+    ■ 两路共享
+~~~
+
+3. **只把图例移到右上角**。先打开[合成工程](../resources/examples/structure.scidraw)的副本，选中左下角独立文字，再按下文配对，选「预览后确认」。用 `context` 的范围，仅提交 `node.move`，目标左上角为 `[156,4]` mm。批准后用 `result` 查回执，再撤销一次。图表内置图例没有独立对象时停止，不能移动整张图表。
+
+需要从空白画板复现成图时，在「管理插件」安装随附的地学示例，在 200 × 72 mm 空白画板配对，替换[示例请求](../resources/examples/structure.json)的文档、修订、范围和请求编号。示例组件不附带求和公式。打开现成工程查看和移动图例无需安装插件。仅看结构时不要发送示例请求。`create` 会切换工程，`change` 的 preview 会生成审批单。
+
+## Sketch in the current chat
+
+In External Agent, choose **Copy drawing guide** or try the two sample requests in separate chats. Leave the bridge off. The [English guide](../apps/desktop/src/editor/drawing-guide.en.txt) is also available as `instructions` in `scidraw help --lang en --json` and the MCP initialize response. The external model follows the guide. SciDraw checks permissions and transactions.
+
+For a project diagram with an ambiguous audience, ask one question about the choice of layout, explain the recommendation and accept a free answer. For the method request, immediately sketch a single row of 25 cells. Branches using 1–25 and 14–25 join at concatenation. Leave the single prediction and scores out of the main figure. Sketching requires no document switch or proposal.
+
+To test a local edit, open a copy of [structure.scidraw](../resources/examples/structure.scidraw). Select only the lower-left legend, pair with preview approval and request a single `node.move` to `[156,4]` mm. Review the proposal, approve and check the receipt, then undo once. Leave the other objects and all five connectors intact. Never move a whole chart for a built-in legend.
 
 ### 选择工具语言
 

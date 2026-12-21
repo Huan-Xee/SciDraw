@@ -39,6 +39,51 @@ fn open(bytes: &[u8]) -> Editor {
 fn doc(e: &mut Editor) -> Value {
     e.call(json!({"action":"doc"}))
 }
+
+#[test]
+fn structure_legend_approval_changes_only_position_and_undo_restores_every_layer() {
+    let mut e = open(include_bytes!(
+        "../../../resources/examples/structure.scidraw"
+    ));
+    let mut before = doc(&mut e);
+    let nodes = before["nodes"].as_array().unwrap();
+    let index = nodes
+        .iter()
+        .position(|n| n["params"]["text"] == "深色格 ＝ 两路共享")
+        .unwrap();
+    let legend = &nodes[index];
+    assert_eq!(legend["type"], "core.text");
+    assert_eq!(before["edges"].as_array().unwrap().len(), 5);
+    let key = &legend["id"];
+    ok(&mut e, json!({"action":"select","ids":[key]}));
+    ok(&mut e, json!({"action":"bridge","enabled":true}));
+    let context = json!({"action":"remote","tool":"context","client":"test","args":{}});
+    assert_eq!(e.call(context.clone())["code"], "PAIRING_REQUIRED");
+    ok(
+        &mut e,
+        json!({"action":"allow","client":"test","mode":"preview"}),
+    );
+    let ctx = e.call(context);
+    let request = json!({"action":"remote","tool":"change","client":"test","args":{
+        "apiVersion":1,"documentId":ctx["documentId"],"baseRevision":ctx["revision"],
+        "requestId":"move","mode":"preview","scope":ctx["scope"],
+        "ops":[{"op":"node.move","id":key,"atMm":[156,4]}]}});
+    let pending = e.call(request.clone());
+    assert_eq!(pending["status"], "pending", "{pending}");
+    assert_eq!(e.call(request), pending);
+    assert_eq!(doc(&mut e), before);
+    let moved = e.call(json!({"action":"decide","client":"test","requestId":"move","accept":true}));
+    assert_eq!(moved["status"], "committed", "{moved}");
+    let mut expected = before.clone();
+    expected["revision"] = (ctx["revision"].as_u64().unwrap() + 1).into();
+    expected["nodes"][index]["frameMm"]["x"] = 156.into();
+    expected["nodes"][index]["frameMm"]["y"] = 4.into();
+    assert_eq!(doc(&mut e), expected);
+    assert_eq!(decode(&encode(&expected).unwrap()).unwrap(), expected);
+    ok(&mut e, json!({"action":"undo"}));
+    before["revision"] = (ctx["revision"].as_u64().unwrap() + 2).into();
+    assert_eq!(doc(&mut e), before);
+}
 fn switch(e: &mut Editor, key: &str) {
     let rev = e.revision();
     if e.active_page_id() != key {

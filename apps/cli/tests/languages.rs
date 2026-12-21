@@ -66,6 +66,23 @@ fn seven_languages_keep_cli_and_mcp_schemas_identical() {
             assert_eq!(item["name"], spec["name"]);
             assert_eq!(item["inputSchema"], spec["inputSchema"]);
             assert_text(lang, &item["description"]);
+            if matches!(lang, "zh-CN" | "en")
+                && matches!(
+                    item["name"].as_str(),
+                    Some("scidraw_context" | "scidraw_create" | "scidraw_change")
+                )
+            {
+                let keyword = if lang == "zh-CN" {
+                    "结构草图"
+                } else {
+                    "sketch"
+                };
+                assert!(item["description"]
+                    .as_str()
+                    .unwrap()
+                    .to_lowercase()
+                    .contains(keyword));
+            }
             if lang != "zh-CN" {
                 assert_ne!(
                     item["description"], spec["description"],
@@ -92,6 +109,13 @@ fn seven_languages_keep_cli_and_mcp_schemas_identical() {
             assert_eq!(replies[3]["error"]["message"], "Method not found");
         }
         assert_text(lang, &replies[0]["result"]["instructions"]);
+        let guide = if lang == "zh-CN" {
+            include_str!("../../desktop/src/editor/drawing-guide.zh-CN.txt")
+        } else {
+            include_str!("../../desktop/src/editor/drawing-guide.en.txt")
+        };
+        assert_eq!(help["instructions"], guide.trim());
+        assert_eq!(replies[0]["result"]["instructions"], help["instructions"]);
         assert_eq!(replies[1]["result"]["tools"], help["tools"]);
         let result = &replies[2]["result"];
         assert_eq!(result["isError"], true);

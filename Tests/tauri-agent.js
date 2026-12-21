@@ -48,6 +48,21 @@
   }
   await until(()=>state()?.doc && q('#canvas .edge'),'initial demo');
   signal('view-normal');
+  const current=()=>JSON.stringify([state().doc,state().selected,state().selectionVersion,
+    state().undo,state().redo,state().events,state().proposals,state().pending,state().access,state().enabled]);
+  const before=current();
+  window.scidrawCanvas.command('agent');
+  q('.drawing-guide details:last-child').open=true;
+  await capture('capture-guide');
+  for(const example of ['purpose','sketch']){
+    q('#problem').textContent='';
+    q('[data-example="'+example+'"]').click();
+    await until(()=>q('#problem').textContent.includes('已复制绘图指引'),'copy guide');
+    check(current()===before && !state().enabled,'guide changed the workspace');
+  }
+  q('#dialog').close();
+  window.post('install',{demo:true});
+  await until(()=>state().catalog.some(x=>x.type==='org.example.geology@1.0.0/sample-strip'),'neutral strip');
   window.post('bridge',{enabled:true});
   await until(()=>state().enabled,'bridge start');
   signal('agent-client');

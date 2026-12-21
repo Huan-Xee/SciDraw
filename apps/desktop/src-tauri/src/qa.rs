@@ -272,6 +272,7 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
         | "capture-settings-de"
         | "capture-settings-fr"
         | "capture-permissions"
+        | "capture-guide"
         | "capture-granted"
         | "capture-photo"
         | "capture-micrograph"
@@ -399,9 +400,15 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
                 {
                     fail("Agent save roundtrip differs");
                 }
-                if fs::read_dir(&folder).unwrap().count() != 4 {
+                if fs::read_dir(&folder).unwrap().count() != 5 {
                     fail("Unexpected output count");
                 }
+                let sample = folder.join("Structure.scidraw");
+                let sketch = crate::storage::decode(&crate::storage::read(&sample)?)?;
+                if sketch["revision"] != 3 || sketch["edges"].as_array().unwrap().len() != 5 {
+                    fail("Missing joined branches after undo");
+                }
+                fs::copy(sample, dir().join("Structure.scidraw")).map_err(|e| e.to_string())?;
                 for ext in ["pdf", "svg", "png"] {
                     if fs::metadata(folder.join(format!("Trial.{ext}")))
                         .unwrap()

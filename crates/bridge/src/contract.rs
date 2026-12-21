@@ -144,14 +144,14 @@ static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
         read(props, &fields)
     };
     vec![
-        tool("context","读取当前授权范围、对象、修订号和选区版本。首次使用须在桌面配对。若 truncated 为真，以 nextOffset 和同一 revision 继续读取。",paged(json!({})),false),
+        tool("context","仅讨论构图且资料足够时，直接在对话中画结构草图，无需配对。\n读取当前授权范围、对象、修订号和选区版本。首次使用须在桌面配对。若 truncated 为真，以 nextOffset 和同一 revision 继续读取。",paged(json!({})),false),
         tool("catalog","按关键词查询可用组件。",read(json!({"query":{"type":"string"}}),&[]),false),
         tool("read","读取授权对象的摘要。可指定 limit、offset；若 truncated 为真，保留相同 ids 与 revision，按 nextOffset 续读。",paged(json!({"ids":{"type":"array","minItems":0,"maxItems":1000,"items":text}})),false),
         tool("changes","读取指定修订之后的变更。",read(json!({"since":uint}),&["since"]),false),
-        tool("create","经单独授权后从空白画板或已安装的模板新建草稿。先保存当前图稿。成功后使用返回的新文档编号重新读取上下文。",
+        tool("create","会切换当前文档。只看结构草图时不要调用。\n经单独授权后从空白画板或已安装的模板新建草稿。先保存当前图稿。成功后使用返回的新文档编号重新读取上下文。",
              transfer(json!({"title":{"type":"string","minLength":1,"maxLength":160},"widthMm":size,"heightMm":size,
                  "templateType":{"type":"string","minLength":1,"maxLength":240}}),&[],true),true),
-        tool("change","一次预览或提交一批操作。先读 context 并沿用 scope。redraw 授权可新增分支、调整尺寸样式和移除选中对象，必须由用户审批。每批使用唯一 requestId，重试保持内容与 ID 不变。最多 200 项、1 MiB。",change,true),
+        tool("change","preview 会生成待审批提案。只看结构草图时不要调用。局部修改只改目标。\n一次预览或提交一批操作。先读 context 并沿用 scope。redraw 授权可新增分支、调整尺寸样式和移除选中对象，必须由用户审批。每批使用唯一 requestId，重试保持内容与 ID 不变。最多 200 项、1 MiB。",change,true),
         tool("result","按 requestId 查询本会话的请求结果。",read(json!({"requestId":text}),&["requestId"]),false),
         tool("preview","仅渲染获准对象的 PNG 或 SVG。可用 proposalId 预览本会话待审批的改动。返回图像和毫米坐标，不含实验照片像素。",
              transfer(json!({"proposalId":request_id,"format":{"enum":["png","svg"]},

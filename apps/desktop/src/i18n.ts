@@ -1,7 +1,7 @@
 import { hostTemplates } from './host-templates.ts';
 
-// The source text is also the Simplified Chinese fallback. Only the selected
-// translation is loaded at startup. No text is read back from the DOM or artwork.
+// Use source labels for Simplified Chinese. Frozen locales keep their existing
+// translations and use English for new UI. Never look up user artwork here.
 export const languages = {
   'zh-CN': '简体中文',
   'zh-Hant': '繁體中文',
@@ -31,7 +31,12 @@ export const locale = () => active;
 export async function setLanguage(code: Language) {
   if (!isLanguage(code)) throw new Error(tr('不支持此语言'));
   const ticket = ++request;
-  const next = code === 'zh-CN' ? {} : (await catalogs[code]()).default;
+  let next: Messages = {};
+  if (code === 'en') next = (await catalogs.en()).default;
+  else if (code !== 'zh-CN') {
+    const [english, selected] = await Promise.all([catalogs.en(), catalogs[code]()]);
+    next = { ...english.default, ...selected.default };
+  }
   if (ticket !== request) return false;
   messages = next;
   active = code;
