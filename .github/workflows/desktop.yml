@@ -54,6 +54,62 @@ jobs:
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
 
+      - name: Enable Simplified Chinese OCR on the Windows runner
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          # The zh-CN OCR capability depends on the corresponding Basic package.
+          foreach ($component in 'Basic','OCR') {
+            $name = "Language.${component}~~~zh-CN~0.0.1.0"
+            $cap = Get-WindowsCapability -Online -Name $name
+            Write-Host "$name $($cap.State)"
+            if ($cap.State -ne 'Installed') {
+              if ((Get-Service wuauserv).StartType -eq 'Disabled') {
+                Set-Service wuauserv -StartupType Manual
+              }
+              Add-WindowsCapability -Online -Name $name
+            }
+          }
+
+      - name: Check both Windows recognizers before compiling
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ocr = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
+          $ocr::AvailableRecognizerLanguages | ForEach-Object LanguageTag
+          foreach ($tag in 'zh-CN','en-US') {
+            $lang = [Windows.Globalization.Language, Windows.Globalization, ContentType=WindowsRuntime]::new($tag)
+            if (-not $ocr::TryCreateFromLanguage($lang)) { throw "Missing OCR language: $tag" }
+          }
+
+      - name: Install verified Poppler tools on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'poppler.zip'
+          $out = Join-Path $env:RUNNER_TEMP 'poppler'
+          Invoke-WebRequest -Uri 'https://github.com/oschwartz10612/poppler-windows/releases/download/v26.09.0-0/Release-26.09.0-0.zip' -OutFile $zip
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '7a6f256a0ddf7536182246a5733331bf4677cbcc34f4663774947ad34556c8d0') {
+            throw 'Poppler archive checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $out
+          $bin = (Get-ChildItem $out -Filter pdftotext.exe -File -Recurse | Select-Object -First 1).DirectoryName
+          foreach ($tool in 'pdftotext.exe','pdffonts.exe') {
+            & (Join-Path $bin $tool) -v
+            if ($LASTEXITCODE -ne 0) { throw "Cannot run $tool" }
+          }
+          $bin >> $env:GITHUB_PATH
+
+      - name: Ensure PDF text and font checks run on macOS
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          if ! command -v pdftotext || ! command -v pdffonts; then brew install poppler; fi
+          pdftotext -v
+          pdffonts -v
+
       - name: Restore Rust build cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
