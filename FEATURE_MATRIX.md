@@ -47,6 +47,8 @@
 | `target/debug/scidraw-desktop --qa-design` | `./Scripts/test-windows.ps1 -GuiOnly -Scenario design` | 本机调试构建完成后按需运行一轮实窗 |
 | `./Scripts/test.sh` | `./Scripts/test-windows.ps1` | 本机完整回归，包含十轮实窗 |
 
+[首个两端均通过的提交 `95e3422`](https://github.com/Huan-Xee/SciDraw/actions/runs/50808970129)覆盖两份设计稿与照片工程、原生中文识别和 PDF 文字及字体检查。Windows 的 `native_file_panels` 在无窗口模式下跳过，实机全量脚本显式执行。
+
 CI 安装 Python `jsonschema`，缺少时失败。PDF 文字和字体核验使用 Poppler 的 `pdftotext` 与 `pdffonts`。Windows 还要有简体中文与英语系统 OCR。本地复现契约检查也要安装该依赖。详细准备见 [Mac 开发](apps/desktop/README.md) 与 [Windows 构建](WINDOWS_PORTING.md#从源码构建)。
 
 ## 发布前检查

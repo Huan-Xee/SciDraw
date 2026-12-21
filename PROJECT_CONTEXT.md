@@ -6,7 +6,8 @@
 
 - **共同源码 1.6.0**　`main` 已通过 [0884b54](https://github.com/Huan-Xee/SciDraw/commit/0884b54a84ac05fde5bb0e2c75765fea22386c5a) 合入 Windows 移植和 Mac 开发要求。旧 `windows-dev@1884113` 保留移植历史。以当前分支和 GitHub 的实际提交为准。
 - **已发布版本**　[v1.6.0 构建 21](https://github.com/Huan-Xee/SciDraw/releases/tag/v1.6.0) 指向 `1a7c6bb`，提供 Apple Silicon Mac 应用和示例。Windows 11 x64 已有[本地便携包验收](WINDOWS_PORTING.md#最新验收)，可从主线构建，尚无对应正式下载。
-- **验证范围**　2026-12-21，Windows 11 x64 GNU 与 Apple Silicon Mac 各完成十轮实窗，记录见 [Windows 验收与 Mac 合并复测](WINDOWS_PORTING.md#最新验收)。[e64e400](https://github.com/Huan-Xee/SciDraw/commit/e64e4004cd9b92fc6ba8d1d25f6c75827417371e) 加入双端自动检查和 Mac 设计样例。Mac 调试和 Release 各 246 项、十轮实窗通过。新提交是否通过要查对应运行，实窗与硬件检查单列。
+- **实窗**　2026-12-21，Windows 11 x64 GNU 与 Apple Silicon Mac 各完成十轮实窗，记录见 [Windows 验收与 Mac 合并复测](WINDOWS_PORTING.md#最新验收)。Mac 新增合成设计样例后，调试及 Release 各 246 项、十轮实窗通过。
+- **自动检查**　[`95e3422` 双端通过](https://github.com/Huan-Xee/SciDraw/actions/runs/50808970129)。Mac arm64 与 Windows Server 2025 x64 MSVC 均通过构建、工程互读和固定 SVG 对照。后续提交查对应运行，实窗及设备验收单列。
 - **待开发**　v1.7 尚未开始。后续新功能先提供完整的中英操作，保持现有译文和旧稿。收到继续 v1.7 的要求时，从[绘图指引的三个用例](ROADMAP.md)起步。
 
 ## 换电脑时

@@ -15,7 +15,7 @@ git status -sb
 
 ### 从源码构建
 
-- 实测 Windows 11 x64、PowerShell 7、Git、WebView2、Node.js 24 和 npm、rustup 的 stable-x86_64-pc-windows-gnu、MinGW-w64 的 dlltool 和 windres、LLVM 的 clang 和 ld.lld。Node 最低 22.13。MSVC + Windows SDK 的构建路径尚待实测。GNU 工具需要纯英文无空格开发路径或可用的 8.3 短路径。用 `rustc -vV` 确认 host。安装多个工具链时只在当前进程设置 `$env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'`。
+- 实测 Windows 11 x64、PowerShell 7、Git、WebView2、Node.js 24 和 npm、rustup 的 stable-x86_64-pc-windows-gnu、MinGW-w64 的 dlltool 和 windres、LLVM 的 clang 和 ld.lld。Node 最低 22.13。Windows Server 2025 x64 的 MSVC 调试构建和无窗口测试已在 [GitHub Actions](https://github.com/Huan-Xee/SciDraw/actions/runs/50808970129/job/156801966272) 通过。Windows 11 的实窗和便携包验收使用 GNU。GNU 工具需要纯英文无空格开发路径或可用的 8.3 短路径。用 `rustc -vV` 确认 host。安装多个工具链时只在当前进程设置 `$env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'`。
 - 测试另需 rustfmt、Clippy、Python 3 和简体中文、英语的系统 OCR 包。独立 Python 环境中安装 jsonschema 执行契约检查，PyMuPDF 1.26.5 和 Pillow 11.3.0 复核输出。本地额外的 PDF 校验使用 Poppler 的 `pdftotext` 和 `pdffonts`。用 `Get-Command pdftotext,pdffonts` 和 `pdftotext -v` 核对来源。若 PATH 中先找到 Xpdf 的同名命令，需把 Poppler 的 bin 目录放在当前进程 PATH 前面。WebView2 实窗、CLI 和命名管道集成测试使用正常登录的交互式用户。
 - 首次联网安装依赖。脚本在缺少 Vite 时按锁文件执行 npm ci。锁文件更新后在干净工作区重新运行 npm ci。已缓存依赖可传 `-Offline`。`-LocalTools` 仅供已在 target/win-tools 准备隔离工具链的开发机，普通克隆不需要。不要提交工具链、个人配置或代理设置。
 
@@ -78,7 +78,13 @@ python Scripts/verify-packaged-cli.py (Join-Path $folder 'bin/scidraw.exe')
 
 首次运行 `Scripts/test.sh` 时，图库开发工具独立锁文件缺少渲染依赖。`6464eab` 仅同步该锁文件，保留 `--locked`。重跑后 Rust 245 项、前端 12 项、Node 85 项、WASM 复测 21 项和十轮实窗均通过。每轮均保存、重开并导出，SVG、PNG 文件与像素、PDF 144 ppi 渲染及文字位置均与 [Mac build 21 基线](docs/verification/build21/outputs.json) 一致。图库工具另测 3 项及 WebKit 宿主 1 项通过。
 
-仍需两台物理设备之间的[手工编辑往返](docs/verification/windows/README.md)、跨屏缩放、输入法、键盘、剪贴板和字体差异复核。Windows 签名安装包、ARM64 与 MSVC 尚未在本轮 Windows 实机验收。
+仍需两台物理设备之间的[手工编辑往返](docs/verification/windows/README.md)、跨屏缩放、输入法、键盘、剪贴板和字体差异复核。Windows 签名安装包、ARM64 和 MSVC 实窗尚未在本轮 Windows 实机验收。
+
+### 合并后的自动检查
+
+[`95e3422` 双端运行](https://github.com/Huan-Xee/SciDraw/actions/runs/50808970129)在同一份源码上完成两端调试构建。Windows Server 2025 x64 MSVC 的 Rust 测试通过 259 项，`native_file_panels` 需交互桌面，保留在 Windows 本机完整回归中。Mac arm64 通过 246 项。两端各通过前端 12 项、Node 85 项及 WASM 复测 21 项。21 份工程共 37 个画板、15 项同稿 SVG 对照均通过。语言识别与 PDF 字体校验见[功能清单](FEATURE_MATRIX.md)。
+
+[工作流](.github/workflows/desktop.yml)只给临时 Windows 运行机准备系统组件。首次检查发现该镜像缺少中文 OCR，预装 Xpdf 也不支持测试使用的 Poppler 参数。现为 Server 2025 build 26100 取用微软官方介质中的中文 Basic 和 OCR 组件，按固定字节范围和 SHA-256 校验，使用本地源安装。更换系统构建号或介质时重新核对文件名、位置、长度及摘要。Windows 本机开发按上面的环境说明准备依赖。
 
 ## 已验证的行为和限制
 
