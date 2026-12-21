@@ -9,8 +9,10 @@
 | 外部 Agent 面板在关闭桥接时复制中英绘图指引和合成问法。CLI help 与 MCP initialize 说明相同，保留 13 项工具 | 前端和包内声明通过 | 待验 | [桌面](apps/desktop/tests/desktop.test.mjs) · [语言](apps/cli/tests/languages.rs) · [包内命令](Scripts/verify-packaged-cli.py) |
 | 合成图的 25 格中第 14–25 项共享，接入全局和局部两路并在拼接处汇合 | 实窗 MCP 建图、预览及保存通过 | 待验 | [请求](resources/examples/structure.json) · [agent](Tests/agent-client.cjs) |
 | 选中独立图例移到右上角，其他内容与层序完全相同，撤销一次还原 | 实窗直改及文档审批测试通过 | 待验 | [合成工程](resources/examples/structure.scidraw) · [逐字段核对](crates/document/tests/legacy_projects.rs) |
+| 在图稿恢复后检查最新正式版，仅匹配系统、架构和更高版本。断网静默，正在输入或有对话框时推迟提醒 | 真实查询、合成附件和前端测试通过 | 待验 | [版本与附件](apps/desktop/src-tauri/src/updates.rs) · [前端](apps/desktop/tests/desktop.test.mjs) |
+| 跳过至更高版本或仅今天暂停，手动检查仍可下载。关闭只影响本次启动 | 本机偏好、跨日判断和中英实窗通过，模拟下载 | 待验 | [settings](Tests/tauri-settings.js) · [安装步骤](docs/updates.md) |
 
-Mac 和 Windows 复现步骤见[接入示例](docs/bridge.md)。以上为脚本测试，独立模型的问答、读者判断和内置图例另验。
+Mac 和 Windows 复现步骤见[接入示例](docs/bridge.md)。独立模型的问答、读者判断和内置图例另验。更新实窗用隔离偏好和模拟版本 99.0.0。浏览器下载、真实安装和安装后重启须用新的双端正式包另验。
 
 ## v1.6 功能基线
 

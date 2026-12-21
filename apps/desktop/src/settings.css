@@ -136,6 +136,7 @@
   min-height: 54px;
 }
 .pref-row + .pref-row { border-top: 1px solid var(--line); }
+.prefs [data-pref="updates"] { flex: none; white-space: nowrap; padding-inline: 12px; }
 .pref-copy { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .prefs strong { font-weight: 520; line-height: 1.35; }
 .pref-copy span, .pref-note, .pref-auto {

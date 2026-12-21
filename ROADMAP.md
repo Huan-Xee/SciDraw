@@ -16,7 +16,7 @@
 
 ## 启动更新提醒
 
-每次打开时检查最新正式版。用户可跳过此版本、今日不再提醒，或更新到最新版。Mac 和 Windows 共用判断规则，分端选择安装文件。检查失败时仍能离线绘图。
+已接入[更新提醒](docs/updates.md)。启动后检查最新正式版。用户可跳过此版本、今日不再提醒，或用浏览器下载本机对应的正式包，退出后手动安装。「设置 → 通用 → 检查更新」可以查看跳过的版本。检查失败时仍能离线绘图。Mac 已验真实查询与模拟弹窗，待 Windows 实窗和升级复验。
 
 ## 迭代顺序
 
@@ -28,3 +28,5 @@
 ## English summary
 
 Version 1.7 is in development. Use the existing CLI and MCP tools to ask one useful question when the purpose is unclear, show a structural sketch immediately when it is clear, and move only the requested legend during a local edit. Verify permissions, undo and saved output on both platforms. New copy targets Simplified Chinese and English. Preserve older translations and user-authored text.
+
+[Update reminders](docs/updates.md#check-for-updates) offer a matching stable download on launch, a per-version skip and a pause until the next local day. The browser downloads the file. The user completes installation.

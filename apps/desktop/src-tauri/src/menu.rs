@@ -60,6 +60,9 @@ pub struct Prefs {
     pub compact: bool,
     pub grid: Grid,
     pub shapes: Shapes,
+    // Written independently so changing a toolbar preference cannot reset a skip.
+    #[serde(skip)]
+    pub updates: crate::updates::Reminders,
     #[serde(skip)]
     test: bool,
 }
@@ -101,6 +104,7 @@ impl Prefs {
             },
             automatic_language: !test && specified.is_none(),
             editor: EditorDefaults::load(&p["editor"]),
+            updates: crate::updates::Reminders::load(&p["updates"]),
             compact: !test
                 && (std::env::args_os().any(|arg| arg == "--compact") || p["compact"] == true),
             smart: p["smart"].as_bool().unwrap_or(true),

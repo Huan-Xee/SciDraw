@@ -14,6 +14,7 @@ mod preferences;
 #[cfg(debug_assertions)]
 mod qa;
 mod stencils;
+mod updates;
 mod versions;
 mod vision;
 mod workspace;
@@ -177,6 +178,7 @@ fn start() -> Res<()> {
             let compact = prefs.compact;
             let theme = prefs.editor.theme;
             handle.set_theme(theme.native());
+            app.manage(updates::Updates::new(testing, prefs.updates.clone()));
             let host = Desktop::new(work, prefs, checks, testing);
             app.manage(Mutex::new(host));
             let mut config = app.config().app.windows[0].clone();
@@ -252,7 +254,9 @@ fn start() -> Res<()> {
             stencil_thumbnails,
             workshop,
             media,
-            draw_model
+            draw_model,
+            updates::check_update,
+            updates::update_choice
         ])
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();

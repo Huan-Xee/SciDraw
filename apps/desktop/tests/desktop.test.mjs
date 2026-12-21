@@ -63,6 +63,7 @@ function createEditor(t, html) {
   };
   window.HTMLDialogElement.prototype.close = function () {
     this.open = false;
+    this.dispatchEvent(new window.Event('close'));
   };
   const snapshot = () => ({
     doc: {
@@ -120,9 +121,22 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
   }
   const commands = [];
   const guides = [];
+  const updateChecks = [];
+  const updateChoices = [];
   const send = (kind, data) => emit('scidraw:event', { kind, data });
   mockIPC(
-    async (cmd, { message }) => {
+    async (cmd, args) => {
+      if (cmd === 'check_update') {
+        updateChecks.push(args);
+        if (updateChecks.length === 1) throw new Error('offline');
+        return '1.10.0';
+      }
+      if (cmd === 'update_choice') {
+        updateChoices.push(args);
+        if (updateChoices.length === 1) throw new Error('preferences unavailable');
+        return;
+      }
+      const { message } = args;
       assert.equal(cmd, 'dispatch');
       commands.push(message.action);
       switch (message.action) {
@@ -261,6 +275,43 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
   await send('exported', '图2.pdf');
   assert.equal(q('#dialog').open, false);
   assert.equal(q('#toast').textContent, '已导出 图2.pdf');
+
+  // An offline launch must stay silent. A later offer waits for active edits
+  // and for existing dialogs. A failed write leaves the choice available.
+  const beforeUpdate = JSON.stringify(window.snapshot);
+  await send('checkUpdate', null);
+  await until(() => updateChecks.length === 1);
+  await delay(20);
+  assert.equal(q('#toast').textContent, '已导出 图2.pdf');
+  assert.equal(q('#update-dialog'), null);
+  q('#query').focus();
+  await send('checkUpdate', null);
+  await until(() => q('#update-dialog'));
+  assert.equal(document.activeElement, q('#query'));
+  assert.equal(q('#update-dialog').open, false);
+  q('#dialog').showModal();
+  q('#query').blur();
+  await delay(450);
+  assert.equal(q('#update-dialog').open, false);
+  q('#dialog').close();
+  await until(() => q('#update-dialog[open]'));
+  assert.match(q('#update-title').textContent, /1\.10\.0/);
+  click('[data-update=skip]');
+  await until(() => q('#update-dialog [role=alert]'));
+  assert.equal(q('#update-dialog').open, true);
+  click('[data-update=skip]');
+  await until(() => !q('#update-dialog'));
+  assert.equal(updateChecks.length, 2);
+  assert.equal(updateChoices.length, 2);
+  for (const args of updateChecks) {
+    assert.equal(args.manual, false);
+    assert.match(args.today, /^\d{4}-\d\d-\d\d$/);
+  }
+  for (const args of updateChoices) {
+    assert.equal(args.version, '1.10.0');
+    assert.equal(args.choice, 'skip');
+  }
+  assert.equal(JSON.stringify(window.snapshot), beforeUpdate);
 
   // Plugin authors can use arbitrary category labels, including Object keys.
   const catalog = snapshot().catalog;

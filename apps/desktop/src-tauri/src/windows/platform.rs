@@ -115,7 +115,9 @@ fn preferences(dir: &Path, patch: Option<Value>) -> Res<Value> {
         (json!({}), None)
     };
     if let Some(update) = patch {
-        for key in ["editor", "language", "smart", "grid", "shapes", "compact"] {
+        for key in [
+            "editor", "language", "smart", "grid", "shapes", "compact", "updates",
+        ] {
             if let Some(value) = update.get(key) {
                 prefs[key] = value.clone();
             }
@@ -442,10 +444,12 @@ mod tests {
             &root,
             Some(json!({"language":"ja","permissions":{"save":true}})),
         )?;
+        let reminders = json!({"skip":"1.9.0","today":"2026-12-21"});
+        preferences(&root, Some(json!({"updates":reminders})))?;
         preferences(&root, Some(json!({"grid":{"step":2.5},"compact":true})))?;
         assert_eq!(
             preferences(&root, None)?,
-            json!({"language":"ja","grid":{"step":2.5},"compact":true})
+            json!({"language":"ja","grid":{"step":2.5},"compact":true,"updates":reminders})
         );
         std::fs::remove_file(root.join("Preferences.json")).unwrap();
         std::fs::remove_dir(root).unwrap();

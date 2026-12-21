@@ -22,6 +22,8 @@ SciDraw helps you turn a method, a table or a micrograph into an editable figure
 
 **Windows 11 x64** · [Build the unsigned test package from main](#build-from-source). The v1.6.0 release includes the Mac app and examples.
 
+**1.7 development builds** · [Sketch the structure in your existing AI chat](docs/bridge.md#sketch-in-the-current-chat) and [check for desktop updates](docs/updates.md#check-for-updates). Install the first version with update reminders manually.
+
 ![SciDraw in English with a 25-cell sampling band selected and the component settings open.](docs/verification/build20/en.png)
 
 ## What’s new in 1.6

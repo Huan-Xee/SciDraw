@@ -20,7 +20,8 @@ use serde_json::{json, Value};
 const INVALID: &str = "平台服务输入无效。";
 const EDITOR: &str = "local.scidraw.editor";
 const APP: &str = "SciDraw";
-const PREFERENCES: [(&str, &str); 6] = [
+const PREFERENCES: [(&str, &str); 7] = [
+    ("updates", "UpdateReminders"),
     ("editor", "EditorDefaults"),
     ("language", "InterfaceLanguage"),
     ("compact", "CompactWindow"),
@@ -297,10 +298,13 @@ mod tests {
             preferences(&old, legacy::NAME, Some(&prefs)).unwrap();
             assert_eq!(import_preferences(&defaults, &previous).unwrap(), prefs);
             assert_eq!(preferences(&defaults, APP, None).unwrap(), prefs);
+            let reminders = json!({"skip":"1.9.0","today":"2026-12-21"});
+            preferences(&defaults, APP, Some(&json!({"updates":reminders}))).unwrap();
             preferences(&defaults, APP, Some(&json!({"smart":true}))).unwrap();
             defaults.removeObjectForKey(&NSString::from_str("SciDraw.GridPreferences"));
             let read = import_preferences(&defaults, &previous).unwrap();
             assert_eq!(read["smart"], true);
+            assert_eq!(read["updates"], reminders);
             assert_eq!(read["language"], "fr");
             assert_eq!(read["grid"], prefs["grid"]);
             assert_eq!(read["shapes"], prefs["shapes"]);

@@ -36,14 +36,17 @@ $proofs = Join-Path target ("print-" + [guid]::NewGuid())
 cargo run --locked --release -p scidraw-document --example fixed_exports -- $proofs
 python Scripts/check-windows-exports.py --fixed $proofs --match-ui $qa.FullName
 pwsh -NoProfile -File Scripts/build-windows.ps1 -Package
-$zip = Get-ChildItem dist/SciDraw-Windows-*.zip | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$zip = Get-ChildItem 'dist/SciDraw-Windows-*/SciDraw-*-Windows-*.zip' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName -Example design
+pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName -Example structure
 $folder = Join-Path $zip.DirectoryName $zip.BaseName
 python Scripts/verify-packaged-cli.py (Join-Path $folder 'bin/scidraw.exe')
 ```
 
 只在本地测试自己刚构建的可信 ZIP。包内清单核对文件完整性，不提供签名认证。调试阶段可用 `-NoGui` 仅跑控制台，或在已有调试构建上用 `-GuiOnly` 重跑实窗，选配 `-Scenario workspace` 复测一项。GUI 日志在 `target/windows-qa`，每次用独立目录。实窗调试入口不编入 Release。运行便携包不需要 Node 服务，参阅[试用说明](docs/windows/START.zh-CN.md)。
+
+从 1.7 起，提交号和时间戳保留在构建目录名中，发布附件使用 `SciDraw-<版本>-Windows-x64.zip` 等固定命名。保持 ZIP 完整并保留架构名，参阅[启动更新提醒](docs/updates.md)。
 
 ## 功能对照
 

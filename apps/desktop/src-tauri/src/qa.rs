@@ -93,7 +93,7 @@ pub fn languages() -> bool {
 fn design() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-design")
 }
-fn settings() -> bool {
+pub fn settings() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-settings")
 }
 fn agent() -> bool {
@@ -263,6 +263,8 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
         | "capture-designmenu"
         | "capture-sampler"
         | "capture-settings"
+        | "capture-settings-update"
+        | "capture-settings-update-en"
         | "capture-settings-dark"
         | "capture-settings-canvas"
         | "capture-settings-export"

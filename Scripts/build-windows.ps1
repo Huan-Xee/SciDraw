@@ -33,7 +33,10 @@ try {
     if ($LASTEXITCODE) { throw 'Cannot identify Git revision.' }
     if (git status --porcelain --untracked-files=no) { $rev += '-modified' }
     $stamp = Get-Date -Format yyyyMMdd-HHmmss
-    $dest = Join-Path $SciDrawRoot "dist\SciDraw-Windows-$arch-$rev-$stamp"
+    $version = (Get-Content -Raw -LiteralPath apps/desktop/package.json | ConvertFrom-Json).version
+    # Keep local builds separate while publishing a predictable, versioned asset name.
+    $staging = Join-Path $SciDrawRoot "dist\SciDraw-Windows-$arch-$rev-$stamp"
+    $dest = Join-Path $staging "SciDraw-$version-Windows-$arch"
     if ((Test-Path -LiteralPath $dest) -or (Test-Path -LiteralPath "$dest.zip")) {
         throw 'A package with this timestamp already exists.'
     }
@@ -54,7 +57,7 @@ try {
     Copy-Item -LiteralPath 'docs/verification/windows/design.scidraw' -Destination (Join-Path $dest 'examples')
     $manifest = [ordered]@{
         product='SciDraw'
-        version=(Get-Content -Raw -LiteralPath apps/desktop/package.json | ConvertFrom-Json).version
+        version=$version
         revision=$rev
         target=$hostTriple
         builtAt=(Get-Date).ToUniversalTime().ToString('o')

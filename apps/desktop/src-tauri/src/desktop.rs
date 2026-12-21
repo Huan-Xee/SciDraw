@@ -111,6 +111,7 @@ impl Desktop {
     }
     fn ready(&mut self, app: &AppHandle) -> Res<()> {
         let lang = self.prefs.language;
+        let first_launch = !self.ready;
         if !self.ready {
             let (draft, problem) = self.work.startup_draft()?;
             if let Some(msg) = problem {
@@ -156,6 +157,11 @@ impl Desktop {
             if !self.work.dirty || is_pack(&path) {
                 self.open(app, &path)?
             }
+        }
+        // Recovery and any document supplied at launch take precedence. Do not
+        // check again after a webview reload, document switch or language change.
+        if first_launch {
+            emit(app, "checkUpdate", Value::Null);
         }
         #[cfg(debug_assertions)]
         if self.testing {

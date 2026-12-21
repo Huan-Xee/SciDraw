@@ -76,6 +76,7 @@ type EventData = Record<SnapshotEvent, EditorSnapshot> & {
   accessDelta: SelectionDelta;
   gridSetting: GridPreferences;
   appSettings: AppPreferences;
+  checkUpdate: null;
   snapSetting: boolean;
   languageSetting: string;
   shapePrefs: ShapePreferences;

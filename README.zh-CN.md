@@ -23,6 +23,8 @@ SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合
 
 **Windows 11 x64**　从[主线源码构建](#从源码运行)未签名测试包。v1.6.0 发布页提供 Mac 应用和示例。
 
+**1.7 开发版**　[在原来的 AI 对话中先看结构草图](docs/bridge.md#先在对话里试画) · [启动时提醒软件更新](docs/updates.md)。使用 1.6 或更早版本时，需要手动安装一次含提醒功能的版本。
+
 **Mac 安装**　需要搭载 Apple 芯片、运行 macOS 13 或更高版本的 Mac。打开 DMG，将 `SciDraw.app` 拖到「应用程序」，再推出镜像。应用采用本机临时签名，未经 Apple 公证，macOS 可能阻止启动。[下载校验文件](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg.sha256) · [单独下载示例工程和表格](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-Examples.zip)
 
 ![SciDraw 简体中文工作台，选中 25 格采样带后可在右侧修改高亮格数。](docs/verification/build20/zh-CN.png)

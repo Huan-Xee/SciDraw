@@ -81,8 +81,29 @@
   const canvas = q('#canvas');
   const before = JSON.stringify(prefs());
   check(!window.snapshot.enabled && prefs().theme==='system' && prefs().startup==='sample', 'default settings');
+  const popup=()=>q('#update-dialog[open]');
+  async function chooseUpdate(name) {
+    await until(popup,'update offer');
+    check(popup().textContent.includes('99.0.0') && popup().textContent.includes(prefs().version),'release versions');
+    const actions=popup().querySelectorAll('[data-update]');
+    check(actions.length===3 && Array.from(actions).every(button=>button.scrollWidth<=button.clientWidth+1),'update actions');
+    popup().querySelector('[data-update="'+name+'"]').click();
+    await until(()=>!popup(),'save update preference');
+  }
+  await until(popup,'launch update');
+  await capture('-update');
+  await chooseUpdate('skip');
+  window.receive('checkUpdate',null);
+  await wait(150);
+  check(!popup(),'skipped version came back');
   signal('settings-menu','settings');
   await until(root, 'native menu');
+  item('updates').click();
+  await chooseUpdate('today');
+  item('updates').click();
+  await chooseUpdate('install');
+  await until(()=>q('#problem').textContent.includes('浏览器'),'download handoff');
+  check(JSON.stringify(window.snapshot.doc)===original && !window.snapshot.enabled,'update changed workspace');
   layout('zh-CN','general');
   await capture('');
   q('[name=pref-theme][value=dark]').click();
@@ -175,6 +196,14 @@
     set(item('language'),code);
     await until(()=>document.documentElement.lang===code && item('language').value===code && q('#ui-language').value===code, 'language '+code);
     signal('language-check',code);
+    if (code === 'en') {
+      item('updates').click();
+      await until(popup,'English update offer');
+      check(!/\p{Script=Han}/u.test(popup().textContent),'English update copy');
+      await capture('-update-en');
+      popup().querySelector('[aria-label="Close"]').click();
+      await until(()=>!popup(),'dismiss update');
+    }
     for (const page of ['general','canvas','export','ai']) {
       await tab(page);
       layout(code,page);

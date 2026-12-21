@@ -530,3 +530,33 @@ html:not(:lang(zh)) .catalog-links .packlink {
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
+
+#update-dialog {
+  width: min(460px, 94vw);
+  padding: 22px 24px 24px;
+}
+#update-dialog .update-product {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 650;
+}
+#update-dialog h2 {
+  font-size: 21px;
+  margin: 10px 0 5px;
+}
+#update-dialog p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--soft);
+}
+#update-dialog #update-detail {
+  background: var(--muted);
+  color: var(--fg);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-top: 16px;
+}
+#update-dialog p[role=alert] { color: #c54c40; margin-top: 10px; }
+#update-dialog .foot { flex-wrap: wrap; }
+#update-dialog .foot button { padding-inline: 12px; }
+#update-dialog .foot button:first-child { margin-right: auto; color: var(--soft); }

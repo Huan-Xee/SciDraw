@@ -2,6 +2,7 @@ import { keyLabel, languages, locale, tr } from './i18n.ts';
 import { titleWithKey } from './shortcuts';
 import { gridSteps } from './preferences';
 import { useWorkbench, type View } from './store';
+import { UpdateDialog } from './Updates';
 
 function Glyph({ name, size = 17 }: { name: string; size?: number }) {
   const path = useWorkbench((s) => s.icons[name]);
@@ -467,6 +468,7 @@ export function Workbench() {
       <FileMenu />
       <GridPreferences />
       <dialog id="dialog" />
+      {view && <UpdateDialog />}
       <div id="toast" role="status" hidden />
       {!view && <Startup />}
     </>

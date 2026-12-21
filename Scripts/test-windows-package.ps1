@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Archive,
-    [ValidateSet('science','design')][string]$Example = 'science'
+    [ValidateSet('science','design','structure')][string]$Example = 'science'
 )
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or $PSVersionTable.PSVersion.Major -lt 7) { throw 'Use PowerShell 7 on Windows.' }
@@ -37,8 +37,9 @@ try {
     $reader = [IO.StreamReader]::new($project.GetEntry('document.json').Open())
     try { $doc = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
 } finally { $project.Dispose() }
-$expected = if ($Example -eq 'science') { 4 } else { 2 }
-if (-not $doc.title -or $doc.pages.Count -ne $expected) { throw "Expected $expected boards in $Example." }
+$expected = switch ($Example) { 'science' { 4 } 'design' { 2 } 'structure' { 1 } }
+$pageCount = if ($doc.pages) { $doc.pages.Count } else { $doc.boards.Count }
+if (-not $doc.title -or $pageCount -ne $expected) { throw "Expected $expected boards in $Example." }
 if ($Example -eq 'design' -and ($doc.nodes[0].rotationDeg -ne 30 -or
         -not $doc.nodes[0].flipX -or $doc.nodes[1].overrides.gradient.angle -ne 60)) {
     throw 'Expected the 1.6 transform and gradient example.'

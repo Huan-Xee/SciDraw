@@ -11,6 +11,7 @@ Mac 和 Windows 共用 `main`。WKWebView 与 WebView2 加载同一前端，文�
 | 刚改了什么 | 优先运行 |
 | --- | --- |
 | 版本号或平台包配置 | `python3 Scripts/check-versions.py`（Windows 用 `python`） |
+| [更新提醒](../../docs/updates.md) | `cargo test --locked -p scidraw-desktop updates::tests` 和 `npm --prefix apps/desktop test`。实窗用 `--qa-settings`，模拟 99.0.0，隔离偏好，不打开浏览器 |
 | 固定工程、互读和 SVG 兼容 | `cargo test --locked -p scidraw-document --test legacy_projects` |
 | TypeScript 类型或组件接口 | `npm --prefix apps/desktop run typecheck` |
 | 快捷键 | `node --experimental-strip-types --test apps/desktop/tests/shortcuts.test.mjs` |
@@ -46,7 +47,7 @@ Mac 在仓库根目录执行 `./Scripts/test.sh --no-gui` 可复跑 GitHub 的�
 | --- | --- | --- |
 | 1–3 | `--qa-ui`、`--qa-handoff`、`--qa-workspace` | 工作台、CLI/MCP 接力、多画板与排版 |
 | 4 | `--qa-languages` | [语言切换](../../Tests/tauri-languages.js)的菜单、搜索、窗口布局、标注和识图。v1.6 脚本覆盖七种语言 |
-| 5 | `--qa-settings` | [设置页](../../Tests/tauri-settings.js)的系统菜单、输入校验、恢复默认值及撤销历史 |
+| 5 | `--qa-settings` | [设置页](../../Tests/tauri-settings.js)的启动更新、手动检查、系统菜单、输入校验、恢复默认值及撤销历史 |
 | 6 | `--qa-design` | [绘制与编辑](../../Tests/tauri-design.js)的单击放置、双击插入、拖绘与取消、撤销重做、变形、顶点、外观、取色、图层与改键 |
 | 7 | `--qa-agent` | [外部进程](../../Tests/agent-client.cjs)与[实窗操作](../../Tests/tauri-agent.js)核对全部 13 个工具 |
 | 8 | `--qa-publish` | [论文导出与 draw.io 交换](../../Tests/tauri-publication.js) |

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { ShortcutSettings } from './shortcut-settings';
+import { CheckUpdatesButton } from '../Updates';
 import { languages, locale, tr } from '../i18n.ts';
 import { gridSteps, type AppPreferences } from '../preferences';
 import { dlg, iconPaths } from './elements';
@@ -147,6 +148,9 @@ function General({ prefs }: { prefs: AppPreferences }) {
       </div>
     </div>
     <Group>
+      <Row label={tr('软件更新')} note={tr('启动时向 GitHub 检查新版本。手动检查可查看已跳过的版本。')}>
+        <CheckUpdatesButton />
+      </Row>
       <Row label={tr('界面语言')} note={tr('切换语言会保留图稿中的原文。')}>
         <select data-pref="language" aria-label={tr('界面语言')}
           value={prefs.automaticLanguage ? 'system' : locale()}

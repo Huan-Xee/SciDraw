@@ -4,11 +4,12 @@
 
 ## 当前进度
 
-- **开发版 1.7.0 · 构建 22**　从 [main 分支的 6ef98d3](https://github.com/Huan-Xee/SciDraw/commit/6ef98d39f0c87248c941c290a0dc86c8acc1c947) 开始，在短期分支 `feature/v1.7-drawing-guide` 开发。两个平台共用版本、工程与用例。旧 `windows-dev@1884113` 保留移植历史。
+- **开发版 1.7.0 · 构建 22**　从 [main 分支的 6ef98d3](https://github.com/Huan-Xee/SciDraw/commit/6ef98d39f0c87248c941c290a0dc86c8acc1c947) 开始。`feature/v1.7-updates` 接续绘图指引提交 `4267de4`，两个平台在同一分支上验证。旧 `windows-dev@1884113` 保留移植历史。
 - **已发布版本**　[v1.6.0 构建 21](https://github.com/Huan-Xee/SciDraw/releases/tag/v1.6.0) 指向 `1a7c6bb`，提供 Apple Silicon Mac 应用和示例。Windows 11 x64 已有[本地便携包验收](WINDOWS_PORTING.md#最新验收)，可从主线构建，尚无对应正式下载。
-- **实窗**　2026-12-21，Windows 11 x64 GNU 与 Apple Silicon Mac 各完成十轮实窗，记录见 [Windows 验收与 Mac 合并复测](WINDOWS_PORTING.md#最新验收)。Mac 新增合成设计样例后，调试及 Release 各 246 项、十轮实窗通过。
+- **1.6 实窗**　2026-12-21，Windows 11 x64 GNU 与 Apple Silicon Mac 各完成十轮实窗，记录见 [Windows 验收与 Mac 合并复测](WINDOWS_PORTING.md#最新验收)。Mac 新增合成设计样例后，调试及 Release 各 246 项、十轮实窗通过。
 - **合并基线**　[主线 6ef98d3 双端通过](https://github.com/Huan-Xee/SciDraw/actions/runs/50810859069)。这些结果仅覆盖 1.6 的 Mac arm64 和 Windows Server 2025 x64 MSVC。
-- **首轮试用**　外部 Agent 面板可复制中英指引与两种合成请求。CLI 帮助和 MCP 初始化返回同一指引，仍有 13 个工具。Mac 已用隔离实窗完成合成图的 MCP 建图、独立图例移动、撤销与保存。旧稿、审批和层序检查通过。外部模型行为、独立读者与 Windows 仍待验。详见[分端记录](FEATURE_MATRIX.md)。新增需求为启动检查正式版更新。
+- **绘图试用**　外部 Agent 面板可复制[中英指引与两种合成请求](docs/bridge.md)。CLI 帮助和 MCP 初始化返回同一指引，仍有 13 个工具。Mac 已用隔离实窗完成合成图的 MCP 建图、独立图例移动、撤销与保存。旧稿、审批和层序检查通过。外部模型行为、独立读者与 Windows 实窗仍待验。
+- **更新提醒**　启动检查适合本机的 GitHub 正式版，支持跳过此版本、今日不再提醒、浏览器下载和手动检查。[安装步骤](docs/updates.md)需用户完成。Mac 实窗用模拟发布验过三种选择和关闭，单独联网确认 v1.6.0 的 Mac 附件。尚无更新的双端正式包可做真实升级。Windows 接续时复测 `settings`、`agent` 和便携包，详见[分端记录](FEATURE_MATRIX.md)。
 
 ## 换电脑时
 

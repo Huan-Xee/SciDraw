@@ -822,6 +822,7 @@ function refreshLanguage() {
 }
 
 function command(k: string, el?: HTMLElement) {
+  if (document.querySelector('#update-dialog[open]')) return;
   quick.hide();
   quick.refresh();
   if (!['snap', 'gridSnap', 'plus', 'minus', 'fit'].includes(k)) sketch.stop();
@@ -1219,6 +1220,7 @@ document.addEventListener('click', (e) => {
   if (v.action) command(v.action, el);
 });
 document.addEventListener('keydown', (e) => {
+  if (document.querySelector('#update-dialog[open]')) return;
   if (e.isComposing || e.keyCode === 229) return;
   const t = e.target;
   if (!(t instanceof Element)) return;

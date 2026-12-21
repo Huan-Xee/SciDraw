@@ -3,12 +3,16 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { loadCanvas, type EditorEvent } from './editor';
 import { project, refreshAlignment, useWorkbench, zoom } from './store';
+import { checkUpdates } from './Updates';
 
 const describe = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 function receive(event: EditorEvent) {
   const surface = window.scidrawCanvas;
   switch (event.kind) {
+    case 'checkUpdate':
+      void checkUpdates(false);
+      break;
     case 'selectionDelta':
     case 'accessDelta': {
       const old = window.snapshot;
