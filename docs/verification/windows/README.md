@@ -11,6 +11,10 @@
 | [science.scidraw](science.scidraw) | 8 / 1，3 / 2，1 / 0，1 / 0 | 识图、数据图表、合成照片、标定和局部放大 |
 | [design.scidraw](design.scidraw) | 8 / 1，3 / 0 | 仅用 1.6 或以上版本。矢量点编辑、30° 旋转、水平翻转、10° 倾斜、60° 渐变、84% 不透明度、阴影和取色 |
 
+### 主线新增的 Mac 样例
+
+[Mac design](../macos/design.scidraw) 取自合并复测的隔离实窗，仅含合成内容。它与 Windows design 各自保留两页和独立取色结果。[Mac science](../../../resources/examples/science.scidraw) 复用现有示例。从 `e64e400` 起，主线共验 21 份工程、37 个画板和 15 个固定 SVG。下文的 20 份工程和 13 项 SVG 对照是新增用例前的移植记录。
+
 ## Mac 接手时
 
 两端使用同一份主线源码。需要与本地开发隔离时，在 Mac 原仓库核对远端，按以下命令在新路径检出主线，原工作区仍保留在原分支。使用未占用的目录名，再运行检查和正常的 Mac 构建入口。
@@ -29,7 +33,7 @@ cat AGENTS.md PROJECT_CONTEXT.md WINDOWS_PORTING.md
 
 ```sh
 cargo test --locked -p scidraw-document --test legacy_projects
-python3 packages/contracts/verify_storage.py docs/verification/windows/*.scidraw
+python3 packages/contracts/verify_storage.py docs/verification/macos/*.scidraw docs/verification/windows/*.scidraw
 SCIDRAW_PRODUCT_DIR="$PWD/dist" Scripts/build.sh
 ```
 

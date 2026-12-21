@@ -110,7 +110,9 @@ SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合
 
 ## 从源码运行
 
-Mac 与 Windows 使用同一个 `main`。Windows 用户请按 [Windows 路线](WINDOWS_PORTING.md) 准备开发环境，在 PowerShell 7 执行 `./Scripts/build-windows.ps1 -Package` 生成本机测试包。查看 [试用说明](docs/windows/START.zh-CN.md) 和 [项目现场](PROJECT_CONTEXT.md) 了解已测功能和待跨机确认项。
+[双端交接](PROJECT_CONTEXT.md) · [功能清单](FEATURE_MATRIX.md) · [开发计划](ROADMAP.md) · [GitHub 双端检查](https://github.com/Huan-Xee/SciDraw/actions/workflows/desktop.yml)
+
+Mac 与 Windows 使用同一个 `main`。Windows 用户请按 [Windows 路线](WINDOWS_PORTING.md) 准备开发环境，在 PowerShell 7 执行 `./Scripts/build-windows.ps1 -Package` 生成本机测试包。操作和快捷键见[试用说明](docs/windows/START.zh-CN.md)。
 
 在 Apple Silicon Mac 上准备 Xcode 与 macOS SDK、稳定版 Rust 和 rustup、Node.js 22.13+ 及 npm。首次构建需要联网获取依赖。
 

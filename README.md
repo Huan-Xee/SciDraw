@@ -76,9 +76,11 @@ For structural changes, select the affected nodes and connections and grant **Pa
 
 ## Build from source
 
+[Project handoff](PROJECT_CONTEXT.md) · [Platform feature matrix](FEATURE_MATRIX.md) · [Roadmap](ROADMAP.md) · [macOS and Windows checks](https://github.com/Huan-Xee/SciDraw/actions/workflows/desktop.yml)
+
 Both platforms use `main`. For a quick local preview and focused tests, see the [desktop development guide](apps/desktop/README.md). From v1.7 onward, new features target Simplified Chinese and English. Existing projects retain their original text.
 
-**Windows 11 x64** · Follow the [Windows setup and test plan](WINDOWS_PORTING.md). From PowerShell 7, run `./Scripts/build-windows.ps1 -Package` to create a local test ZIP. See the [project handoff](PROJECT_CONTEXT.md) for verified features and remaining hardware checks.
+**Windows 11 x64** · Follow the [Windows setup and test plan](WINDOWS_PORTING.md). From PowerShell 7, run `./Scripts/build-windows.ps1 -Package` to create a local test ZIP. Run `./Scripts/test-windows.ps1 -NoGui` for the same checks as CI.
 
 **macOS** · Use an Apple Silicon Mac with Xcode and the macOS SDK, stable Rust via rustup, Node.js 22.13 or newer and npm. The first build downloads dependencies.
 
@@ -90,7 +92,7 @@ rustup target add wasm32-unknown-unknown
 open dist/SciDraw.app
 ~~~
 
-Run `./Scripts/test.sh` in a macOS desktop session with Python 3, rustfmt and Clippy. The build uses a local ad hoc signature. Run `./Scripts/package-macos.sh` to make a disk image and a separate examples ZIP. Packaging requires Python 3, pip and `rsvg-convert` from librsvg.
+Run `./Scripts/test.sh --no-gui` for the automated checks or `./Scripts/test.sh` in a macOS desktop session with Python 3, rustfmt and Clippy. The build uses a local ad hoc signature. Run `./Scripts/package-macos.sh` to make a disk image and a separate examples ZIP. Packaging requires Python 3, pip and `rsvg-convert` from librsvg.
 
 [Developer notes](apps/desktop/README.md) · [Architecture](docs/decisions.md) · [Project format](docs/storage.md) · [Export and preflight](docs/render.md) · [Compatibility](docs/migration.md) · [Original specification](科研绘图软件开发说明书.md)
 

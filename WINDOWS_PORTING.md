@@ -16,7 +16,7 @@ git status -sb
 ### 从源码构建
 
 - 实测 Windows 11 x64、PowerShell 7、Git、WebView2、Node.js 24 和 npm、rustup 的 stable-x86_64-pc-windows-gnu、MinGW-w64 的 dlltool 和 windres、LLVM 的 clang 和 ld.lld。Node 最低 22.13。MSVC + Windows SDK 的构建路径尚待实测。GNU 工具需要纯英文无空格开发路径或可用的 8.3 短路径。用 `rustc -vV` 确认 host。安装多个工具链时只在当前进程设置 `$env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'`。
-- 测试另需 rustfmt、Clippy、Python 3 和简体中文、英语的系统 OCR 包。独立 Python 环境中安装 jsonschema 执行契约检查，PyMuPDF 1.26.5 和 Pillow 11.3.0 复核输出。可选的 Poppler 工具 pdftotext 和 pdffonts 提供 PDF 校验。WebView2 实窗、CLI 和命名管道集成测试使用正常登录的交互式用户。
+- 测试另需 rustfmt、Clippy、Python 3 和简体中文、英语的系统 OCR 包。独立 Python 环境中安装 jsonschema 执行契约检查，PyMuPDF 1.26.5 和 Pillow 11.3.0 复核输出。本地额外的 PDF 校验使用 Poppler 的 `pdftotext` 和 `pdffonts`。用 `Get-Command pdftotext,pdffonts` 和 `pdftotext -v` 核对来源。若 PATH 中先找到 Xpdf 的同名命令，需把 Poppler 的 bin 目录放在当前进程 PATH 前面。WebView2 实窗、CLI 和命名管道集成测试使用正常登录的交互式用户。
 - 首次联网安装依赖。脚本在缺少 Vite 时按锁文件执行 npm ci。锁文件更新后在干净工作区重新运行 npm ci。已缓存依赖可传 `-Offline`。`-LocalTools` 仅供已在 target/win-tools 准备隔离工具链的开发机，普通克隆不需要。不要提交工具链、个人配置或代理设置。
 
 ```powershell
@@ -47,16 +47,7 @@ python Scripts/verify-packaged-cli.py (Join-Path $folder 'bin/scidraw.exe')
 
 ## 功能对照
 
-| 范围 | Mac 现状 | Windows 目标和验收 |
-|---|---|---|
-| 文档与存储 | v1 归档、历史和恢复，Darwin 排他重命名 | 同一编解码器，验证 Unicode 路径、新建不覆盖、冲突保护、故障恢复及多画板往返。 |
-| 桌面 | Tauri / WKWebView、AppKit、系统偏好 | WebView2、原生对话框、用户独立配置。沿用工作台，Ctrl 对应 Command，Alt 对应 Option。输入法、文本撤销与画布命令互不抢占。 |
-| 绘图 | 共享几何和 WASM、SVG 预览 | 实窗创建、选择、拖动、缩放、编辑文字、连线、吸附、撤销重做、保存重开。比较普通与高 DPI 下的毫米位置。 |
-| [1.6](docs/design-1.6.md) | 放置、比例锁、翻转与倾斜、点编辑、渐变、阴影、取色、30 项可改键命令 | 复用编辑器和源数据，在 Windows 验证变形后预检、点编辑不丢标识、样式恢复、预览取色及 Ctrl 组合。含这些新字段的工程须使用 1.6 或更高版本。 |
-| 出版 | SVG、Quartz PDF 和 PNG、Core Text | 复用校验和 SVG。PDF 检查页框、嵌字、文字和图像对象。PNG 检查透明度、300/600 ppi 和尺寸。对比实际样例与字体替代，禁止整页栅格化 PDF。 |
-| 扩展 | 模板、SVG/draw.io、表格、照片、Vision、PDFKit | 先验证纯 Rust 逻辑，再接解码和离线 OCR。未支持格式需明确提示，不能私自上传原稿。 |
-| 外部工具 | 13 个工具，Unix socket 和进程身份验证 | 同一 contract，本机命名管道。校验用户、会话、进程、目录绑定与撤权，默认关闭。 |
-| 交付 | Scripts/build.sh 与 package-macos.sh | Windows 独立脚本与平台配置。先验证解压可运行的原型，再评估分发和签名。独立记录冷启动、内存、包体和拖动延迟。 |
+共同功能、各自实窗结果、设备差异和发布前检查集中维护在[双平台功能清单](FEATURE_MATRIX.md)。新增 Windows 原生处理时，在本文件补充环境、运行命令和特殊限制。提交和接力步骤见[项目交接](PROJECT_CONTEXT.md)。
 
 ## 目录与验证原则
 
