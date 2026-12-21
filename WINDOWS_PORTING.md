@@ -96,3 +96,11 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 2026-12-21，桥接基线 75ca092。PowerShell 7 通过 `Scripts/test-windows.ps1 -LocalTools -Offline` 完整执行，退出码 0。前端 9/9，Node 81/81，WASM 复测 21/21，Rust 216/216，忽略 0 项，九轮实窗全部通过。格式、Clippy、提示包校验、存储契约 35 接受 / 63 拒绝、协议 3 接受 / 11 拒绝通过。脚本已修复 PowerShell 消耗双横线、误认 -p 和拆分单参数的问题。
 
 首个本机测试 ZIP 为 20,055,810 字节。Release 程序使用 GUI 子系统，CLI 在 bin 下，避免文件名大小写冲突。GNU 运行时所需 WebView2Loader.dll 与锁定依赖的 x64 文件 SHA-256 相符。核对清单 15 项，解压到含中文与空格的新目录，隔离本机数据，仅保留系统 PATH。读取随附四画板 science.scidraw 至显示标题耗时 2,060 ms，主进程工作集 55.5 MiB。该单次观测不含 WebView2 子进程，也不表示首帧时间。CLI 枚举 13 项，默认桥接不可达，窗口正常退出。只生成本机未签名包，未上传发布页。
+
+### 回读与导出质量
+
+2026-12-21，从 4e85de8 继续。[五份 Windows 工程和两端复测方法](docs/verification/windows/README.md) 覆盖 12 个画板。Windows 实测 Rust 223/223、Clippy、格式、前端 9、Node 81、WASM 复测 21、存储契约 42 接受 / 63 拒绝、协议 3 接受 / 11 拒绝、九轮窗口和独立导出脚本均通过。Apple Silicon 目标的桌面、CLI、文档和渲染全目标 cargo check 通过。
+
+系统字体回退原先会把整行混排文字替换成常规中文字体。Windows 现在按文字分段和字重排版，保持公开 SVG 不变。为限制排版成本，超过 512 字节或超过 16 段交替的中英文标签使用整行中文字体。修复后实测 PNG 归一化平均误差 0.332%，不同通道占 1.65%，依然存在字体差异。
+
+`node Scripts/benchmark-canvas.cjs` 在本机测 300 图元、285 条连线，预热 5 帧后采样 60 帧。拖动完整重算中位 / P95 为 6.373 / 7.573 ms，增量为 0.832 / 1.266 ms，末帧 JSON 从 245,704 降至 1,482 字节。包含 WASM、传参与几何，不含 WebView2 布局和绘制。

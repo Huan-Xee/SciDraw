@@ -43,17 +43,86 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
         .clone()
 }
 
+fn cjk(ch: char) -> bool {
+    matches!(ch as u32, 0x2e80..=0x31ff | 0x3400..=0x9fff | 0xf900..=0xfaff |
+        0xff01..=0xff60 | 0x20000..=0x323af)
+}
+
+// usvg's fallback can replace the *whole* string, including Latin digits,
+// with the first face that covers all its characters. Use explicit runs in
+// our private layout tree. The editable SVG keeps the shared font stack.
+fn windows_label(value: &str) -> String {
+    use crate::svg::escape_label;
+    if !value.chars().any(cjk) {
+        return escape_label(value);
+    }
+    let han = |s: &str| {
+        format!(
+            r#"<tspan font-family="'Microsoft YaHei',sans-serif">{}</tspan>"#,
+            escape_label(s)
+        )
+    };
+    // Each span reshapes its entire chunk in usvg. Bound this cost for long
+    // or adversarial alternating labels and keep their text in one face.
+    if value.len() > 512 {
+        return han(value);
+    }
+    let mut runs = Vec::new();
+    let mut previous = None;
+    for (i, ch) in value.char_indices() {
+        let kind = cjk(ch);
+        if previous != Some(kind) {
+            if runs.len() == 16 {
+                return han(value);
+            }
+            runs.push((i, kind));
+            previous = Some(kind);
+        }
+    }
+    runs.push((value.len(), false));
+    let mut label = String::new();
+    for pair in runs.windows(2) {
+        let text = &value[pair[0].0..pair[1].0];
+        if pair[0].1 {
+            label.push_str(&han(text));
+        } else {
+            label.push_str(&escape_label(text));
+        }
+    }
+    label
+}
+
 pub(super) fn layout(
     width: f64,
     height: f64,
     transparent: bool,
     parts: &mut [Part],
 ) -> Result<usvg::Tree> {
-    let xml = crate::svg::encode(width, height, !transparent, parts)?;
+    let xml = crate::svg::encode(width, height, !transparent, parts, windows_label)?;
     let mut opts = usvg::Options::default();
     if parts.iter().any(|p| matches!(&p.shape, Shape::Label(_))) {
         opts.fontdb = fonts();
         opts.font_family = "Arial".into();
+        let has_yahei = opts
+            .fontdb
+            .faces()
+            .any(|f| f.post_script_name == "MicrosoftYaHei");
+        let fallback = usvg::FontResolver::default_fallback_selector();
+        opts.font_resolver.select_fallback = Box::new(move |ch, used, db| {
+            let primary = db.face(*used.first()?)?;
+            // usvg shapes the entire line once per span. Leave CJK to the
+            // explicit YaHei span instead of replacing neighboring Arial.
+            if has_yahei && cjk(ch) && primary.post_script_name.starts_with("Arial") {
+                return None;
+            }
+            let mut excluded = used.to_vec();
+            excluded.extend(
+                db.faces()
+                    .filter(|f| f.weight != primary.weight)
+                    .map(|f| f.id),
+            );
+            fallback(ch, &excluded, db).or_else(|| fallback(ch, used, db))
+        });
     }
     // This input is synthesized by the shared writer and contains only
     // internal fragments and project-owned PNG data. No resource directory.

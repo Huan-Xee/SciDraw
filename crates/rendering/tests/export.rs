@@ -79,6 +79,58 @@ fn vector_pdf_and_font_embedding() {
         }
     }
 }
+#[cfg(windows)]
+#[test]
+fn windows_mixed_labels_preserve_weight_and_latin_face() {
+    let doc = scene(json!([
+        {"kind":"text","id":"normal","x":4,"y":12,"size":4,"fill":"#253653","text":"常规 N = 25"},
+        {"kind":"text","id":"bold","x":4,"y":24,"size":4,"fill":"#253653","weight":600,"text":"加粗 A & B < 10"}
+    ]));
+    let pdf = render(&doc, "pdf", 300).unwrap();
+    let names = String::from_utf8_lossy(&pdf);
+    let names = names
+        .lines()
+        .filter(|s| s.contains("/BaseFont "))
+        .collect::<Vec<_>>();
+    for face in [
+        "MicrosoftYaHei",
+        "MicrosoftYaHei-Bold",
+        "ArialMT",
+        "Arial-BoldMT",
+    ] {
+        assert!(
+            names.iter().any(|n| n.trim().ends_with(face)),
+            "{face} missing in {names:?}"
+        );
+    }
+    if let Some(text) = poppler("pdftotext", &["-", "-"], &pdf) {
+        assert_eq!(
+            text.split_whitespace().collect::<String>(),
+            "常规N=25加粗A&B<10"
+        );
+    }
+}
+#[cfg(windows)]
+#[test]
+fn windows_scientific_runs_and_long_mixed_labels() {
+    for label in [
+        "样品 Δα 25 µm，xᵢ² ≤ 10",
+        "Fig. 01 输入 ABC 输出 200 nm",
+        "p<0.05 与 α > β & γ",
+        &"甲A".repeat(12),
+        &"样本A".repeat(86),
+    ] {
+        let doc = scene(json!([{
+            "kind":"text","id":"run","x":1,"y":10,"size":0.5,"fill":"#253653","text":label
+        }]));
+        let pdf = render(&doc, "pdf", 300).unwrap_or_else(|e| panic!("{label}: {e}"));
+        if let Some(text) = poppler("pdftotext", &["-", "-"], &pdf) {
+            let compact = |s: &str| s.split_whitespace().collect::<String>();
+            assert_eq!(compact(&text), compact(label));
+        }
+    }
+}
+
 #[test]
 fn static_svg_size_escaping_and_ids() {
     let mut doc = drawing();

@@ -29,14 +29,21 @@ pub fn num(n: f64) -> String {
 }
 impl Scene {
     pub fn svg(&self) -> crate::Result<Vec<u8>> {
-        encode(self.width, self.height, true, &self.parts)
+        encode(self.width, self.height, true, &self.parts, escape_label)
     }
+}
+pub(super) fn escape_label(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 pub(super) fn encode(
     width: f64,
     height: f64,
     white: bool,
     parts: &[Part],
+    format_label: fn(&str) -> String,
 ) -> crate::Result<Vec<u8>> {
     let w = num(width);
     let h = num(height);
@@ -62,11 +69,7 @@ pub(super) fn encode(
                 writeln!(xml,r##"<svg {attrs} x="{}" y="{}" width="{}" height="{}" viewBox="{x} {y} {w} {h}" preserveAspectRatio="none" overflow="hidden"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#img-{key}"/></svg>"##,num(frame.origin.x),num(frame.origin.y),num(frame.w),num(frame.h)).unwrap();
             }
             Shape::Label(t) => {
-                let text = t
-                    .value
-                    .replace('&', "&amp;")
-                    .replace('<', "&lt;")
-                    .replace('>', "&gt;");
+                let text = format_label(&t.value);
                 let style = if t.italic {
                     r#" font-style="italic""#
                 } else {
