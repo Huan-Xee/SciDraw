@@ -90,6 +90,9 @@ fn figures() -> bool {
 pub fn languages() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-languages")
 }
+fn design() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-design")
+}
 fn settings() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-settings")
 }
@@ -99,6 +102,7 @@ fn agent() -> bool {
 pub fn requested() -> bool {
     agent()
         || settings()
+        || design()
         || languages()
         || figures()
         || production()
@@ -133,7 +137,9 @@ pub fn watch(app: &AppHandle) {
 }
 pub fn run(app: &AppHandle) -> Res<()> {
     let win = app.get_webview_window("main").unwrap();
-    let script = if settings() {
+    let script = if design() {
+        include_str!("../../../../Tests/tauri-design.js")
+    } else if settings() {
         include_str!("../../../../Tests/tauri-settings.js")
     } else if agent() {
         include_str!("../../../../Tests/tauri-agent.js")
@@ -249,7 +255,14 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             }
             host.publish(app, "pair")?;
         }
-        "capture-settings"
+        "capture-design"
+        | "capture-sketch"
+        | "capture-vertex"
+        | "capture-effects"
+        | "capture-shortcuts"
+        | "capture-designmenu"
+        | "capture-sampler"
+        | "capture-settings"
         | "capture-settings-dark"
         | "capture-settings-canvas"
         | "capture-settings-export"
@@ -368,12 +381,12 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             thread::spawn(move || client(win, process));
         }
         "gui-undo" | "gui-move" => fs::write(dir().join(stage), []).map_err(|e| e.to_string())?,
-        "settings-ok" | "agent-ok" | "languages-ok" | "figures-ok" | "ui-ok" | "handoff-ok"
-        | "workspace-ok" | "publication-ok" | "production-ok" => {
+        "design-ok" | "settings-ok" | "agent-ok" | "languages-ok" | "figures-ok" | "ui-ok"
+        | "handoff-ok" | "workspace-ok" | "publication-ok" | "production-ok" => {
             let path = dir().join("roundtrip.scidraw");
             let expected = host.work.doc();
             #[cfg(windows)]
-            if stage == "workspace-ok" {
+            if matches!(stage, "workspace-ok" | "design-ok") {
                 eprintln!(
                     "QA scale {} viewport {} canvas {}",
                     message["dpr"], message["width"], message["canvasWidth"]

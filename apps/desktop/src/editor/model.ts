@@ -22,8 +22,23 @@ export interface Shape {
   name: string;
   locks: { position?: boolean; params?: boolean; style?: boolean };
   frameMm: Rect;
+  rotationDeg: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  skewDeg?: number;
+  lockAspect?: boolean;
   params: Record<string, unknown> & { text?: string; title?: string; count?: number; highlight?: number };
-  overrides: { size?: number; accent?: string; ink?: string; fill?: string };
+  overrides: {
+    size?: number;
+    accent?: string;
+    ink?: string;
+    fill?: string;
+    opacity?: number;
+    radiusMm?: number;
+    strokePt?: number;
+    gradient?: { end: string; angle: number };
+    shadow?: { x: number; y: number; color: string; opacity: number };
+  };
   snapshot?: { digest: string };
   from?: never;
   locked?: never;
@@ -34,6 +49,7 @@ export interface Edge {
   from: Port;
   to: Port;
   points: Point[];
+  color?: string;
   locked?: boolean;
   type?: never;
   name?: never;
@@ -79,6 +95,7 @@ export interface SelectionDelta {
 }
 
 export interface EditorSnapshot extends Snapshot {
+  canRepeat?: boolean;
   selectionVersion: number;
   doc: Diagram;
   catalog: Card[];
@@ -107,16 +124,28 @@ interface Motion {
   moved?: boolean;
 }
 export interface EditGesture extends Motion {
-  mode: 'move' | 'resize' | 'edge';
+  mode: 'move' | 'resize' | 'edge' | 'rotate' | 'skew' | 'vertex';
+  shift?: boolean;
   key: string;
   ids: string[];
+  index?: number;
+  control?: number;
   corner?: string;
   point?: string;
   raw?: { dx: number; dy: number; end: Point };
   option?: boolean;
   ops?: Op[];
 }
+export interface Sketch extends Motion {
+  mode: 'sketch';
+  type: string;
+  end: Point;
+  option: boolean;
+  shift: boolean;
+  ops?: Op[];
+}
 export type Drag =
+  | Sketch
   | EditGesture
   | { mode: 'panel'; client: number; side: string; width: number; moved?: never }
   | (Motion & { mode: 'pan'; pan: Point })

@@ -51,6 +51,7 @@ try {
     foreach ($sample in 'minimal.scidraw','branch.scidraw','gallery.scidraw','handoff.scidraw','geology.scidraw','science.scidraw','measurements.csv','measurements.xlsx') {
         Copy-Item -LiteralPath (Join-Path 'resources/examples' $sample) -Destination (Join-Path $dest 'examples')
     }
+    Copy-Item -LiteralPath 'docs/verification/windows/design.scidraw' -Destination (Join-Path $dest 'examples')
     $manifest = [ordered]@{
         product='SciDraw'
         version=(Get-Content -Raw -LiteralPath apps/desktop/package.json | ConvertFrom-Json).version

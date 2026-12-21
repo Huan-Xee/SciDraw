@@ -419,3 +419,126 @@ fn a3_png_limits_are_known_before_opening_a_file_dialog() {
     assert!(scidraw_rendering::check_png_size(297., 420., 300).is_ok());
     assert!(scidraw_rendering::check_png_size(1000., 10., 600).is_err());
 }
+
+#[test]
+fn affine_gradient_and_group_alpha_are_vector_and_match_png() {
+    // Rotate the red-to-blue ramp a quarter turn and offset its shadow.
+    let scene = json!({"width":25.4,"height":25.4,"transparent":true,"parts":[
+        {"id":"a","kind":"rect","x":4,"y":9,"w":14,"h":4,"r":1,"fill":"#000000",
+         "matrix":[0,1,-1,0,24,2],"opacity":0.6,"shadowOpacity":0.5},
+        {"id":"a","kind":"rect","x":4,"y":9,"w":14,"h":4,"r":1,"fill":"#FF0000",
+         "matrix":[0,1,-1,0,22,0],"opacity":0.6,"gradient":{"end":"#0000FF","axis":[4,11,18,11]}},
+        {"id":"label","kind":"text","x":1,"y":23,"text":"Sample","size":2.7,"fill":"#223344",
+         "matrix":[1,0,0.2,1,0,0],"opacity":0.8}
+    ]});
+    let xml = String::from_utf8(render(&scene, "svg", 300).unwrap()).unwrap();
+    for expected in [
+        r#"<linearGradient id="grad-1""#,
+        r#"fill="url(#grad-1)""#,
+        r#"transform="matrix(0 1 -1 0 22 0)""#,
+        r#"<g opacity="0.6">"#,
+        "Sample",
+    ] {
+        assert!(xml.contains(expected), "{expected} missing in {xml}");
+    }
+    let pdf = render(&scene, "pdf", 300).unwrap();
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(!text.contains("/Subtype /Image"));
+    assert!(text.contains("/Shading"));
+    let (width, _, rgba) = pixels(&render(&scene, "png", 300).unwrap(), 300);
+    let px = |x: f64, y: f64| {
+        let i = ((y * 300. / 25.4) as usize * width + (x * 300. / 25.4) as usize) * 4;
+        &rgba[i..i + 4]
+    };
+    let red = px(11., 5.5);
+    let blue = px(11., 16.5);
+    assert!(
+        red[0] > 200 && red[2] < 55 && blue[0] < 55 && blue[2] > 200,
+        "{red:?} {blue:?}"
+    );
+    assert!(red[3].abs_diff(153) <= 1 && blue[3].abs_diff(153) <= 1);
+    assert!(px(14., 9.)[3].abs_diff(77) <= 2);
+    assert_eq!(px(6., 11.)[3], 0);
+}
+
+#[test]
+fn transformed_ink_extents_and_invalid_appearance() {
+    let mut doc = scene(
+        json!([{"kind":"ellipse","id":"node","x":1,"y":1,"w":8,"h":4,"fill":"#446677","matrix":[0,1,-1,0,8,-2]}]),
+    );
+    let issues = check(&doc);
+    assert_eq!(issues[0]["code"], "OUT_OF_BOUNDS");
+    assert_eq!(issues[0]["position"]["y"], -1.);
+    assert_eq!(issues[0]["position"]["h"], 8.);
+    for (k, v) in [
+        ("opacity", json!(1.2)),
+        ("matrix", json!([1, 1, 1, 1, 0, 0])),
+        ("gradient", json!({"end":"url(x)","axis":[0,0,1,0]})),
+    ] {
+        let mut bad = doc.clone();
+        bad["parts"][0][k] = v;
+        assert!(render(&bad, "svg", 300).is_err());
+    }
+    doc["parts"][0]["matrix"] = json!([1, 0, 0, 1, 0, 0]);
+    assert_eq!(check(&doc), json!([]));
+}
+
+#[test]
+fn local_sampler_ignores_canvas_chrome_and_composites_on_white() {
+    let scene = scene(
+        json!([{"kind":"rect","x":5,"y":7,"w":24,"h":12,"fill":"#347CB2"},{"kind":"rect","x":6,"y":70,"w":18,"h":7,"fill":"#000000","opacity":0.5}]),
+    );
+    let map = scidraw_rendering::Colors::render(&scene).unwrap();
+    assert_eq!(map.sample([10., 10.]).as_deref(), Some("#347CB2"));
+    assert_eq!(map.sample([10., 30.]).as_deref(), Some("#FFFFFF"));
+    assert!(matches!(
+        map.sample([10., 73.]).as_deref(),
+        Some("#808080" | "#7F7F7F")
+    ));
+    assert!(map.sample([-1., 0.]).is_none());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_preflight_measures_transformed_ink_in_document_mm() {
+    let board = scene(json!([
+        {"kind":"ellipse","x":1,"y":8,"w":4,"h":8,"fill":"#234567","stroke":"#000000",
+         "sw":0.6,"matrix":[1,0,1,1,-16,0]},
+        {"kind":"rect","x":1,"y":8,"w":4,"h":8,"r":1,"fill":"#234567","matrix":[1,0,1,1,-16,0]},
+        {"kind":"path","d":"M0 0 Q5 10 10 0","stroke":"#000000","sw":0.4,"matrix":[0,1,-1,0,0,0]},
+        {"kind":"text","x":5,"y":20,"text":"Label","size":4,"fill":"#234567","matrix":[1,0,0,1,-60,0]}
+    ]));
+    let warnings = check(&board);
+    assert_eq!(warnings.as_array().unwrap().len(), 4, "{warnings}");
+    let position = |i: usize, field: &str| {
+        assert_eq!(warnings[i]["code"], "OUT_OF_BOUNDS");
+        warnings[i]["position"][field].as_f64().unwrap()
+    };
+    let radius = 20_f64.sqrt() + 0.3 * 2_f64.sqrt();
+    assert!((position(0, "x") + 1. + radius).abs() < 1e-9);
+    assert!((position(0, "w") - 2. * radius).abs() < 1e-9);
+    assert!((position(1, "x") + 5. + 2_f64.sqrt()).abs() < 1e-9);
+    assert!((position(2, "x") + 5.2).abs() < 1e-9);
+    assert!((position(2, "w") - 5.4).abs() < 1e-9);
+    assert!((-56.0..-53.0).contains(&position(3, "x")));
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_sampler_handles_transparent_edges_and_invalid_points() {
+    let mut board = scene(json!([
+        {"kind":"rect","x":0,"y":0,"w":20,"h":20,"fill":"#000000","opacity":0.5},
+        {"kind":"rect","x":20,"y":20,"w":20,"h":20,"fill":"#BC2C3F","opacity":0}
+    ]));
+    board["transparent"] = true.into();
+    let colors = scidraw_rendering::Colors::render(&board).unwrap();
+    assert!(matches!(
+        colors.sample([3., 3.]).as_deref(),
+        Some("#808080" | "#7F7F7F")
+    ));
+    assert_eq!(colors.sample([27., 26.]).as_deref(), Some("#FFFFFF"));
+    assert_eq!(colors.sample([156., 96.]).as_deref(), Some("#FFFFFF"));
+    for pos in [[156.01, 96.], [f64::NAN, 0.], [1., f64::INFINITY]] {
+        assert!(colors.sample(pos).is_none());
+    }
+}

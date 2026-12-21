@@ -70,13 +70,14 @@ fn flat(p: Point, a: Point, b: Point) -> bool {
 }
 
 struct Builder {
+    matrix: g::transform::Matrix,
     remaining: usize,
     ring: Vec<IntPoint>,
 }
 impl Builder {
     fn push(&mut self, p: Point) -> Reply<()> {
         self.remaining = self.remaining.checked_sub(1).ok_or_else(complex)?;
-        let p = point(p)?;
+        let p = point(g::transform::apply(self.matrix, p))?;
         if self.ring.last() != Some(&p) {
             self.ring.push(p)
         }
@@ -170,6 +171,27 @@ impl Builder {
         let w = number_mm(&part["w"])?;
         let h = number_mm(&part["h"])?;
         match text(&part["kind"]) {
+            "rect" if part["r"].as_f64().is_some_and(|r| r > 0.) => {
+                let r = number_mm(&part["r"])?.min(w.min(h) / 2.);
+                let quarter = (TAU / 8. / (1. - (TOLERANCE / r).min(1.)).acos())
+                    .ceil()
+                    .max(3.) as usize;
+                for (index, [cx, cy]) in [
+                    [x + w - r, y + r],
+                    [x + w - r, y + h - r],
+                    [x + r, y + h - r],
+                    [x + r, y + r],
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    for j in 0..=quarter {
+                        let (s, c) =
+                            ((index as f64 - 1. + j as f64 / quarter as f64) * TAU / 4.).sin_cos();
+                        self.push([cx + c * r, cy + s * r])?;
+                    }
+                }
+            }
             "rect" => {
                 for p in [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] {
                     self.push(p)?;
@@ -318,6 +340,14 @@ fn result_node(
             n["overrides"]["strokePt"] = width.clone();
         }
     }
+    for k in ["opacity", "gradient", "shadow"] {
+        if let Some(v) = source["overrides"]
+            .get(k)
+            .filter(|_| k != "gradient" || fill)
+        {
+            n["overrides"][k] = v.clone();
+        }
+    }
     if scale != 1. {
         n["overrides"]["printScale"] = scale.into()
     }
@@ -347,6 +377,7 @@ pub(super) fn apply(doc: &mut Value, op: &Value) -> Reply<String> {
     }
     let board = &doc["boards"][0];
     let mut builder = Builder {
+        matrix: g::transform::IDENTITY,
         remaining: MAX_VERTICES,
         ring: Vec::new(),
     };
@@ -379,7 +410,12 @@ pub(super) fn apply(doc: &mut Value, op: &Value) -> Reply<String> {
                 return Err(bounds_error());
             }
         }
-        let rendered = g::node_parts(n)?;
+        builder.matrix = g::transform::matrix(n);
+        let mut clean = n.clone();
+        if let Some(style) = clean["overrides"].as_object_mut() {
+            style.remove("shadow");
+        }
+        let rendered = g::node_parts(&clean)?;
         let [part] = array(&rendered) else {
             return Err(unsupported());
         };
@@ -392,7 +428,7 @@ pub(super) fn apply(doc: &mut Value, op: &Value) -> Reply<String> {
             // Save the underlying stroke and the explicit point-size override
             // separately. Resetting the pen must restore its original width.
             paint = if n["overrides"].get("strokePt").is_some() {
-                let mut base = n.clone();
+                let mut base = clean;
                 base["overrides"]
                     .as_object_mut()
                     .unwrap()
@@ -436,6 +472,7 @@ mod tests {
     #[test]
     fn coincident_bezier_endpoints_retain_the_enclosed_area() {
         let mut builder = Builder {
+            matrix: g::transform::IDENTITY,
             remaining: MAX_VERTICES,
             ring: vec![],
         };

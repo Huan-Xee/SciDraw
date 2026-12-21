@@ -5,6 +5,8 @@ export interface AppPreferences {
   startup: 'sample' | 'blank';
   automaticLanguage: boolean;
   compact: boolean;
+  quickbar:boolean;
+  shortcuts:Record<string,string>;
   widthMm: number;
   heightMm: number;
   exportFormat: 'pdf' | 'svg' | 'png';
@@ -19,7 +21,7 @@ export interface AppPreferences {
 // A snapshot supplies native defaults. Keep old snapshots usable during a
 // development reload and before the native peer sends its first projection.
 export const initialPreferences: AppPreferences = {
-  theme: 'system', startup: 'sample', automaticLanguage: false, compact: false,
+  theme: 'system', startup: 'sample', automaticLanguage: false, compact: false,quickbar:true,shortcuts:{},
   widthMm: 156, heightMm: 96, exportFormat: 'pdf', pngPpi: 600,
   textModel: 'qwen3:8b', visionModel: '', textPort: 11434, visionPort: 11434,
   version: '',

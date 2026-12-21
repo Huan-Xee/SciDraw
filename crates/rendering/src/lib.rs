@@ -11,6 +11,10 @@ mod photo;
 mod publication;
 #[cfg(target_os = "macos")]
 mod quartz;
+#[cfg(target_os = "macos")]
+pub use quartz::Colors;
+#[cfg(windows)]
+pub use windows::Colors;
 #[cfg(windows)]
 #[path = "windows/raster.rs"]
 pub mod raster;

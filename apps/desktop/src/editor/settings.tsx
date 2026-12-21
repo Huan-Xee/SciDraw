@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
+import { ShortcutSettings } from './shortcut-settings';
 import { languages, locale, tr } from '../i18n.ts';
 import { gridSteps, type AppPreferences } from '../preferences';
 import { dlg, iconPaths } from './elements';
 import { dialogType, mountPage, onDismiss, post, state, tip } from './session';
 
-type Page = 'general' | 'canvas' | 'export' | 'ai';
+type Page = 'general' | 'canvas' | 'export' | 'ai' | 'keys';
 type Field = 'widthMm' | 'heightMm' | 'textModel' | 'visionModel' | 'textPort' | 'visionPort';
 type Preference = Omit<AppPreferences, 'version' | 'automaticLanguage' | 'compact'>;
 let root: Root | undefined;
@@ -182,6 +183,10 @@ function Canvas({ prefs }: { prefs: AppPreferences }) {
         </div>
       </Row>
     </Group>
+    <Group>
+      <Toggle id="quickbar" label={tr('浮动工具栏')} note={tr('选中对象时，在旁边显示常用操作。')}
+        checked={prefs.quickbar} update={quickbar=>change({quickbar})}/>
+    </Group>
     <Group title={tr('标尺与网格')}>
       <Toggle id="rulers" label={tr('显示标尺')} checked={grid.rulers} update={rulers => post('gridPrefs', { rulers })} />
       <Toggle id="visible" label={tr('显示网格')} checked={grid.visible} update={visible => post('gridPrefs', { visible })} />
@@ -284,6 +289,7 @@ function Settings() {
     ['canvas', 'lattice', tr('画布与对齐')],
     ['export', 'export', tr('导出')],
     ['ai', 'agent', tr('AI 与连接')],
+    ['keys', 'keyboard', tr('快捷键')],
   ] as const;
   const [page, setPage] = useState<Page>(lastPage);
   const [confirm, setConfirm] = useState(false);
@@ -346,7 +352,7 @@ function Settings() {
             <SymbolIcon name="plugin" size={16} /><span>{tr('管理插件')}</span><SymbolIcon name="next" size={13}/>
           </button>
           <button type="button" data-pref="help" onClick={() => jump('help')}>
-            <SymbolIcon name="help" size={16} /><span>{tr('快捷键')}</span><SymbolIcon name="next" size={13}/>
+            <SymbolIcon name="help" size={16} /><span>{tr('绘图入门')}</span><SymbolIcon name="next" size={13}/>
           </button>
         </div>
         <div className="pref-version">SciDraw {prefs.version}</div>
@@ -363,6 +369,7 @@ function Settings() {
           {page === 'canvas' && <Canvas prefs={prefs} />}
           {page === 'export' && <ExportPage prefs={prefs} />}
           {page === 'ai' && <Connections prefs={prefs} />}
+          {page === 'keys' && <ShortcutSettings bindings={prefs.shortcuts??{}} save={shortcuts=>change({shortcuts})}/>}
         </div>
         <div id="problem" role="alert" />
         <div className="pref-bottom">

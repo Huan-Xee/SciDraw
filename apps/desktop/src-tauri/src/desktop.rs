@@ -29,6 +29,7 @@ pub struct Desktop {
     pub media: Option<crate::media::Source>,
     sent_stencils: BTreeSet<String>,
     sent_photos: BTreeSet<String>,
+    sampler: Option<(String, scidraw_rendering::Colors)>,
     #[cfg(debug_assertions)]
     pub driver: Option<u32>,
 }
@@ -62,11 +63,15 @@ impl Desktop {
             media: None,
             sent_stencils: BTreeSet::new(),
             sent_photos: BTreeSet::new(),
+            sampler: None,
             #[cfg(debug_assertions)]
             driver: None,
         }
     }
     pub fn publish(&mut self, app: &AppHandle, kind: &str) -> Res<()> {
+        if matches!(kind, "reset" | "installed") {
+            self.sampler = None;
+        }
         if !self.ready {
             return Ok(());
         }
@@ -396,6 +401,7 @@ impl Desktop {
     }
     fn commit_preferences(&mut self, app: &AppHandle, next: Prefs) -> Res<()> {
         let resize = self.prefs.compact != next.compact;
+        let refresh_keys = self.prefs.editor.shortcuts != next.editor.shortcuts;
         let result = (|| -> Res<()> {
             if resize {
                 let win = app.get_webview_window("main").ok_or("找不到画布窗口")?;
@@ -416,6 +422,15 @@ impl Desktop {
                 }
             } else {
                 next.remember()?;
+            }
+            if refresh_keys {
+                match menu::install(app, &next) {
+                    Ok(checks) => self.checks = checks,
+                    Err(error) => {
+                        let _ = self.prefs.remember();
+                        return Err(error.to_string());
+                    }
+                }
             }
             if next.editor.theme != self.prefs.editor.theme {
                 app.set_theme(next.editor.theme.native());

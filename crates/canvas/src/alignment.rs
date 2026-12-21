@@ -29,6 +29,10 @@ struct Interval {
     hi: f64,
 }
 impl Rect {
+    pub(super) fn visual(n: &V) -> Self {
+        let [x, y, w, h] = scidraw_geometry::transform::visual_frame(n);
+        Self { x, y, w, h }
+    }
     fn project(self, x: bool) -> Interval {
         let Self { x: a, y: b, w, h } = self;
         if x {
@@ -71,7 +75,7 @@ pub(super) fn selection(doc: &V, ids: &V, only_movable: bool) -> Option<Rect> {
         array(&doc["nodes"])
             .iter()
             .filter(|n| selected(n, ids) && (!only_movable || n["locks"]["position"] != true))
-            .map(|n| Rect::from(&n["frameMm"])),
+            .map(Rect::visual),
     )
 }
 
@@ -255,10 +259,7 @@ pub(super) fn insert(doc: &V, f: Rect, unit: f64, enabled: bool, step: f64) -> V
     if !enabled && step <= 0. {
         return json!({"x":f.x,"y":f.y,"guides":[]});
     }
-    let rest: Vec<_> = array(&doc["nodes"])
-        .iter()
-        .map(|n| Rect::from(&n["frameMm"]))
-        .collect();
+    let rest: Vec<_> = array(&doc["nodes"]).iter().map(Rect::visual).collect();
     snap(f, &rest, doc, unit, enabled, step)
 }
 pub(super) fn movement(
@@ -279,7 +280,7 @@ pub(super) fn movement(
     let rest: Vec<_> = array(&doc["nodes"])
         .iter()
         .filter(|n| !movable(n, ids))
-        .map(|n| Rect::from(&n["frameMm"]))
+        .map(Rect::visual)
         .collect();
     let frame = Rect {
         x: group.x + dx,

@@ -52,8 +52,13 @@ install -m644 docs/verification/v08/publication.scidraw "$work/$samples/双分�
 install -m644 resources/examples/science.scidraw "$work/$samples/科研绘图示例（合成数据）.scidraw"
 install -m644 resources/examples/measurements.xlsx "$work/$samples/测量数据示例.xlsx"
 install -m644 resources/examples/measurements.csv "$work/$samples/测量数据示例.csv"
-ditto -c -k --norsrc --keepParent "$work/$samples" "$work/$samples.zip"
+# Mark Chinese filenames as UTF-8 so readers outside macOS decode them too.
+python3 -m zipfile -c "$work/$samples.zip" "$work/$samples"
 unzip -tq "$work/$samples.zip"
+python3 -m zipfile -e "$work/$samples.zip" "$work/portable"
+ditto -x -k "$work/$samples.zip" "$work/native"
+diff -qr "$work/$samples" "$work/portable/$samples"
+diff -qr "$work/$samples" "$work/native/$samples"
 (cd "$work" && shasum -a 256 "$base.dmg" > "$base.dmg.sha256" && shasum -a 256 -c "$base.dmg.sha256")
 mv "$work/$base.dmg" "$work/$base.dmg.sha256" "$work/$samples.zip" "$output/"
 printf '完成打包  %s\n示例与说明  %s\n' "$output/$base.dmg" "$output/$samples.zip"

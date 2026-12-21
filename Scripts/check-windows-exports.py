@@ -1,5 +1,6 @@
-"""Offline export checks for a trusted nine-scenario Windows QA log directory."""
+"""Offline export checks for a trusted SciDraw 1.6 Windows QA log directory."""
 import argparse
+import hashlib
 import json
 from math import ceil, floor
 from pathlib import Path
@@ -8,12 +9,12 @@ from unicodedata import normalize
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageStat
 import pymupdf
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "docs" / "verification" / "rust"
-SCENARIOS = "ui handoff workspace languages settings agent publish production figures".split()
+SCENARIOS = "ui handoff workspace languages settings design agent publish production figures".split()
 MM = 25.4 / 72
 
 
@@ -91,6 +92,62 @@ def channel_error(diff, mask=None):
     return dict(different_rgba=total - sum(hist[::256]), total_rgba=total, normalized_mae=error)
 
 
+def compare_build21(paths, report):
+    reference = json.loads((REFERENCE.parent / "build21" / "outputs.json").read_text(encoding="utf-8"))
+    matches, differences = [], []
+    for name, path in paths.items():
+        mac = reference["publication" if name == "publish" else name]["v16"]
+        check(mac["boardMm"] == report[name]["board_mm"], f"{name} Mac artboard size")
+        check(mac["pngSize"] == list(report[name]["png_px"]), f"{name} Mac PNG size")
+        digest = hashlib.sha256(path.with_suffix(".svg").read_bytes()).hexdigest()
+        (matches if digest == mac["svg"] else differences).append(name)
+    # The sampler reads pixels from the platform renderer. The photo scene
+    # embeds a PNG. Report their SVG hashes separately, even when they differ.
+    check(set(differences) <= {"design", "figures"}, f"Unexpected SVG differences {differences}")
+    return dict(same_dimensions=len(paths), identical_svg=matches, different_svg=differences)
+
+
+def compare_design(path):
+    with ZipFile(path.with_suffix(".scidraw")) as archive:
+        doc = json.loads(archive.read("document.json"))
+    check(len(doc["pages"]) == 2, "Design board count")
+    outline, circle, box = doc["nodes"]
+    check(outline["type"] == "core.vector" and outline["flipX"] and outline["rotationDeg"] == 30
+          and outline["skewDeg"] == 10, "Design outline transform")
+    check(circle["frameMm"] == {"x": 82, "y": 19, "w": 27, "h": 27}
+          and box["frameMm"] == {"x": 68, "y": 60, "w": 58, "h": 22}, "Design geometry")
+    appearance = circle["overrides"]
+    check(appearance["opacity"] == .84 and appearance["shadow"]["opacity"] == .28
+          and appearance["gradient"]["angle"] == 60, "Design effect attributes")
+    check(box["overrides"]["radiusMm"] == 5, "Rounded rectangle")
+    svg = path.with_suffix(".svg").read_text(encoding="utf-8")
+    check("<linearGradient" in svg and svg.count('transform="matrix(') >= 2
+          and "fill=\"url(#grad-" in svg, "Missing vector gradient or transform")
+    with pymupdf.open(path.with_suffix(".pdf")) as pdf, Image.open(path.with_suffix(".png")) as png:
+        page = pdf[0]
+        check(not page.get_images() and len(page.get_drawings()) >= 5, "Design must remain vector")
+        # Render the independent PDF at the PNG's exact dimensions, avoiding
+        # an extra pixel from differences between points and rounded pixels.
+        scale = pymupdf.Matrix(png.width / page.rect.width, png.height / page.rect.height)
+        bitmap = page.get_pixmap(matrix=scale, alpha=False)
+        check((bitmap.width, bitmap.height) == png.size, "Design PDF bitmap size")
+        drawn = Image.frombytes("RGB", png.size, bitmap.samples)
+        mean = ImageStat.Stat(ImageChops.difference(png.convert("RGB"), drawn)).mean
+        check(max(mean) < 1, f"Design PDF and PNG mean RGB error {mean}")
+        # A missing gradient or a single wrong color can hide in a page mean.
+        def pixel(x, y):
+            xy = round(x * png.width / 156), round(y * png.height / 96)
+            actual = png.getpixel(xy)[:3]
+            check(max(abs(i - j) for i, j in zip(actual, drawn.getpixel(xy))) <= 4,
+                  f"Design PDF color at {x}, {y} mm")
+            return actual
+
+        check(pixel(95, 23)[0] > pixel(95, 42)[0] + 30, "Gradient direction or contrast")
+        fill = box["overrides"]["fill"]
+        check(bytes(pixel(92, 70)) == bytes.fromhex(fill[1:]), "Sampled color was not preserved")
+    return dict(sampled_fill=fill, pdf_vs_png_mean_rgb_255=mean)
+
+
 def coordinates(path):
     result = []
     for kind, *points in path["items"]:
@@ -166,6 +223,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("logs", type=Path, help="Logs directory printed by test-windows.ps1")
     logs = parser.parse_args().logs
-    report = {name: inspect(artifacts(logs, name), name) for name in SCENARIOS}
-    report["vs_archived_rust_mac"] = compare_handoff(artifacts(logs, "handoff"))
+    paths = {name: artifacts(logs, name) for name in SCENARIOS}
+    report = {name: inspect(path, name) for name, path in paths.items()}
+    report["vs_mac_build21"] = compare_build21(paths, report)
+    report["design_effects"] = compare_design(paths["design"])
+    report["vs_archived_rust_mac"] = compare_handoff(paths["handoff"])
     print(json.dumps(report, indent=2))

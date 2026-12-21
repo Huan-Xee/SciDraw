@@ -1,0 +1,202 @@
+{
+  "ui": {
+    "v16": {
+      "boardMm": [
+        156,
+        96
+      ],
+      "pngSize": [
+        1843,
+        1134
+      ],
+      "svg": "13cf85dbc000acedea24df7d5e62878c4dcdb8b6c244301aaf7f69e6e475d399",
+      "png": "da21e4bd82b1d377eb5a9bc403fff8227159ac10585587e1075f82d74bd2ce8d",
+      "pngPixels": "2d2bd3837422c5c44e85eb2eeba3cc2cabd64bd190b67b8617d7b42efb0319e1",
+      "pdf144ppi": "7acc9754ba499f33d0eeeec20ac6de37e08ac149ca65f0b06b8014111855ee0d",
+      "pdfWords": 0,
+      "pdfWordBoxes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  },
+  "handoff": {
+    "v16": {
+      "boardMm": [
+        156,
+        96
+      ],
+      "pngSize": [
+        1843,
+        1134
+      ],
+      "svg": "49fe9438d222a8c252c28ba078df194452d6ef26a8ee03ead64471a92bf13c8f",
+      "png": "19d491bcb98f2b1553db34a9a4475c117be8d3d421fe561a6fad34f4458a6db8",
+      "pngPixels": "9ba6f902be08420497d422a4af70d495eafcb42dcd0549c9c8f6c773f50b9666",
+      "pdf144ppi": "980401a1c06ae3ef73f412a021660c0cd280c9253e45a02d3c341c5e16cca30d",
+      "pdfWords": 26,
+      "pdfWordBoxes": "20f07ae7168951ad0b21b31aa52e2405c11579a33cda150a8e9304f1ff0ee1ef"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  },
+  "workspace": {
+    "v16": {
+      "boardMm": [
+        180,
+        120
+      ],
+      "pngSize": [
+        2126,
+        1417
+      ],
+      "svg": "dcfb3b8b5ad35c07fdeeafd234298e360cf69d8092134ecea6c59e9e546f99e6",
+      "png": "411b2596ff6f70fc2ee20a46494db0829850cd9efe58da417681808efbc9a2e5",
+      "pngPixels": "de241f1b14131587ff9a3d9b3bc209692541ec549481cc4b3370af4ff376252e",
+      "pdf144ppi": "0118f4ef5d792dde2ead21147670d6a578d3c4e96ef7b63b825a1c07ba1d8d4d",
+      "pdfWords": 0,
+      "pdfWordBoxes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  },
+  "languages": {
+    "v16": {
+      "boardMm": [
+        156,
+        96
+      ],
+      "pngSize": [
+        1843,
+        1134
+      ],
+      "svg": "d57c92659daccc632a8589edda0fa15c97e6f0ec8bf84325e849282e6835b63c",
+      "png": "fdaff7a2af57032a0004d3d6f94cc01f0d5d6aace7c388ef6af54ef4b3004ef7",
+      "pngPixels": "df6f68e5395fd69f9a5ac359334afd519d80d30af3cd3fa4e9f0690a276c758d",
+      "pdf144ppi": "8b0483c3711dc06b5d10d6319041cf4a0e11bc732555cbf490b320fc15c9feab",
+      "pdfWords": 40,
+      "pdfWordBoxes": "27fc83b2f1ee57eed532a99834a8816e99947dd07e6e4cf16204ba49b0f01af5"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  },
+  "settings": {
+    "v16": {
+      "boardMm": [
+        156,
+        96
+      ],
+      "pngSize": [
+        1843,
+        1134
+      ],
+      "svg": "8d47ccbdb044dc85ab4b35359bf157da43ab78c1edec2d9c8b573804d62aa8b1",
+      "png": "eb8151929cd9159647ad8b252bc31b15e04864a453784ae57cc888d976720393",
+      "pngPixels": "34c5dc894c8453d2565e0fe773c0f298f214a24f8aebb2fb1c77599459d11adb",
+      "pdf144ppi": "28fea0ee03d795fdd477361efd484fc1793009f179ca11a69958159a1888e63f",
+      "pdfWords": 26,
+      "pdfWordBoxes": "a5c6a08b6cd3ee1492d01063f3a0c139cfddf8c5a6d21aa6b3fa9aa84e7fdc0c"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  },
+  "design": {
+    "v16": {
+      "boardMm": [
+        156,
+        96
+      ],
+      "pngSize": [
+        1843,
+        1134
+      ],
+      "svg": "c2151fe8d1d588a69dea5cd3d8f9aa107e9bef655c56f5ea3189b21e1b56507b",
+      "png": "8ba1447f448bae87f82efd8fc19c1fc4b04b91ddd8a52d3a9646ffc3e6411b91",
+      "pngPixels": "f44517da8480bfbba66989f93baa4fc5f21f0fb62bf7b6293afef468d12838e3",
+      "pdf144ppi": "a2bb840903bd3c5afbe7e13bf219947b6b87af3c9ef0bdc246de370008a1aaac",
+      "pdfWords": 0,
+      "pdfWordBoxes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "baseline": "1.6 preview",
+    "differingBaselineFields": {}
+  },
+  "agent": {
+    "v16": {
+      "boardMm": [
+        156,
+        96
+      ],
+      "pngSize": [
+        1843,
+        1134
+      ],
+      "svg": "47f092414c020ee891ac7a7ef5c2666bef8740ba38d66162073b7f004bc62ae8",
+      "png": "6466043ecb03148b435c11e8636142af28e6d9a7a2f0687e3a14aedaa344c099",
+      "pngPixels": "8c61145ecd1903595347749a1601460dda7ed5c59cabbe1b387eecf391744b81",
+      "pdf144ppi": "da637e87bbe350850586288fc5ca08fc353b08fad01ba10ceac64cc2d70adde1",
+      "pdfWords": 19,
+      "pdfWordBoxes": "644d4154ed3019dddaa18b2abcf7ba6229ad03f4c8dd006e06d6481d38baec00"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  },
+  "publication": {
+    "v16": {
+      "boardMm": [
+        167,
+        58
+      ],
+      "pngSize": [
+        1972,
+        685
+      ],
+      "svg": "9768e5d26034468c6ab6108f81e747f7effb76f81aaee137eaebfc63cd6a5be3",
+      "png": "5ed47e14c3304280694c42eddf28f648b03143a12b10637feaf716a5948a58e9",
+      "pngPixels": "5b1ed3b3a49c86457044b80d7eee5ea505511c1492cd6b2449d14d7ed6ebda2b",
+      "pdf144ppi": "a279554eb1116a0962b160ec3ff67694f33ec9645eac61d16ac777ded35a41cf",
+      "pdfWords": 6,
+      "pdfWordBoxes": "5f9cfb827b7c0449ee17ca2a7196443e1261e6f635a407fcb844a7becb875fc1"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  },
+  "production": {
+    "v16": {
+      "boardMm": [
+        297,
+        112.879
+      ],
+      "pngSize": [
+        3508,
+        1333
+      ],
+      "svg": "613629aded3a678b375caa24b7ab43a1aa4692d501935a8216abc0e63f7a1c72",
+      "png": "80be731b9231d24aa3d606854b6cd09a11773c3dc714df6c7355144bdd3ac15a",
+      "pngPixels": "25f73603eaeb6c50d8411b66e72c8df3e92d2cac22df4d70332dfd14407c30b3",
+      "pdf144ppi": "ea79adf0ef799b0eb2edd519be362c5cbd1af40439caa89df55fe4e36dd9b016",
+      "pdfWords": 37,
+      "pdfWordBoxes": "ed9c5b301267ce0ad5c784f023a7087c54d5c771fe45d4a592cb0c169a463df5"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  },
+  "figures": {
+    "v16": {
+      "boardMm": [
+        156,
+        106.701
+      ],
+      "pngSize": [
+        1843,
+        1260
+      ],
+      "svg": "318a1de3441b861310b3faf2b23b005785b068bf7b06495af0d0a983a00dd14f",
+      "png": "f6ccc8714971e292e7c9f6009eff977ac7e4327a597f93fe3a662c336a0033c2",
+      "pngPixels": "ee7949e227cd930f8ea11c5ec1d25d311ff2612337ecc12b5c3810e59f5ae964",
+      "pdf144ppi": "5c054c719c3724078b35665354fa318fcb83cbebd1ff78d66cf5d72e41254c83",
+      "pdfWords": 5,
+      "pdfWordBoxes": "c857b8dfb972d1d02278cda96f9eb8565957dc0fa1e83d653e7d73ec822a5345"
+    },
+    "baseline": "1.5.0",
+    "differingBaselineFields": {}
+  }
+}

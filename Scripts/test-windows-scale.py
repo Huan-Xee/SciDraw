@@ -1,4 +1,4 @@
-"""Run the built Windows debug editor at four isolated WebView2 pixel ratios."""
+"""Compare workspace and design edits at four isolated WebView2 pixel ratios."""
 import json
 import os
 from pathlib import Path
@@ -29,22 +29,22 @@ def comparable(folder):
     return result
 
 
-def verify(root, scale):
+def verify(root, scenario, scale):
     env = os.environ.copy()
-    env["WEBVIEW2_USER_DATA_FOLDER"] = str(root / f"webview-{scale}")
+    env["WEBVIEW2_USER_DATA_FOLDER"] = str(root / f"webview-{scenario}-{scale}")
     env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--force-device-scale-factor={scale}"
-    log = root / f"{scale}.log"
+    log = root / f"{scenario}-{scale}.log"
     with log.open("wb") as out:
-        run = subprocess.run([str(APP), "--qa-workspace"], cwd=ROOT, env=env,
+        run = subprocess.run([str(APP), f"--qa-{scenario}"], cwd=ROOT, env=env,
                              stdout=out, stderr=subprocess.STDOUT, timeout=130, check=False)
     output = log.read_text(encoding="utf-8")
     client = re.search(r"^QA client (.+)$", output, re.M)
     actual = re.search(r"^QA scale ([\d.]+) viewport 1280 canvas ([\d.]+)$", output, re.M)
     if (run.returncode or not client or not actual or float(actual[1]) != scale
-            or "SciDraw QA PASS workspace-ok" not in output):
+            or f"SciDraw QA PASS {scenario}-ok" not in output):
         raise RuntimeError(f"Unexpected viewport or failed scenario at {scale}. Inspect {log}")
-    print(f"Verified {scale}x, viewport 1280 CSS pixels, canvas {actual[2]}", flush=True)
-    return comparable(Path(client[1]))
+    print(f"Verified {scenario} at {scale}x, viewport 1280 CSS pixels, canvas {actual[2]}", flush=True)
+    return {"canvasWidth": float(actual[2]), **comparable(Path(client[1]))}
 
 
 if __name__ == "__main__":
@@ -54,10 +54,11 @@ if __name__ == "__main__":
     base.mkdir(parents=True, exist_ok=True)
     report = Path(tempfile.mkdtemp(prefix="scale-", dir=base))
     print(f"Logs {report}", flush=True)
-    reference = verify(report, 1)
-    for factor in (1.25, 1.5, 2):
-        artifacts = verify(report, factor)
-        for field, expected in reference.items():
-            if artifacts[field] != expected:
-                raise ValueError(f"{field} changed at {factor}x")
+    for item in ("workspace", "design"):
+        reference = verify(report, item, 1)
+        for factor in (1.25, 1.5, 2):
+            artifacts = verify(report, item, factor)
+            for field, expected in reference.items():
+                if artifacts[field] != expected:
+                    raise ValueError(f"{item} {field} changed at {factor}x")
     print("Stable normalized project, resources, styles and byte-identical SVG, PDF and PNG.")

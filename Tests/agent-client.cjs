@@ -22,12 +22,12 @@ async function connect(){
     const from=require('node:module').createRequire(join(process.env.SCIDRAW_QA_SDK,'package.json'));
     const {Client}=from('@modelcontextprotocol/sdk/client/index.js');
     const {StdioClientTransport}=from('@modelcontextprotocol/sdk/client/stdio.js');
-    const client=new Client({name:'SciDraw SDK acceptance',version:'1.5.0'});
+    const client=new Client({name:'SciDraw SDK acceptance',version:'1.6.0'});
     await client.connect(new StdioClientTransport({command:cli,args,env:{
       SCIDRAW_BRIDGE_INSTANCE:process.env.SCIDRAW_BRIDGE_INSTANCE,
       HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
     }}));
-    assert.equal(client.getServerVersion().version,'1.5.0');
+    assert.equal(client.getServerVersion().version,'1.6.0');
     return {list:()=>client.listTools(), call:x=>client.callTool(x), close:()=>client.close()};
   }
   const child=spawn(cli,args,{stdio:['pipe','pipe','inherit']});
@@ -41,7 +41,7 @@ async function connect(){
     assert.ok(!reply.error,JSON.stringify(reply.error));
     return reply.result;
   }
-  const init=await rpc('initialize',{protocolVersion:protocol,capabilities:{},clientInfo:{name:'SciDraw QA',version:'1.5.0'}});
+  const init=await rpc('initialize',{protocolVersion:protocol,capabilities:{},clientInfo:{name:'SciDraw QA',version:'1.6.0'}});
   assert.equal(init.protocolVersion,protocol);
   await rpc('notifications/initialized',{},true);
   return {list:()=>rpc('tools/list',{}),call:x=>rpc('tools/call',x),close:()=>child.stdin.end()};

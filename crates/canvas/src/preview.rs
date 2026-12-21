@@ -68,10 +68,19 @@ impl Preview {
             .enumerate()
             .filter(|(_, n)| match mode {
                 "move" => alignment::movable(n, &t["ids"]),
-                "resize" => n["id"] == t["key"],
+                "resize" | "rotate" | "skew" | "vertex" => n["id"] == t["key"],
                 _ => false,
             })
-            .map(|(i, n)| (i, n["frameMm"].clone()))
+            .map(|(i, n)| {
+                (
+                    i,
+                    if matches!(mode, "rotate" | "skew" | "vertex") {
+                        n.clone()
+                    } else {
+                        n["frameMm"].clone()
+                    },
+                )
+            })
             .collect();
         let affected = match mode {
             "edge" => array(&doc["edges"])
@@ -109,7 +118,11 @@ impl Preview {
         }
         // Restore just the modified fields, even after an invalid preview.
         for (i, frame) in &self.frames {
-            self.doc["nodes"][*i]["frameMm"] = frame.clone();
+            if frame.get("frameMm").is_some() {
+                self.doc["nodes"][*i] = frame.clone();
+            } else {
+                self.doc["nodes"][*i]["frameMm"] = frame.clone();
+            }
         }
         for (i, points) in &self.waypoints {
             self.doc["edges"][*i]["points"] = points.clone();
@@ -156,7 +169,11 @@ impl Preview {
         for (i, initial) in &self.frames {
             let n = &self.doc["nodes"][*i];
             let frame = &n["frameMm"];
-            if self.gesture["mode"] == "resize" {
+            if initial.get("frameMm").is_some() {
+                let mut html = String::new();
+                artwork::node_svg(&mut html, n)?;
+                resized.push(json!([n["id"], html]));
+            } else if self.gesture["mode"] == "resize" {
                 // Several pointer events can snap to the same grid point.
                 let coords = |f: &V| ["x", "y", "w", "h"].map(|key| num(&f[key]));
                 let next = coords(frame);
@@ -178,7 +195,15 @@ impl Preview {
         for &i in &self.order {
             let node = &self.doc["nodes"][i];
             let chosen = selected.contains(text(&node["id"]));
-            artwork::node_handles(&mut handles, node, chosen, zoom, args[6] == true, &args[7])?;
+            artwork::node_handles(
+                &mut handles,
+                node,
+                chosen,
+                selected.len() == 1,
+                zoom,
+                args[6] == true,
+                &args[7],
+            )?;
         }
         self.painted_resize = painted_resize;
         self.paths = paths;

@@ -10,10 +10,11 @@ fn coord(n: &V, key: &str, dir: &str) -> Result<Point> {
         .find(|p| p["id"] == key && (p["direction"] == dir || p["direction"] == "both"))
         .ok_or_else(|| error("INVALID_PORT", "端口不存在或方向不匹配"))?;
     let [x, y, w, h] = frame(n);
-    Ok([
-        round(x + real(&p["at"][0]) * w),
-        round(y + real(&p["at"][1]) * h),
-    ])
+    Ok(transform::apply(
+        transform::matrix(n),
+        [x + real(&p["at"][0]) * w, y + real(&p["at"][1]) * h],
+    )
+    .map(round))
 }
 pub fn endpoint(n: &V, key: &str, dir: &str) -> Result<V> {
     Ok(json!(coord(n, key, dir)?.map(number)))
@@ -37,7 +38,7 @@ fn points(doc: &V, e: &V) -> Result<Vec<Point>> {
     let obs: Vec<_> = array(&doc["nodes"])
         .iter()
         .filter(|n| n["id"] != from[0] && n["id"] != to[0])
-        .map(frame)
+        .map(transform::visual_frame)
         .collect();
     solve(doc, e, f, t, &obs)
 }
@@ -73,7 +74,7 @@ pub fn board_routes(doc: &V) -> Result<Vec<EdgeRoute>> {
         .enumerate()
         .map(|(i, n)| (text(&n["id"]), i))
         .collect();
-    let frames: Vec<_> = nodes.iter().map(frame).collect();
+    let frames: Vec<_> = nodes.iter().map(transform::visual_frame).collect();
     let mut obstacles = Vec::with_capacity(nodes.len());
     let mut paths = Vec::with_capacity(edges.len());
     for edge in edges {
@@ -132,8 +133,8 @@ fn solve(doc: &V, e: &V, f: &V, t: &V, obs: &[[f64; 4]]) -> Result<Vec<Point>> {
         let mid = round((x + u) / 2.);
         let mut candidates = Vec::<Vec<Point>>::with_capacity(5);
         if u < x && manual.is_empty() {
-            let [_, fy, _, fh] = frame(f);
-            let [_, ty, _, th] = frame(t);
+            let [_, fy, _, fh] = transform::visual_frame(f);
+            let [_, ty, _, th] = transform::visual_frame(t);
             let by = (fy + fh).max(ty + th) + 4. * scale;
             let gap = 3. * scale;
             candidates.push(vec![

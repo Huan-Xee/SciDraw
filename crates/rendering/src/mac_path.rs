@@ -8,6 +8,25 @@ pub fn color(s: &str) -> Result<Color> {
     // SAFETY: components are bounded and CGColorCreateSRGB returns +1.
     unsafe { Owned::take(CGColorCreateSRGB(c(16), c(8), c(0), 1.)) }
 }
+pub fn gradient(first: &str, second: &str) -> Result<Color> {
+    let rgb = |ink: &str| {
+        [1, 3, 5].map(|i| u8::from_str_radix(&ink[i..i + 2], 16).unwrap() as f64 / 255.)
+    };
+    let [r, g, b] = rgb(first);
+    let [u, v, w] = rgb(second);
+    let components = [r, g, b, 1., u, v, w, 1.];
+    // SAFETY: two sRGB+alpha stops are passed by value. Core Graphics
+    // copies all eight components. Null locations mean equal spacing.
+    unsafe {
+        let space = Owned::take(CGColorSpaceCreateWithName(kCGColorSpaceSRGB))?;
+        Owned::take(CGGradientCreateWithColorComponents(
+            space.ptr(),
+            components.as_ptr(),
+            null(),
+            2,
+        ))
+    }
+}
 pub struct NativePath(Owned);
 impl NativePath {
     pub fn ptr(&self) -> Ref {
@@ -31,6 +50,13 @@ impl NativePath {
     pub fn bounds(&self) -> Rect {
         // SAFETY: self owns a valid CGPathRef.
         unsafe { CGPathGetPathBoundingBox(self.ptr()) }
+    }
+    pub fn transformed_bounds(&self, m: &Transform) -> Result<Rect> {
+        // SAFETY: the path and the affine transform live through the copy.
+        unsafe {
+            let copy = Owned::take(CGPathCreateCopyByTransformingPath(self.ptr(), m))?;
+            Ok(CGPathGetPathBoundingBox(copy.ptr()))
+        }
     }
     pub fn polyline(&self) -> String {
         let mut out = String::new();

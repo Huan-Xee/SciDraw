@@ -233,7 +233,7 @@ fn invalid_metadata_and_changed_selection_are_rejected() {
 #[test]
 fn reject_bad_fragments_even_with_correct_checksums() {
     let data = make(&board());
-    for version in ["0.7.0", "1.5.1"] {
+    for version in ["0.7.0", "1.6.1"] {
         let bad = tamper(&data, "manifest.json", |m| {
             m["minAppVersion"] = version.into()
         });
@@ -415,4 +415,40 @@ fn localized_strip_templates_round_trip_and_require_v15_only_when_needed() {
         manifest["minAppVersion"] = "1.4.0".into()
     });
     assert!(load(&mislabeled).is_err());
+}
+
+#[test]
+fn styled_template_preserves_geometry_and_rejects_a_downgraded_manifest() {
+    let mut doc = board();
+    let node = &mut doc["nodes"][0];
+    node["lockAspect"] = false.into();
+    let data = make(&doc);
+    assert_eq!(load(&data).unwrap()["minAppVersion"], "1.6.0");
+    let node = &mut doc["nodes"][0];
+    node["rotationDeg"] = (-60).into();
+    node["flipY"] = true.into();
+    node["skewDeg"] = 27.into();
+    node["overrides"]["radiusMm"] = 3.into();
+    node["overrides"]["gradient"] = json!({"end":"#441177", "angle":-90});
+    node["overrides"]["shadow"] = json!({"x":-2, "y":5,"color":"#123456","opacity":0.5});
+    node["overrides"]["opacity"] = 0.8.into();
+    let data = make(&doc);
+    let pack = load(&data).unwrap();
+    assert_eq!(pack["minAppVersion"], "1.6.0");
+    let wire = object(&unpack(&data).unwrap()[SOURCE]).unwrap();
+    let entry = &wire["nodes"][0];
+    for k in ["overrides", "skewDeg", "rotationDeg", "flipY", "lockAspect"] {
+        assert_eq!(entry[k], doc["nodes"][0][k]);
+    }
+    let [x, y, w, h] = geometry::transform::visual_frame(entry);
+    assert!(
+        x >= 1.999
+            && y >= -0.001
+            && x + w <= wire["boardMm"][0].as_f64().unwrap() + 0.001
+            && y + h + 5. <= wire["boardMm"][1].as_f64().unwrap() + 0.001
+    );
+    let mislabeled = tamper(&data, "manifest.json", |m| {
+        m["minAppVersion"] = "1.5.0".into()
+    });
+    assert!(load(&mislabeled).unwrap_err().contains("1.6.0"));
 }

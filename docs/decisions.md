@@ -1,4 +1,10 @@
-# SciDraw 1.5.0 · 桌面应用架构
+# SciDraw 1.6.0 · 桌面应用架构
+
+### 构建 21 的绘制与变形
+
+- [拖绘交互](../apps/desktop/src/editor/sketch.ts)在按下指针时记录手势和修订号。[Rust 画布](../crates/canvas/src/manipulation.rs)计算比例约束、吸附和预览尺寸。松手时一次提交创建与缩放，取消手势不写入图稿。
+- [变换矩阵](../crates/geometry/src/transform.rs)供画布、连线、预检和导出共用。节点保留变换前的毫米尺寸。[存储约定](storage.md)说明新属性与旧工程的兼容范围。
+- [快捷键表](../apps/desktop/src/shortcuts.json)定义默认按键和保留组合。个人改键和浮动工具栏开关保存在本机。[实窗回归](../Tests/tauri-design.js)验证编辑与偏好设置的撤销边界。
 
 ### 构建 20 的本机设置
 

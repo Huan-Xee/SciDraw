@@ -1,10 +1,14 @@
 # SciDraw · English quick start
 
-[Overview and other languages](README.md) · [简体中文](README.zh-CN.md) · [Download for Apple Silicon](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-macOS-arm64.dmg) · [Release and checksum](https://github.com/Huan-Xee/SciDraw/releases/tag/v1.5.0)
+[Overview and other languages](README.md) · [简体中文](README.zh-CN.md) · [Download for Apple Silicon](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg) · [Release and checksum](https://github.com/Huan-Xee/SciDraw/releases/tag/v1.6.0)
 
-SciDraw 1.5.0 (build 20) runs on Apple Silicon Macs with macOS 13 or later. The app uses an ad hoc signature and has not been notarized by Apple. macOS may block it from opening.
+SciDraw 1.6.0 (build 21) runs on Apple Silicon Macs with macOS 13 or later. The app uses an ad hoc signature and has not been notarized by Apple. macOS may block it from opening.
 
 [Install the app](#install-the-app) · [Make your first edit](#try-one-edit) · [Connect an assistant](#connect-an-assistant)
+
+## Drawing in SciDraw 1.6
+
+Double-click a library shape to insert one copy. Click a shape once, then click the canvas to place it or drag to set its size. Hold Shift to switch the aspect lock, Option to suspend snapping or Esc to cancel. Change the default for an individual object in Properties. [Editing guide](docs/design-1.6.md)
 
 ## Settings
 
@@ -12,6 +16,7 @@ Press **⌘,**, click the gear at the bottom right, or choose **SciDraw → Sett
 
 - **General** lets you choose the appearance, language, window size and startup drawing. The default is a sample. You can start with a blank drawing instead. Opening a file and recovering unsaved work still take priority.
 - **Canvas & snapping** controls the size of new drawings, rulers, grid spacing and the two independent snapping switches. Hold Option while dragging to bypass snapping.
+- **Shortcuts** lets you customize 30 actions. Select a binding and press a new combination. Backspace clears it and Esc cancels recording.
 - **Export** selects PDF, SVG or PNG and a PNG resolution of 300 or 600 ppi for the desktop export dialog. You can change the options for each export.
 - **AI & connections** stores local model names and ports. Copying an MCP configuration does not connect a client. Review permissions before enabling access.
 
@@ -27,12 +32,12 @@ Click the globe in the lower right or use **SciDraw → Language**. Select 简�
 
 ## Install the app
 
-1. Download the [DMG](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-macOS-arm64.dmg) and [checksum file](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-macOS-arm64.dmg.sha256) to the same directory. In Terminal, run the command below in that directory. Check that it prints `OK`.
-2. Open the DMG and drag **SciDraw.app** to **Applications**. Eject the disk image. Download and unzip the [sample projects and tables](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-Examples.zip) separately.
+1. Download the [DMG](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg) and [checksum file](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg.sha256) to the same directory. In Terminal, run the command below in that directory. Check that it prints `OK`.
+2. Open the DMG and drag **SciDraw.app** to **Applications**. Eject the disk image. Download and unzip the [sample projects and tables](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-Examples.zip) separately.
 3. Open SciDraw. You can use the editor and export figures offline without connecting an assistant.
 
 ~~~sh
-shasum -a 256 -c SciDraw-1.5.0-macOS-arm64.dmg.sha256
+shasum -a 256 -c SciDraw-1.6.0-macOS-arm64.dmg.sha256
 ~~~
 
 ## Try one edit
@@ -59,9 +64,9 @@ Select the blue **Sampling band** in the startup example. In the inspector, leav
 
 ## Try the four-board example
 
-Open the [practice project](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.5.0/resources/examples/science.scidraw) in SciDraw 1.5. The images, measurements and calibration are synthetic.
+Open the [practice project](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.6.0/resources/examples/science.scidraw) in SciDraw 1.6. The images, measurements and calibration are synthetic.
 
-- **Heatmap.** Select the chart on the third board. Click **Edit data and chart** to edit the table. Choose **Line**, **Scatter**, **Box plot** or **Heatmap**. For a numeric x-axis, try the **时间序列** (time series) sheet of the [sample workbook](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.5.0/resources/examples/measurements.xlsx). Excel formulas use cached values. Recalculate the workbook before importing.
+- **Heatmap.** Select the chart on the third board. Click **Edit data and chart** to edit the table. Choose **Line**, **Scatter**, **Box plot** or **Heatmap**. For a numeric x-axis, try the **时间序列** (time series) sheet of the [sample workbook](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.6.0/resources/examples/measurements.xlsx). Excel formulas use cached values. Recalculate the workbook before importing.
 - **Micrograph.** Select the photo on the fourth board and open **Scale bar, insets and annotations**. The sample uses 0.25 µm per original pixel, so a 50 µm bar spans 200 original pixels. Use your own instrument calibration for real images. [See the controls](docs/verification/build17/photo.png).
 - **Flowchart.** The second board shows a recognition result. To try another, choose **AI figure recognition**, open a PDF or image, drag to select a region and click **Recognize locally**. Review text and arrow directions before **Add as new artboard**. Simple boxes and straight connections work best. The optional **Send selection** button sends the crop to a configured local vision service. With no crop it sends the entire current page.
 
@@ -79,9 +84,9 @@ Open the [practice project](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v
 
 Changing the selection requires a fresh grant. **Revoke access** revokes an individual grant. **Disconnect all agents** disconnects all clients. An external assistant may forward authorized data to a provider. A chart read includes its saved table, including any extra columns kept with **Keep unused columns**. Only share material you have permission to disclose.
 
-## Use the 1.5 tools
+## Assistant permissions
 
-Version 1.5 adds four optional tools to the original nine. Start SciDraw 1.5 and open **External agent → Enable local bridge → Copy configuration**. Update your MCP client and restart the connection. The command must point to the CLI inside this copy of SciDraw. The copied configuration includes `--lang` and the current language code. A terminal can run `scidraw help --lang en --json` to list all 13 tools.
+All four permissions below start off. Open SciDraw 1.6 and choose **External agent → Enable local bridge → Copy configuration**. Update your MCP client and restart the connection. The command must point to the CLI inside this copy of SciDraw. The copied configuration includes `--lang` and the current language code. A terminal can run `scidraw help --lang en --json` to list all 13 tools.
 
 | Allow in the pairing dialog | What your assistant can do |
 |---|---|

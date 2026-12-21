@@ -5,6 +5,7 @@ import type { Icons, Panels, Snapshot } from './editor';
 
 export interface View extends Panels {
   language: Language;
+  keys: Record<string, string>;
   pages: Snapshot['pages'];
   activePage: string;
   title: string;
@@ -33,7 +34,10 @@ interface Workbench {
 export const useWorkbench = create<Workbench>(() => ({ view: null, zoom: 100, icons: {} }));
 
 export function project(snapshot: Snapshot, panels: Panels, percent: number, icons: Icons) {
+  const keys = snapshot.appPrefs?.shortcuts ?? {};
+  const lastKeys = useWorkbench.getState().view?.keys;
   const view: View = {
+    keys: lastKeys && JSON.stringify(lastKeys) === JSON.stringify(keys) ? lastKeys : keys,
     ...panels,
     language: locale(),
     pages: snapshot.pages ?? [],

@@ -102,16 +102,7 @@ impl Output {
     }
 }
 
-pub use crate::bounds::{Point, Rect};
-#[repr(C)]
-pub struct Transform {
-    pub a: f64,
-    pub b: f64,
-    pub c: f64,
-    pub d: f64,
-    pub tx: f64,
-    pub ty: f64,
-}
+pub use crate::bounds::{Point, Rect, Transform};
 
 #[link(name = "CoreText", kind = "framework")]
 extern "C" {
@@ -181,6 +172,24 @@ extern "C" {
     pub fn CGPathCloseSubpath(path: Ref);
     pub fn CGPathGetCurrentPoint(path: Ref) -> Point;
     pub fn CGPathGetPathBoundingBox(path: Ref) -> Rect;
+    pub fn CGPathCreateCopyByTransformingPath(path: Ref, matrix: *const Transform) -> Ref;
+    pub fn CGGradientCreateWithColorComponents(
+        space: Ref,
+        components: *const f64,
+        locations: *const f64,
+        count: usize,
+    ) -> Ref;
+    pub fn CGContextSetAlpha(c: Ref, alpha: f64);
+    pub fn CGContextClip(c: Ref);
+    pub fn CGContextDrawLinearGradient(
+        c: Ref,
+        gradient: Ref,
+        start: Point,
+        end: Point,
+        options: u32,
+    );
+    pub fn CGContextBeginTransparencyLayerWithRect(c: Ref, rect: Rect, options: Ref);
+    pub fn CGContextEndTransparencyLayer(c: Ref);
     pub fn CGContextSaveGState(c: Ref);
     pub fn CGContextRestoreGState(c: Ref);
     pub fn CGContextSetFillColorWithColor(c: Ref, color: Ref);

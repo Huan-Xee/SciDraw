@@ -1,7 +1,7 @@
-import { message, tr } from '../i18n.ts';
+import { isWindows, message, tr } from '../i18n.ts';
 import type { Panels } from '../editor';
 import type { Diagram, Drag, EditorSnapshot, Item, Op } from './model';
-import { $, board, button, dlg, esc, ib } from './elements';
+import { $, board, button, canvas, dlg, esc, ib } from './elements';
 import { graphics } from './graphics';
 
 // Persistent edits always go through the native engine. Only the local
@@ -90,9 +90,19 @@ export const cancel = () => button('close', tr('取消'), '', 'padded');
 export function candidate(doc: Pick<Diagram, 'boards' | 'nodes' | 'edges' | 'order'>) {
   return graphics('art.candidate', doc);
 }
-export function pointer(e: MouseEvent) {
+export function pointerSpace() {
+  // WebView2 rounds the CSS width and height separately at fractional DPI.
+  // Use the actual uniform SVG viewBox scale and its centered origin for both
+  // endpoints and deltas. The unmounted canvas has no usable screen matrix.
+  const m = isWindows && canvas.getScreenCTM();
+  if (m && m.a > 0 && m.a === m.d && !m.b && !m.c) {
+    return { left: m.e, top: m.f, unit: m.a };
+  }
   const r = board.getBoundingClientRect();
-  return graphics('view.pointer', e.clientX, e.clientY, r.left, r.top, view.unit);
+  return { left: r.left, top: r.top, unit: view.unit };
+}
+export function pointer(e: MouseEvent, space = pointerSpace()) {
+  return graphics('view.pointer', e.clientX, e.clientY, space.left, space.top, space.unit);
 }
 dlg.addEventListener('close', () => {
   if (dlg.open) return;

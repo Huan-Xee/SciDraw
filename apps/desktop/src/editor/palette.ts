@@ -136,6 +136,13 @@ export const Palette = (() => {
       if (!groups.has(category)) groups.set(category, []);
       groups.get(category)!.push(c);
     }
+    // Keep the original catalog and search indices intact. Show the fixed
+    // and freely resizable variants together in the overview.
+    const basic = groups.get('基础图元');
+    if (basic) {
+      const pair = ['core.lib-square', 'core.lib-circle'].map(lib).filter((c): c is Card => !!c);
+      basic.splice(2, 0, ...pair);
+    }
     if (!isSpecial(group) && !groups.has(group)) group = source = '';
     if ($('#tiles')) mount();
   }
@@ -238,7 +245,7 @@ export const Palette = (() => {
     const label = (saved ? tr('取消收藏') : tr('收藏')) + ' · ' + name;
     const graphic = c.type.startsWith('core.lib-') ? '' : thumb(c);
     return `<div class="shape-slot">
-     <button class="tile" draggable="true" data-tile="${type}" aria-label="${name}" aria-description="${th('点击插入，或拖到画板')}">${graphic}${named ? `<span class="ellipsis">${name}</span>` : ''}</button>
+     <button class="tile" draggable="true" data-tile="${type}" aria-label="${name}" aria-description="${th('单击后在画布拖动绘制，双击直接插入')}">${graphic}${named ? `<span class="ellipsis">${name}</span>` : ''}</button>
      <button class="star" data-action="favorite" data-favorite="${type}" aria-pressed="${saved}" title="${label}" aria-label="${label}">${icon('star', 13)}</button>
      </div>`;
   }
@@ -255,7 +262,12 @@ export const Palette = (() => {
     for (const [category, items] of groups) {
       const heading = esc(groupLabel(category, items)),
         featured = category === '科研组件';
-      const visible = items.slice(0, featured ? 4 : 12);
+      const visible =
+        category === '通用'
+          ? ShapeLibrary.cards(items.slice(0, 14))
+              .filter((c) => !['core.lib-square', 'core.lib-circle'].includes(c.type))
+              .slice(0, 12)
+          : items.slice(0, featured ? 4 : 12);
       const title =
         visible.length === items.length
           ? `<h3>${heading}</h3>`

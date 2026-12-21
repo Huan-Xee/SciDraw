@@ -248,3 +248,73 @@ fn physical_strokes_and_medium_text_survive_drawio_and_native_rendering() {
     let part = &scidraw_geometry::node_parts(&back["nodes"][1]).unwrap()[0];
     assert_eq!(part["sw"].as_f64(), Some(0.75 * scidraw_geometry::PT));
 }
+
+#[test]
+fn shape_design_and_ratio_survive_drawio_with_standard_style_fields() {
+    let mx = |style: &str| {
+        format!(
+            r#"<mxGraphModel pageWidth="500" pageHeight="400"><root>
+        <mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="a" vertex="1" parent="1" style="{style}">
+        <mxGeometry x="40" y="55" width="60" height="60" as="geometry"/></mxCell>
+    </root></mxGraphModel>"#
+        )
+    };
+    let source=mx("rounded=0;opacity=75;aspect=fixed;rotation=-15;flipH=1;fillColor=#FFDD00;gradientColor=#33CCFF;gradientDirection=north;shadow=1;");
+    let mut doc = open(&import(source.as_bytes(), "drawio").unwrap());
+    let n = &mut doc["nodes"][0];
+    assert_eq!(n["type"], "core.shape");
+    assert_eq!(n["rotationDeg"], -15.0);
+    assert_eq!(n["flipX"], true);
+    assert!(scidraw_geometry::transform::constrained(n));
+    assert_eq!(n["overrides"]["opacity"], 0.75);
+    assert_eq!(
+        n["overrides"]["gradient"],
+        json!({"angle":270.0,"end":"#33CCFF"})
+    );
+    n["flipY"] = true.into();
+    n["lockAspect"] = false.into();
+    n["skewDeg"] = (-31.5).into();
+    n["overrides"]["gradient"]["angle"] = (-70.).into();
+    n["overrides"]["radiusMm"] = 2.5.into();
+    n["overrides"]["shadow"] = json!({"x":-3.25,"y":1.5,"opacity":0.4,"color":"#334455"});
+    let bytes = drawio(&doc).unwrap();
+    let data = std::str::from_utf8(&bytes).unwrap();
+    for token in [
+        "rotation=-15",
+        "opacity=75",
+        "flipH=1",
+        "flipV=1",
+        "gradientColor=#33CCFF",
+        "gradientDirection=north",
+        "aspect=variable",
+    ] {
+        assert!(data.contains(token), "{token}");
+    }
+    let back = open(&import(&bytes, "drawio").unwrap());
+    for field in [
+        "type",
+        "rotationDeg",
+        "skewDeg",
+        "flipX",
+        "flipY",
+        "lockAspect",
+        "overrides",
+    ] {
+        assert_eq!(doc["nodes"][0][field], back["nodes"][0][field], "{field}");
+    }
+    let redirected = data.replace("gradientDirection=north", "gradientDirection=west");
+    let changed = open(&import(redirected.as_bytes(), "drawio").unwrap());
+    assert_eq!(changed["nodes"][0]["overrides"]["gradient"]["angle"], 180.0);
+    for invalid in [
+        "opacity=NaN;",
+        "rotation=1e500;",
+        "scidrawSkew=-90;",
+        "shadow=1;scidrawShadowAlpha=2;",
+    ] {
+        assert!(
+            import(mx(invalid).as_bytes(), "drawio").is_err(),
+            "{invalid}"
+        );
+    }
+}

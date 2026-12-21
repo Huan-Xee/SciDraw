@@ -3,12 +3,15 @@
 pub mod chart;
 mod components;
 mod drawing;
+pub mod effects;
 mod formula;
 mod library;
 mod paths;
 pub mod photo;
 mod routing;
+pub mod transform;
 mod vector;
+pub mod vertices;
 pub use components::{catalog, make_node, ports, refresh, validate_params, validate_snapshot};
 pub use drawing::{node_parts, scene};
 #[cfg(not(target_arch = "wasm32"))]
@@ -117,6 +120,8 @@ pub fn invoke(action: &str, args: V) -> Result<V> {
     match action.strip_prefix("G.").unwrap_or(action) {
         "tex.prepare" => formula::tex::prepare(a, b, c),
         "tex.operations" => formula::tex::operations(a, b, c),
+        "appearance" => Ok(effects::controls(a)),
+        "constrained" => Ok(transform::constrained(a).into()),
         "ink" => Ok(INK.into()),
         "blue" => Ok(BLUE.into()),
         "pale" => Ok(PALE.into()),

@@ -81,12 +81,28 @@
       }
     },
     "strokePt": {"type":"number","minimum":0.01,"maximum":60},
+    "unitOpacity": {"type":"number","minimum":0,"maximum":1},
+    "degrees": {"type":"number","minimum":-360,"maximum":360},
+    "gradient": {
+      "type":"object","additionalProperties":false,"required":["end","angle"],
+      "properties":{"end":{"$ref":"#/$defs/color"},"angle":{"$ref":"#/$defs/degrees"}}
+    },
+    "shadow": {
+      "type":"object","additionalProperties":false,"required":["x","y","color","opacity"],
+      "properties":{
+        "x":{"type":"number","minimum":-50,"maximum":50},"y":{"type":"number","minimum":-50,"maximum":50},
+        "color":{"$ref":"#/$defs/color"},"opacity":{"$ref":"#/$defs/unitOpacity"}
+      }
+    },
     "overrides": {
       "type": "object", "additionalProperties": false,
       "properties": {
         "fill": {"$ref": "#/$defs/color"}, "ink": {"$ref": "#/$defs/color"}, "accent": {"$ref": "#/$defs/color"},
         "strokePt": {"$ref":"#/$defs/strokePt"},
         "printScale": {"type":"number","minimum":0.01,"maximum":100},
+        "radiusMm":{"type":"number","minimum":0,"maximum":500},
+        "opacity":{"$ref":"#/$defs/unitOpacity"},
+        "gradient":{"$ref":"#/$defs/gradient"},"shadow":{"$ref":"#/$defs/shadow"},
         "size": {"type": "number", "minimum": 3, "maximum": 96},
         "weight": {"enum": [400, 500, 600, 700]}
       }
@@ -214,7 +230,9 @@
       "properties": {
         "id": {"$ref": "#/$defs/id"}, "boardId": {"$ref": "#/$defs/id"}, "parentId": {"type": "null"},
         "name": {"$ref": "#/$defs/label"}, "type": {"type": "string", "maxLength": 200},
-        "params": {"type": "object"}, "frameMm": {"$ref": "#/$defs/frame"}, "rotationDeg": {"const": 0},
+        "params": {"type": "object"}, "frameMm": {"$ref": "#/$defs/frame"}, "rotationDeg": {"$ref":"#/$defs/degrees"},
+        "skewDeg":{"type":"number","minimum":-65,"maximum":65},
+        "flipX":{"type":"boolean"},"flipY":{"type":"boolean"},"lockAspect":{"type":"boolean"},
         "locks": {"$ref": "#/$defs/locks"}, "styleRef": {"const": "paper"}, "overrides": {"$ref": "#/$defs/overrides"},
         "snapshotRef": {"type": "string", "pattern": "^snapshots/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\\.json$"}
       },

@@ -192,7 +192,11 @@ fn bounds(doc: &Value, unit: &Unit, include_labels: bool) -> Reply<BoxMm> {
                 }
             }
         }
-        Ok::<_, Value>(rect)
+        let [x, y, w, h] = scidraw_geometry::transform::bounds(
+            scidraw_geometry::transform::matrix(node),
+            [rect.x, rect.y, rect.w, rect.h],
+        );
+        Ok::<_, Value>(BoxMm { x, y, w, h })
     });
     let first = nodes.next().ok_or_else(|| invalid("编组为空"))??;
     nodes.try_fold(first, |rect, n| Ok(rect.union(n?)))
@@ -521,7 +525,8 @@ pub(super) fn arrange(doc: &mut Value, op: &Value) -> Reply<()> {
         "distributeX" | "distributeY" => distribute(&mut target, kind == "distributeX")?,
         "auto" | "grid" => arrange_automatically(doc, &units, &mut target, kind == "auto")?,
         _ => {
-            for r in &mut target[1..] {
+            for (i, r) in target.iter_mut().enumerate().skip(1) {
+                let before = *r;
                 match kind {
                     "left" => r.x = anchor.x,
                     "hCenter" => r.x = anchor.x + (anchor.w - r.w) / 2.,
@@ -536,6 +541,20 @@ pub(super) fn arrange(doc: &mut Value, op: &Value) -> Reply<()> {
                         r.h = anchor.h;
                     }
                     _ => return Err(invalid("未知排版方式")),
+                }
+                if (r.w != before.w || r.h != before.h)
+                    && units[i]
+                        .nodes
+                        .iter()
+                        .any(|j| scidraw_geometry::transform::constrained(&doc["nodes"][*j]))
+                {
+                    let k = match kind {
+                        "sameWidth" => r.w / before.w,
+                        "sameHeight" => r.h / before.h,
+                        _ => (r.w / before.w).min(r.h / before.h),
+                    };
+                    r.w = before.w * k;
+                    r.h = before.h * k;
                 }
             }
         }
@@ -613,6 +632,14 @@ pub(super) fn publication(doc: &mut Value, op: &Value) -> Reply<()> {
                 }
                 let s = &mut n["overrides"];
                 scale_stroke(s, scale)?;
+                if let Some(r) = s.get_mut("radiusMm") {
+                    *r = round(mm(r)? * scale).into();
+                }
+                if let Some(shadow) = s.get_mut("shadow") {
+                    for k in ["x", "y"] {
+                        shadow[k] = round(mm(&shadow[k])? * scale).into();
+                    }
+                }
                 s["printScale"] = (s["printScale"].as_f64().unwrap_or(1.) * scale).into();
             }
             for e in doc["edges"].as_array_mut().unwrap() {

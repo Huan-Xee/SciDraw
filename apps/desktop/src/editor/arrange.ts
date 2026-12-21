@@ -1,4 +1,5 @@
 import { tr, th } from '../i18n.ts';
+import { titleWithKey } from '../shortcuts';
 import { dlg } from './elements';
 import { current, state, tip, dialogType, edit, show } from './session';
 import type { Diagram, Op } from './model';
@@ -203,7 +204,7 @@ export const SciArrange = (() => {
     return `<div class="arrange-tools">
       <div class="arrange-unit">
         <div class="spread"><b>${th('组合')}</b><small>${summary}</small></div>
-        <div class="arrange-bar">${unit('group', count < 2, tr('编组  ⌘G'))}${unit('ungroup', !groups.size, tr('取消最外层编组  ⇧⌘G'))}</div>
+        <div class="arrange-bar">${unit('group', count < 2, titleWithKey(state.appPrefs.shortcuts, 'group', tr('编组')))}${unit('ungroup', !groups.size, titleWithKey(state.appPrefs.shortcuts, 'ungroup', tr('取消最外层编组')))}</div>
         <div class="arrange-scale">
           <label>${th('比例')}</label>
           <div><input type="number" data-arrange-scale aria-label="${th('整体缩放百分比')}" min="5" max="1000" step="any" value="100"><span>%</span></div>

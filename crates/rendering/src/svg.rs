@@ -56,50 +56,91 @@ pub(super) fn encode(
         writeln!(xml, r##"<rect width="{w}" height="{h}" fill="#FFFFFF"/>"##).unwrap();
     }
     let mut images = std::collections::HashSet::new();
-    for (i, p) in parts.iter().enumerate() {
-        let attrs = format!(r#"id="part-{i}" fill="{}""#, p.fill.name);
-        match &p.shape {
-            Shape::Image(photo) => {
-                let key = &photo.asset.key;
-                let frame = photo.frame;
-                let [x, y, w, h] = photo.crop.map(num);
-                if images.insert(key) {
-                    writeln!(xml,r#"<defs><image id="img-{key}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,{}"/></defs>"#,photo.asset.data).unwrap();
-                }
-                writeln!(xml,r##"<svg {attrs} x="{}" y="{}" width="{}" height="{}" viewBox="{x} {y} {w} {h}" preserveAspectRatio="none" overflow="hidden"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#img-{key}"/></svg>"##,num(frame.origin.x),num(frame.origin.y),num(frame.w),num(frame.h)).unwrap();
+    let mut index = 0;
+    for node in parts.chunk_by(|a, b| a.id == b.id && a.opacity == b.opacity) {
+        let opacity = node[0].opacity;
+        if opacity < 1. {
+            writeln!(xml, r#"<g opacity="{opacity}">"#).unwrap();
+        }
+        for parts in node.chunk_by(|a, b| a.shade == b.shade) {
+            if let Some(alpha) = parts[0].shade {
+                writeln!(xml, r#"<g opacity="{alpha}">"#).unwrap();
             }
-            Shape::Label(t) => {
-                let text = format_label(&t.value);
-                let style = if t.italic {
-                    r#" font-style="italic""#
-                } else {
-                    ""
-                };
-                writeln!(xml,r#"<text {attrs} x="{}" y="{}" text-anchor="{}" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="{}" font-weight="{}"{style} xml:space="preserve">{text}</text>"#,num(t.x),num(t.y),t.anchor,num(t.size),t.weight).unwrap();
-            }
-            Shape::Path { svg, .. } => {
-                write!(xml, "<{svg} {attrs}").unwrap();
-                if p.sw > 0. {
-                    write!(
+            for p in parts {
+                let i = index;
+                index += 1;
+                if let Some(m) = &p.matrix {
+                    writeln!(
                         xml,
-                        r#" stroke="{}" stroke-width="{}""#,
-                        p.stroke.name,
-                        num(p.sw)
+                        r#"<g transform="matrix({} {} {} {} {} {})">"#,
+                        num(m.a),
+                        num(m.b),
+                        num(m.c),
+                        num(m.d),
+                        num(m.tx),
+                        num(m.ty)
                     )
                     .unwrap();
-                    if !p.dash.is_empty() {
-                        let d = p
-                            .dash
-                            .iter()
-                            .copied()
-                            .map(num)
-                            .collect::<Vec<_>>()
-                            .join(" ");
-                        write!(xml, r#" stroke-dasharray="{d}""#).unwrap();
+                }
+                let attrs = if let Some(g) = &p.gradient {
+                    writeln!(xml,r#"<defs><linearGradient id="grad-{i}" gradientUnits="userSpaceOnUse" x1="{}" y1="{}" x2="{}" y2="{}"><stop offset="0" stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient></defs>"#,num(g.start.x),num(g.start.y),num(g.end.x),num(g.end.y),p.fill.name,g.color).unwrap();
+                    format!(r#"id="part-{i}" fill="url(#grad-{i})""#)
+                } else {
+                    format!(r#"id="part-{i}" fill="{}""#, p.fill.name)
+                };
+                match &p.shape {
+                    Shape::Image(photo) => {
+                        let key = &photo.asset.key;
+                        let frame = photo.frame;
+                        let [x, y, w, h] = photo.crop.map(num);
+                        if images.insert(key) {
+                            writeln!(xml,r#"<defs><image id="img-{key}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="data:image/png;base64,{}"/></defs>"#,photo.asset.data).unwrap();
+                        }
+                        writeln!(xml,r##"<svg {attrs} x="{}" y="{}" width="{}" height="{}" viewBox="{x} {y} {w} {h}" preserveAspectRatio="none" overflow="hidden"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#img-{key}"/></svg>"##,num(frame.origin.x),num(frame.origin.y),num(frame.w),num(frame.h)).unwrap();
+                    }
+                    Shape::Label(t) => {
+                        let text = format_label(&t.value);
+                        let style = if t.italic {
+                            r#" font-style="italic""#
+                        } else {
+                            ""
+                        };
+                        writeln!(xml,r#"<text {attrs} x="{}" y="{}" text-anchor="{}" font-family="'Helvetica Neue','PingFang SC',sans-serif" font-size="{}" font-weight="{}"{style} xml:space="preserve">{text}</text>"#,num(t.x),num(t.y),t.anchor,num(t.size),t.weight).unwrap();
+                    }
+                    Shape::Path { svg, .. } => {
+                        write!(xml, "<{svg} {attrs}").unwrap();
+                        if p.sw > 0. {
+                            write!(
+                                xml,
+                                r#" stroke="{}" stroke-width="{}""#,
+                                p.stroke.name,
+                                num(p.sw)
+                            )
+                            .unwrap();
+                            if !p.dash.is_empty() {
+                                let d = p
+                                    .dash
+                                    .iter()
+                                    .copied()
+                                    .map(num)
+                                    .collect::<Vec<_>>()
+                                    .join(" ");
+                                write!(xml, r#" stroke-dasharray="{d}""#).unwrap();
+                            }
+                        }
+                        xml.push_str("/>\n");
                     }
                 }
-                xml.push_str("/>\n");
+                if p.matrix.is_some() {
+                    xml.push_str("</g>\n");
+                }
             }
+            if parts[0].shade.is_some() {
+                xml.push_str("</g>\n");
+            }
+        }
+        if opacity < 1. {
+            xml.push_str("</g>\n");
         }
     }
     xml.push_str("</svg>\n");

@@ -13,6 +13,7 @@ mod layout;
 mod pages;
 pub mod panels;
 mod project;
+mod repeat;
 
 use access::{Proposal, Session};
 use serde_json::{json, Value};
@@ -200,6 +201,7 @@ pub struct Engine<S> {
     selected: Vec<String>,
     selection_version: u64,
     busy: bool,
+    repeat: Option<repeat::Edit>,
     history: VecDeque<HistoryEntry>,
     future: Vec<HistoryEntry>,
     events: VecDeque<Value>,
@@ -221,6 +223,7 @@ impl<S: Services> Engine<S> {
             selected: Vec::new(),
             selection_version: 0,
             busy: false,
+            repeat: None,
             history: VecDeque::new(),
             future: Vec::new(),
             events: VecDeque::new(),
@@ -230,6 +233,10 @@ impl<S: Services> Engine<S> {
             next_grant: 0,
             proposals: Vec::new(),
         }
+    }
+
+    pub fn can_repeat(&self) -> bool {
+        self.repeat.is_some()
     }
 
     pub fn set_default_labels(
@@ -314,12 +321,36 @@ impl<S: Services> Engine<S> {
                 if a["revision"] != self.doc["revision"] {
                     return Err(reject("REVISION_CONFLICT", "图稿已更新，请重新操作"));
                 }
-                let plan = self.build(&a["ops"])?;
+                let replay = a["ops"][0]["op"] == "editor.repeat";
+                let reloaded;
+                let ops = if replay {
+                    if array(&a["ops"]).len() != 1 {
+                        return Err(invalid("重复操作不能与其他操作合并"));
+                    }
+                    keys(&a["ops"][0], "op")?;
+                    reloaded = self
+                        .repeat
+                        .as_ref()
+                        .ok_or_else(|| invalid("暂无可重复的操作"))?
+                        .operations(&self.doc, &self.selected)?;
+                    &reloaded
+                } else {
+                    &a["ops"]
+                };
+                let plan = self.build(ops)?;
+                let repeat = if replay {
+                    None
+                } else {
+                    repeat::Edit::capture(&self.doc, ops)
+                };
                 let label = a["label"]
                     .as_str()
                     .filter(|s| !s.is_empty())
                     .unwrap_or("编辑");
                 self.commit(plan.doc, plan.diff, "手动", label, Action::Edit(None))?;
+                if !replay {
+                    self.repeat = repeat;
+                }
                 if !plan.created.is_empty() {
                     self.select(plan.created);
                 }
@@ -384,6 +415,7 @@ impl<S: Services> Engine<S> {
         }
         self.selection_version += 1;
         self.busy = false;
+        self.repeat = None;
         self.history.clear();
         self.future.clear();
         self.events.clear();

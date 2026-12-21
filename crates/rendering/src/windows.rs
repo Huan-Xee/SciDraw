@@ -163,7 +163,9 @@ pub(super) fn layout(
                 b.width().into(),
                 b.height().into(),
             );
-            part.bounds = t.bounds;
+            part.bounds = part.matrix.as_deref().map_or(t.bounds, |m| {
+                crate::geometry::transformed_bounds(*m, t.bounds)
+            });
             measured[i] = true;
         }
     }
@@ -197,6 +199,39 @@ pub(super) fn raster_size(bytes: &[u8]) -> Result<[usize; 2]> {
 pub(super) struct FontReport {
     pub total: usize,
     pub embedded: usize,
+}
+
+/// Board-only, opaque sRGB preview. Never sample the screen or WebView.
+pub struct Colors {
+    pixels: tiny_skia::Pixmap,
+    board: [f64; 2],
+}
+impl Colors {
+    pub fn render(scene: &serde_json::Value) -> std::result::Result<Self, String> {
+        let scene = Scene::new(scene).map_err(|e| e.describe())?;
+        let zoom = (2048. / scene.width.max(scene.height)).min(25.);
+        let side = |mm: f64| (mm * zoom).ceil().clamp(1., 2048.) as usize;
+        let pixels = scene
+            .draw_pixels(side(scene.width), side(scene.height), true)
+            .map_err(|e| e.describe())?;
+        Ok(Self {
+            pixels,
+            board: [scene.width, scene.height],
+        })
+    }
+
+    pub fn sample(&self, point: [f64; 2]) -> Option<String> {
+        let index = |i: usize, pixels: u32| {
+            (0.0..=self.board[i])
+                .contains(&point[i])
+                .then(|| ((point[i] / self.board[i] * pixels as f64) as u32).min(pixels - 1))
+        };
+        let p = self.pixels.pixel(
+            index(0, self.pixels.width())?,
+            index(1, self.pixels.height())?,
+        )?;
+        Some(format!("#{:02X}{:02X}{:02X}", p.red(), p.green(), p.blue()))
+    }
 }
 impl Scene {
     pub(super) fn proof_pdf(&self) -> Result<(Vec<u8>, FontReport)> {
@@ -233,18 +268,25 @@ impl Scene {
             .map_err(|e| Failure::new(e, "RESOURCE_LIMIT"))?;
         self.encode_png(ppi)
     }
-    fn encode_png(&self, ppi: u64) -> Result<Vec<u8>> {
-        let (w, h) = crate::pixels(self.width, self.height, ppi);
+    fn draw_pixels(&self, w: usize, h: usize, white: bool) -> Result<tiny_skia::Pixmap> {
         if !crate::bitmap_fits(w, h) {
             return Err(Failure::limit("PNG 位图尺寸超限"));
         }
-        let invalid = || Failure::new("PNG 编码或尺寸校验失败", "EXPORT_INVALID");
-        let mut pixmap = tiny_skia::Pixmap::new(w as u32, h as u32).ok_or_else(invalid)?;
+        let mut pixmap = tiny_skia::Pixmap::new(w as u32, h as u32)
+            .ok_or_else(|| Failure::new("无法创建位图", "EXPORT_FAILED"))?;
+        if white {
+            pixmap.fill(tiny_skia::Color::WHITE);
+        }
         let size = self.tree.size();
         let scale =
             tiny_skia::Transform::from_scale(w as f32 / size.width(), h as f32 / size.height());
         resvg::render(&self.tree, scale, &mut pixmap.as_mut());
-        let mut rgba = pixmap.take();
+        Ok(pixmap)
+    }
+    fn encode_png(&self, ppi: u64) -> Result<Vec<u8>> {
+        let (w, h) = crate::pixels(self.width, self.height, ppi);
+        let invalid = || Failure::new("PNG 编码或尺寸校验失败", "EXPORT_INVALID");
+        let mut rgba = self.draw_pixels(w, h, false)?.take();
         if self.transparent {
             // tiny-skia uses premultiplied RGBA while PNG stores straight alpha.
             for pixel in rgba.as_chunks_mut::<4>().0 {

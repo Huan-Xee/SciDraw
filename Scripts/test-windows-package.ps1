@@ -1,6 +1,9 @@
 # Only run on a trusted local artifact produced by build-windows.ps1 -Package.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Archive)
+param(
+    [Parameter(Mandatory)][string]$Archive,
+    [ValidateSet('science','design')][string]$Example = 'science'
+)
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or $PSVersionTable.PSVersion.Major -lt 7) { throw 'Use PowerShell 7 on Windows.' }
 $source = (Resolve-Path -LiteralPath $Archive).Path
@@ -27,13 +30,19 @@ foreach ($file in $all) {
 Write-Host "Verified $($manifest.files.Count) files at revision $($manifest.revision)."
 $app = Join-Path $base 'SciDraw.exe'
 $cli = Join-Path $base 'bin\scidraw.exe'
-$sample = Join-Path $base 'examples\science.scidraw'
+$sample = Join-Path $base "examples\$Example.scidraw"
+$before = (Get-FileHash -LiteralPath $sample -Algorithm SHA256).Hash
 $project = [IO.Compression.ZipFile]::OpenRead($sample)
 try {
     $reader = [IO.StreamReader]::new($project.GetEntry('document.json').Open())
     try { $doc = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
 } finally { $project.Dispose() }
-if (-not $doc.title -or $doc.pages.Count -ne 4) { throw 'Expected the four-board science sample.' }
+$expected = if ($Example -eq 'science') { 4 } else { 2 }
+if (-not $doc.title -or $doc.pages.Count -ne $expected) { throw "Expected $expected boards in $Example." }
+if ($Example -eq 'design' -and ($doc.nodes[0].rotationDeg -ne 30 -or
+        -not $doc.nodes[0].flipX -or $doc.nodes[1].overrides.gradient.angle -ne 60)) {
+    throw 'Expected the 1.6 transform and gradient example.'
+}
 $previous = @{}
 foreach ($key in 'Path','LOCALAPPDATA','WEBVIEW2_USER_DATA_FOLDER','SCIDRAW_BRIDGE_INSTANCE') {
     $previous[$key] = [Environment]::GetEnvironmentVariable($key)
@@ -70,4 +79,7 @@ try {
     }
 }
 if ($process.ExitCode -ne 0) { throw "Unexpected exit code $($process.ExitCode)" }
-Write-Host 'Portable launch and clean exit passed.'
+if ((Get-FileHash -LiteralPath $sample -Algorithm SHA256).Hash -ne $before) {
+    throw 'Opening the packaged example changed the project.'
+}
+Write-Host "Portable launch, clean exit and unchanged $Example project passed."

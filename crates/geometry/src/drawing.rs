@@ -72,6 +72,10 @@ fn strip_captions(locale: &str, count: f64, recent: f64) -> (String, String, Str
 }
 
 pub fn node_parts(n: &V) -> Result<V> {
+    effects::decorate(n, raw_parts(n)?)
+}
+
+pub(crate) fn raw_parts(n: &V) -> Result<V> {
     // Frames and type sizes already use the final physical dimensions. Apply
     // printScale only to fixed offsets, strokes and radii. Computing paths in
     // the final frame avoids quantizing every glyph and Bézier point twice.

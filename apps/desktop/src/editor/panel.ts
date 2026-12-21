@@ -1,7 +1,7 @@
 import { tr, th } from '../i18n.ts';
 import { $, dlg, esc, fmt } from './elements';
 import { cancel, current, edit, show, state, tip } from './session';
-import type { Op, Diagram } from './model';
+import type { Op, Diagram, Shape } from './model';
 
 // Each host request resolves to the particular payload returned by
 // Desktop::workshop. The document token travels with every request.
@@ -76,6 +76,9 @@ type Request =
   | { kind: 'versions' }
   | { kind: 'versionPreview'; key: string; index: number }
   | { kind: 'checkpoint'; name: string }
+  | { kind: 'colorStart' }
+  | { kind: 'colorAt'; token: string; point: [number, number] }
+  | { kind: 'colorStop'; token: string }
   | { kind: 'styleSample'; id: string }
   | { kind: 'import'; format: string; source?: string }
   | { kind: 'diagram'; source?: string; mode: string }
@@ -139,7 +142,10 @@ interface Replies {
   versions: Version[];
   versionPreview: { title: string; pages: string[]; preview: Preview };
   checkpoint: { entries: Version[]; key: string };
-  styleSample: BrushStyle;
+  colorStart: string;
+  colorStop: null;
+  colorAt: string | null;
+  styleSample: BrushStyle & Pick<Shape['overrides'], 'opacity' | 'radiusMm' | 'shadow' | 'gradient'>;
   import: ImportResult | null;
   diagram: ImportResult;
   mediaOpen: { ticket: string } | null;
@@ -224,7 +230,8 @@ export function live<R extends PreviewRequest>(
     p.ok.disabled = true;
     pending = null;
     clearTimeout(timer);
-    $('#sci-result').innerHTML = `<p>${th('正在生成预览…')}</p>`;
+    if (p.root.id !== 'sci-appearance' || !$('#sci-result img'))
+      $('#sci-result').innerHTML = `<p>${th('正在生成预览…')}</p>`;
     tip('');
     timer = window.setTimeout(
       async () => {
@@ -243,7 +250,7 @@ export function live<R extends PreviewRequest>(
           }
         }
       },
-      now ? 0 : 180,
+      now ? 0 : p.root.id === 'sci-appearance' ? 75 : 180,
     );
   };
   p.root.oninput = () => update();

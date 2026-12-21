@@ -380,6 +380,20 @@ impl Candidate {
                 n["frameMm"]["x"] = xy[0].clone();
                 n["frameMm"]["y"] = xy[1].clone();
             }
+            "node.vertex" => {
+                let n = self.node(&key)?;
+                for k in ["params", "position", "style"] {
+                    unlocked(n, k)?;
+                }
+                g::vertices::edit(n, op)?;
+            }
+            "node.transform" => {
+                keys(op, "op id patch")?;
+                keys(p, "rotationDeg skewDeg flipX flipY lockAspect")?;
+                let n = self.node(&key)?;
+                unlocked(n, "position")?;
+                patch(n, p)?;
+            }
             "node.resize" => {
                 let n = self.node(&key)?;
                 unlocked(n, "position")?;
@@ -419,6 +433,7 @@ impl Candidate {
             "guide.add" | "guide.move" | "guide.delete" | "guide.clear" => {
                 guides::apply(&mut self.doc, op)?
             }
+            "order.selection" => groups::reorder(&mut self.doc, op)?,
             "group.create" | "group.release" => groups::change(&mut self.doc, op)?,
             "group.move" => layout::move_group(&mut self.doc, op)?,
             "group.duplicate" => {

@@ -201,7 +201,7 @@ fn portable(node: &Value) -> Reply<()> {
 }
 
 fn validate_node(n: &Value, b: &Value, catalog: &Value) -> Reply<()> {
-    keys(n,"id boardId parentId type name params frameMm rotationDeg locks styleRef overrides snapshotRef snapshot photoData")?;
+    keys(n,"id boardId parentId type name params frameMm rotationDeg skewDeg flipX flipY lockAspect locks styleRef overrides snapshotRef snapshot photoData")?;
     if n["type"] == "core.photo" {
         scidraw_archive::photo::bytes(&n["photoData"], &n["params"])
             .map_err(|msg| invalid(&msg))?;
@@ -210,7 +210,7 @@ fn validate_node(n: &Value, b: &Value, catalog: &Value) -> Reply<()> {
     }
     if n["boardId"] != b["id"]
         || n.get("parentId") != Some(&Value::Null)
-        || n["rotationDeg"] != 0
+        || !g::effects::valid_transform(n)
         || !g::string(&n["name"], 200)
         || !g::string(&n["type"], 200)
         || n["styleRef"] != "paper"
@@ -242,7 +242,7 @@ fn validate_node(n: &Value, b: &Value, catalog: &Value) -> Reply<()> {
     }
     keys(
         &n["overrides"],
-        "fill ink accent size weight printScale strokePt",
+        "fill ink accent size weight printScale strokePt radiusMm gradient shadow opacity",
     )?;
     for (k, v) in n["overrides"].as_object().unwrap() {
         let ok = match k.as_str() {
@@ -252,6 +252,9 @@ fn validate_node(n: &Value, b: &Value, catalog: &Value) -> Reply<()> {
                     && !matches!(text(&n["type"]), "core.math" | "core.text")
                     && (n["type"] != "core.vector" || n["params"]["stroke"] == true)
                     && g::stroke_pt(v)
+            }
+            _ if g::effects::FIELDS.contains(&k.as_str()) => {
+                g::effects::supports(n, k) && g::effects::valid(k, v)
             }
             _ => brush::valid_field(k, v),
         };

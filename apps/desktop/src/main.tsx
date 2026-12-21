@@ -9,6 +9,7 @@ import './editor/styles/equations.css';
 import './editor/styles/packstudio.css';
 import './editor/styles/studio.css';
 import './workbench.css';
+import './editor/styles/design.css';
 import './settings.css';
 import { applyTheme } from './preferences';
 

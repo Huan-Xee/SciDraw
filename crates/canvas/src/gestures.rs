@@ -12,7 +12,7 @@ fn position(doc: &V, shape: Rect) -> [f64; 2] {
     let mut y = (height - h) / 2.;
     let overlaps = |x: f64, y: f64| {
         array(&doc["nodes"]).iter().any(|n| {
-            let f = Rect::from(&n["frameMm"]);
+            let f = Rect::visual(n);
             x < f.x + f.w + 2. && x + w + 2. > f.x && y < f.y + f.h + 2. && y + h + 2. > f.y
         })
     };
@@ -180,35 +180,8 @@ pub(super) fn drag(doc: &mut V, t: &V, unit: f64, smart: bool, step: f64) -> Res
             }
             (xy, json!([{"op":"edge.setWaypoints","id":id,"points":pts}]))
         }
-        "resize" => {
-            let page = page.clone();
-            let node = doc["nodes"]
-                .as_array_mut()
-                .and_then(|v| v.iter_mut().find(|n| n["id"] == *id))
-                .ok_or_else(|| invalid("图元不存在"))?;
-            let mut f = Rect::from(&node["frameMm"]);
-            let corner = text(&t["corner"]);
-            let (right, bottom) = (corner.starts_with('1'), corner.ends_with('1'));
-            let x = f.x + if right { f.w } else { 0. };
-            let y = f.y + if bottom { f.h } else { 0. };
-            let xy = alignment::point(round(x + dx), round(y + dy), step, &page);
-            if !right {
-                f.x = xy[0]
-            }
-            if !bottom {
-                f.y = xy[1]
-            }
-            f.w = round(f.w + if right { xy[0] - x } else { x - xy[0] });
-            f.h = round(f.h + if bottom { xy[1] - y } else { y - xy[1] });
-            if f.w <= 0. || f.h <= 0. {
-                return Ok(V::Null);
-            }
-            node["frameMm"] = json!(f);
-            (
-                xy,
-                json!([{"op":"node.move","id":id,"atMm":[f.x,f.y]},{"op":"node.resize","id":id,"patch":{"w":f.w,"h":f.h}}]),
-            )
-        }
+        "vertex" => return vertices::drag(doc, t, step, unit),
+        "resize" | "rotate" | "skew" => return manipulation::drag(doc, t, step),
         _ => return Err(invalid("未知拖动模式")),
     };
     Ok(
@@ -223,7 +196,7 @@ fn marquee(args: &V) -> V {
     let ids: Vec<_> = array(&args[0]["nodes"])
         .iter()
         .filter(|n| {
-            let f = Rect::from(&n["frameMm"]);
+            let f = Rect::visual(n);
             if dx >= 0. {
                 f.x >= x && f.x + f.w <= x1 && f.y >= y && f.y + f.h <= y1
             } else {
@@ -249,6 +222,15 @@ fn duplicate(ns: &V, edges: &V) -> V {
         let f = &n["frameMm"];
         if n["snapshot"].is_null() {
             ops.push(json!({"op":"node.resize","id":id,"patch":{"w":f["w"],"h":f["h"]}}))
+        }
+        let mut transform = json!({});
+        for k in ["rotationDeg", "skewDeg", "flipX", "flipY", "lockAspect"] {
+            if let Some(v) = n.get(k).filter(|v| k != "rotationDeg" || num(v) != 0.) {
+                transform[k] = v.clone();
+            }
+        }
+        if transform != json!({}) {
+            ops.push(json!({"op":"node.transform","id":id,"patch":transform}));
         }
         if n["overrides"].as_object().is_some_and(|p| !p.is_empty()) {
             ops.push(json!({"op":"style.patch","id":id,"patch":n["overrides"]}))
@@ -276,6 +258,8 @@ pub(super) fn invoke(tag: &str, mut args: V) -> Result<V> {
             args[0] = doc;
             return placement(&args);
         }
+        "sketch" => return manipulation::sketch(&doc, &args),
+        "dimension" => manipulation::dimension(&doc, text(&args[1]), num(&args[2])),
         "insert" => json!(position(&doc, tile(&args[1], &args[2])?)),
         "marquee" => {
             args[0] = doc;
@@ -297,7 +281,7 @@ pub(super) fn invoke(tag: &str, mut args: V) -> Result<V> {
             }
             result
         }
-        "nudge" => {
+        "nudge" | "delta" => {
             let step = if args[3] == true { 1. } else { 0.1 };
             let (dx, dy) = match text(&args[2]) {
                 "ArrowLeft" => (-step, 0.),
@@ -305,7 +289,11 @@ pub(super) fn invoke(tag: &str, mut args: V) -> Result<V> {
                 "ArrowDown" => (0., step),
                 _ => (0., -step),
             };
-            movement(&mut doc, &args[1], dx, dy)
+            if tag == "delta" {
+                json!([dx, dy])
+            } else {
+                movement(&mut doc, &args[1], dx, dy)
+            }
         }
         "duplicate" => duplicate(&doc, &args[1]),
         "align" => {
@@ -313,13 +301,14 @@ pub(super) fn invoke(tag: &str, mut args: V) -> Result<V> {
             let Some(first) = ns.next() else {
                 return Ok(json!([]));
             };
-            let a = &first["frameMm"];
+            let a = Rect::visual(first);
             ns.map(|n| {
-                let f = &n["frameMm"];
+                let f = Rect::from(&n["frameMm"]);
+                let v = Rect::visual(n);
                 let at = if args[1] == "alignX" {
-                    json!([a["x"], f["y"]])
+                    json!([round(f.x + a.x - v.x), f.y])
                 } else {
-                    json!([f["x"], a["y"]])
+                    json!([f.x, round(f.y + a.y - v.y)])
                 };
                 json!({"op":"node.move","id":n["id"],"atMm":at})
             })

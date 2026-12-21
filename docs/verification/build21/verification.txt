@@ -1,0 +1,30 @@
+SciDraw 1.6.0 build 21 / macOS arm64 / local preview
+Application files in bytes  24706399
+DMG in bytes  17248069
+9e780a42678d2f8b2ff4c707599077ab2dc6581af8b1defcbf424ba6d7c408a8  SciDraw-1.6.0-macOS-arm64.dmg
+PASS examples archive and guide
+PASS embedded binaries / ad hoc signature / arm64 / system libraries
+PASS en local CLI help, MCP initialize, 13 tool schemas
+PASS zh-CN local CLI help, MCP initialize, 13 tool schemas
+PASS zh-Hant local CLI help, MCP initialize, 13 tool schemas
+PASS ja local CLI help, MCP initialize, 13 tool schemas
+PASS de local CLI help, MCP initialize, 13 tool schemas
+PASS fr local CLI help, MCP initialize, 13 tool schemas
+PASS es local CLI help, MCP initialize, 13 tool schemas
+Finder layout OK [560, 372] {'Applications': (414, 170), 'SciDraw.app': (146, 170)} build 21 ['de', 'en', 'es', 'fr', 'ja', 'zh-Hans', 'zh-Hant']
+PASS formatting, TypeScript, Clippy -D warnings
+PASS Rust 229 tests
+PASS Node test runs 10 / 83 / 21 / 23 / 4
+PaperPrompt PASS, paper-demo.scidrawpack, 3293 bytes, SHA-256 2c7cb949b78e4830206842cfbddd987cbfffd05d1b1055ccd8728444c3e9bd23
+{"accepted": 38, "rejected": 70}
+protocol: 3 valid fixtures accepted, 11 invalid requests and receipts rejected
+SciDraw QA PASS ui-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS handoff-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS workspace-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS languages-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS settings-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS design-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS agent-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS publication-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS production-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS figures-ok + save/open + PDF/SVG/PNG

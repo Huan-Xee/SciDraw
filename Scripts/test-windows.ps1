@@ -2,8 +2,8 @@
 [CmdletBinding()]
 param(
     [switch]$LocalTools, [switch]$Offline, [switch]$NoGui, [switch]$GuiOnly,
-    [ValidateSet('ui','handoff','workspace','languages','settings','agent','publish','production','figures')]
-    [string[]]$Scenario = @('ui','handoff','workspace','languages','settings','agent','publish','production','figures')
+    [ValidateSet('ui','handoff','workspace','languages','settings','design','agent','publish','production','figures')]
+    [string[]]$Scenario = @('ui','handoff','workspace','languages','settings','design','agent','publish','production','figures')
 )
 . (Join-Path $PSScriptRoot 'windows-env.ps1') -LocalTools:$LocalTools -Offline:$Offline
 if ($GuiOnly -and $NoGui) { throw 'Select GUI tests or console tests.' }

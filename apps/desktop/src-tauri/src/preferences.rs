@@ -2,6 +2,8 @@
 use crate::Res;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashSet};
+use std::sync::OnceLock;
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -40,6 +42,8 @@ enum Format {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EditorDefaults {
     pub theme: Appearance,
+    quickbar: bool,
+    pub shortcuts: BTreeMap<String, String>,
     startup: Startup,
     width_mm: f64,
     height_mm: f64,
@@ -55,6 +59,8 @@ impl Default for EditorDefaults {
     fn default() -> Self {
         Self {
             theme: Appearance::System,
+            quickbar: true,
+            shortcuts: BTreeMap::new(),
             startup: Startup::Sample,
             width_mm: 156.,
             height_mm: 96.,
@@ -66,6 +72,41 @@ impl Default for EditorDefaults {
             vision_port: 11434,
         }
     }
+}
+/// Both sides use the same command and conflict table. No arbitrary native
+/// menu action can be stored in editor preferences.
+#[derive(Deserialize)]
+struct Bindings {
+    defaults: BTreeMap<String, String>,
+    reserved: HashSet<String>,
+    #[serde(rename = "windowsReserved")]
+    windows_reserved: HashSet<String>,
+}
+fn bindings() -> &'static Bindings {
+    static KEYS: OnceLock<Bindings> = OnceLock::new();
+    KEYS.get_or_init(|| {
+        let mut keys: Bindings = serde_json::from_str(include_str!("../../src/shortcuts.json"))
+            .expect("built-in shortcut table");
+        if cfg!(windows) {
+            keys.reserved.extend(keys.windows_reserved.drain());
+        }
+        keys
+    })
+}
+fn valid_chord(s: &str) -> bool {
+    // On Windows the UI records physical Ctrl as the primary Cmd modifier.
+    // Reject a second spelling that could bypass collisions or menu chords.
+    if cfg!(windows) && s.contains("Ctrl+") {
+        return false;
+    }
+    let mut key = s;
+    for prefix in ["Cmd+", "Ctrl+", "Alt+", "Shift+"] {
+        key = key.strip_prefix(prefix).unwrap_or(key);
+    }
+    matches!(key.as_bytes(), [b'A'..=b'Z' | b'0'..=b'9'])
+        || key
+            .strip_prefix('F')
+            .is_some_and(|n| !n.starts_with('0') && matches!(n.parse::<u8>(), Ok(1..=19)))
 }
 impl EditorDefaults {
     pub fn startup_size(&self) -> Option<[f64; 2]> {
@@ -94,6 +135,23 @@ impl EditorDefaults {
             merged[key] = value.clone();
         }
         let mut result: Self = serde_json::from_value(merged).map_err(|_| invalid)?;
+        let table = bindings();
+        let mut used = HashSet::new();
+        if !result
+            .shortcuts
+            .keys()
+            .all(|key| table.defaults.contains_key(key))
+        {
+            return Err(invalid.into());
+        }
+        for (name, default) in &table.defaults {
+            let chord = result.shortcuts.get(name).unwrap_or(default);
+            if !chord.is_empty()
+                && (!valid_chord(chord) || table.reserved.contains(chord) || !used.insert(chord))
+            {
+                return Err(invalid.into());
+            }
+        }
         if [result.width_mm, result.height_mm].iter().any(|mm| {
             !(10.0..=1000.0).contains(mm) || (mm * 10.0 - (mm * 10.0).round()).abs() > 1e-8
         }) || !matches!(result.png_ppi, 300 | 600)
@@ -118,6 +176,64 @@ impl EditorDefaults {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    fn windows_primary_modifier_cannot_duplicate_reserved_commands() {
+        let start = EditorDefaults::default();
+        for key in ["Ctrl+S", "Ctrl+U", "Cmd+Ctrl+U", "Cmd+Y", "Alt+F4", "Cmd+G"] {
+            assert!(
+                start
+                    .patched(&json!({"shortcuts":{"sampler":key}}))
+                    .is_err(),
+                "{key}"
+            );
+        }
+        let saved = start
+            .patched(&json!({"shortcuts":{"sampler":"Cmd+Shift+U"}}))
+            .unwrap();
+        assert_eq!(EditorDefaults::load(&json!(saved)), saved);
+    }
+    #[test]
+    fn shortcuts_validate_against_native_commands_and_remaining_defaults() {
+        let start = EditorDefaults::default();
+        let duplicate = if cfg!(windows) {
+            "Cmd+Shift+D"
+        } else {
+            "Ctrl+Shift+D"
+        };
+        let valid = json!({"sampler":"U","duplicate":duplicate,"pointer":"","effects":"V"});
+        let custom = start
+            .patched(&json!({"quickbar":false,"shortcuts":valid}))
+            .unwrap();
+        assert!(!custom.quickbar);
+        assert_eq!(json!(custom.shortcuts), valid);
+        assert_eq!(EditorDefaults::load(&json!(custom)), custom);
+        for invalid in [
+            json!({"unlistedAction":"U"}),
+            json!({"sampler":"V"}),
+            json!({"effects":"Cmd+S"}),
+            json!({"sampler":"Shift+Ctrl+Y"}),
+            json!({"hand":"F20"}),
+            json!({"brush":"Ctrl+G"}),
+            json!({"sampler":"u"}),
+            json!({"shape":"Cmd+Shift+E"}),
+            json!({"ellipse":"1+2"}),
+            json!({"effects":"Shift+U","sampler":"Shift+U"}),
+            json!({"effects":null}),
+        ] {
+            assert!(custom.patched(&json!({"shortcuts":invalid})).is_err());
+            let prefs = EditorDefaults::load(&json!({"quickbar":false,"shortcuts":invalid}));
+            assert!(!prefs.quickbar);
+            assert!(prefs.shortcuts.is_empty());
+        }
+        assert_eq!(
+            custom
+                .patched(&json!({"quickbar":true,"shortcuts":{}}))
+                .unwrap(),
+            start
+        );
+    }
+
     #[test]
     fn editor_defaults_validate_the_whole_patch_and_recover_individual_fields() {
         let before = EditorDefaults::default();

@@ -118,7 +118,17 @@ export function selectionFrames(doc: Diagram, ids: string[]) {
   const nodes = [];
   for (const id of doc.order) {
     const n = lookup.get(id);
-    if (n) nodes.push({ id, frameMm: n.frameMm, locks: n.locks, snapshot: n.snapshot && true });
+    if (n)
+      nodes.push({
+        id,
+        frameMm: n.frameMm,
+        locks: n.locks,
+        snapshot: n.snapshot && true,
+        ...(n.rotationDeg && { rotationDeg: n.rotationDeg }),
+        ...(n.skewDeg && { skewDeg: n.skewDeg }),
+        ...(n.flipX && { flipX: true }),
+        ...(n.flipY && { flipY: true }),
+      });
   }
   return { nodes };
 }
