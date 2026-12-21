@@ -34,5 +34,6 @@ SciDraw 是离线的科研插图编辑器。主线 1.5.0 build 20 已交付 Appl
 
 - Mac 历史结果来自仓库，当前 Windows 会话没有复测 Mac。build 20 记录 217 项 Rust、81 项 Node、21 项 WASM 复测、九轮实窗通过，发布前前端单独复测 8 项通过。
 - Windows 交接基线 8e9eca7，工程存储 3700393，渲染 cde4c0b，长路径 3a085ab，WebView2 原型 8b01da3。Windows 使用相同的几何解析和 SVG，系统字体经 usvg 排版，resvg 绘制 PNG，svg2pdf 输出矢量 PDF。两端字体和抗锯齿有可量化差异，见 [路线](WINDOWS_PORTING.md)。Windows 从 `%LOCALAPPDATA%\SciDraw` 读偏好和恢复记录，Win32 提供原生对话框，Windows.Data.Pdf 负责页图，Windows.Media.Ocr 处理裁切后的像素。
-- 本机桥接与识图提交 75ca092。桥接默认关闭。CLI 和 MCP 复用同一协议、权限和事务，连接走当前用户及会话的本地命名管道。Windows 216 项 Rust 测试和 9 个实窗场景通过，七种界面可切换。本机仅验证中英文 OCR。论文 PDF 文字层仍需粘贴文本。
-- 4e85de8 的 [Windows 构建脚本](Scripts/build-windows.ps1) 可生成含桌面程序、CLI 和例图的未签名 ZIP。已实测解压、核对清单、启动、读取四画板及正常退出。新增 [5 份 Windows 工程](docs/verification/windows/README.md)，修正 Windows 中文粗体和混排。实测 223 项 Rust、9 轮实窗和独立输出检查通过。下一步补齐论文 PDF 文字提取，在 Mac 上回读样例并验证不同系统字体下的排版。构建、测试和已知差异见[移植路线](WINDOWS_PORTING.md)。
+- 本机桥接与识图提交 75ca092。桥接默认关闭。CLI 和 MCP 复用同一协议、权限和事务，连接走当前用户及会话的本地命名管道。七种界面可切换，本机仅验证中英文 OCR。
+- 4e85de8 的 [Windows 构建脚本](Scripts/build-windows.ps1) 可生成含桌面程序、CLI 和例图的未签名 ZIP。已实测解压、核对清单、启动、读取四画板及正常退出。004cc9d 加入 [5 份 Windows 工程](docs/verification/windows/README.md)，修正中文粗体和混排。
+- Windows 已接入本机论文 PDF 文字层提取。实测 230 项 Rust、9 轮实窗和独立导出复核通过。Apple Silicon 目标通过 cargo check。下一步在 Mac 上回读样例并验证不同系统字体下的排版，复测原生输入和真实多屏 DPI。构建、测试和差异见[移植路线](WINDOWS_PORTING.md)。

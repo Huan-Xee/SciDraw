@@ -88,7 +88,7 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 
 - [本机管道](crates/bridge/src/windows.rs) 拒绝远程客户端，按用户 SID 和登录会话隔离。访问控制表限制管道与临时内存映射，连接时校验进程路径、PID、启动时间和用户。独立 CLI 绑定调用方，stdio 会话按进程区分。复用 Mac 的挑战、消息认证和长度限制。普通用户桌面上测试，不因受限沙箱拒绝命名管道而放宽权限。设计参考 [Microsoft 命名管道访问控制](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)。
 - [授权输出](crates/storage/src/windows/output.rs) 绑定本机卷和目录文件标识，写入时持有父目录链，拒绝重解析点、网络路径、设备路径及备用数据流。默认关闭桥接，授权和撤权经过相同的 Workspace 检查。
-- WinRT 在原尺寸未返回文字时尝试缩小后识别，并还原坐标。实测简体中文和英语，全图与局部。其他五种界面在缺少 OCR 包时验证提示和切换，尚无对应文字识别结果。论文 PDF 文字层暂用粘贴文本。
+- WinRT 在原尺寸未返回文字时尝试缩小后识别，并还原坐标。实测简体中文和英语，全图与局部。其他五种界面在缺少 OCR 包时验证提示和切换，尚无对应文字识别结果。
 - `cargo test --locked --workspace --no-fail-fast` 216 项通过，Clippy 全目标拒绝警告检查通过。后续识图调整另跑 3 项通过。前端 9 项通过。Apple Silicon 目标复查桌面和 CLI 的全部目标通过。仍须在 Mac 上链接、启动与回读。
 
 ### Windows 本机打包
@@ -104,3 +104,15 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 系统字体回退原先会把整行混排文字替换成常规中文字体。Windows 现在按文字分段和字重排版，保持公开 SVG 不变。为限制排版成本，超过 512 字节或超过 16 段交替的中英文标签使用整行中文字体。修复后实测 PNG 归一化平均误差 0.332%，不同通道占 1.65%，依然存在字体差异。
 
 `node Scripts/benchmark-canvas.cjs` 在本机测 300 图元、285 条连线，预热 5 帧后采样 60 帧。拖动完整重算中位 / P95 为 6.373 / 7.573 ms，增量为 0.832 / 1.266 ms，末帧 JSON 从 245,704 降至 1,482 字节。包含 WASM、传参与几何，不含 WebView2 布局和绘制。
+
+### 论文 PDF 正文
+
+2026-12-21，004cc9d 后接入 [Windows 文字层读取](apps/desktop/src-tauri/src/windows/pdf_text.rs)。选取文件后只向界面返回一次性标识，后台按当前文档、画板和修订核对请求。Windows.Data.Pdf 核对页数，系统 PDF 过滤器从内存流读取正文。只取前 40 页内最多 16,000 个 UTF-16 单元，输入不超过 32 MiB。禁用嵌入文档，忽略文件属性，不把论文凭据用于模型、识图或照片读取。此实现使用本机验证过的系统组件标识，仍需验证不同 Windows 版本。过滤器不可用、无文字层或页数关系异常时提示粘贴。复杂阅读顺序、部首和公式须人工核对。参考 [IFilter 接口](https://learn.microsoft.com/en-us/windows/desktop/api/Filter/nn-filter-ifilter) 和 [GetText 返回规则](https://learn.microsoft.com/en-us/windows/desktop/api/Filter/nf-filter-ifilter-gettext)。
+
+论文相关 8 项测试通过，涵盖 Mac 样例、Windows 矢量 PDF、超长文本、43 页、空白页、无文字、损坏和超限输入。出版实窗读取中英文正文后原稿修订不变。整套离线脚本 230 项 Rust、前端 9、Node 81、WASM 复测 21、九轮实窗、Clippy 和契约通过。独立导出复查通过。Apple Silicon 目标的桌面、CLI、文档、渲染全目标编译检查通过，未链接或运行。
+
+### 缩放和快捷键
+
+调试构建后运行 `python Scripts/test-windows-scale.py`。通过 [WebView2 本进程测试选项](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/webview-features-flags) 在不同用户数据目录启动 4 次，逐次核对窗口实际报告的 devicePixelRatio。2026-12-21 实测 1 / 1.25 / 1.5 / 2 倍均通过。1280 CSS 像素宽的工作台画布均为 674 CSS 像素。125% 下，1121 CSS 像素的目标折合 1401.25 个物理像素，实测可能为 1122 CSS 像素。测试同时检查 1120 及以上相邻宽度的实际媒体查询和工具栏边界。
+
+每轮完成参考线拖放、对齐、编组缩放、多画板操作和保存重开。按首次出现的次序替换随机 UUID 后，document.json、styles.json、resources.lock.json 一致。SVG、PDF、PNG 分别按字节相同。合成键盘事件触发 Ctrl+Y 重做、Ctrl+逗号打开设置，输入框、组合输入和 AltGr 未误触重做。跨物理显示器切换、真实输入法与物理键盘待测。

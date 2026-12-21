@@ -19,17 +19,17 @@ pub fn valid_crop([x, y, w, h]: [f64; 4]) -> bool {
 
 // Windows.Data.Pdf accepts a stream. Never give the renderer a path or
 // send the original PDF to OCR. Page sizes are DIPs, document sizes points.
-fn from_pdf(bytes: &[u8], number: usize, [x, y, w, h]: [f64; 4], limit: usize) -> Response<Raster> {
+fn win<T>(result: windows::core::Result<T>) -> Response<T> {
+    result.map_err(|_| "无法解码所选图片或 PDF，请检查格式和文件内容。".to_string())
+}
+
+fn open_pdf(bytes: &[u8]) -> Response<windows::Data::Pdf::PdfDocument> {
     use windows::{
-        Data::Pdf::{PdfDocument, PdfPageRenderOptions},
-        Foundation::Rect,
-        Graphics::Imaging::BitmapEncoder,
-        Storage::Streams::{
-            Buffer, DataReader, DataWriter, InMemoryRandomAccessStream, InputStreamOptions,
-        },
+        Data::Pdf::PdfDocument,
+        Storage::Streams::{DataWriter, InMemoryRandomAccessStream},
     };
-    fn win<T>(result: windows::core::Result<T>) -> Response<T> {
-        result.map_err(|_| "无法解码所选图片或 PDF，请检查格式和文件内容。".to_string())
+    if bytes.len() > 32 << 20 || !bytes.starts_with(b"%PDF-") {
+        return Err("请选择不超过 32 MiB 的 PDF 文件。".into());
     }
     let input = win(InMemoryRandomAccessStream::new())?;
     let writer = win(DataWriter::new())?;
@@ -39,7 +39,26 @@ fn from_pdf(bytes: &[u8], number: usize, [x, y, w, h]: [f64; 4], limit: usize) -
         return Err("无法读取 PDF。".into());
     }
     win(input.Seek(0))?;
-    let doc = win(win(PdfDocument::LoadFromStreamAsync(&input))?.join())?;
+    win(win(PdfDocument::LoadFromStreamAsync(&input))?.join())
+}
+
+/// Read page count without rasterizing a page or retaining the input stream.
+pub fn pdf_page_count(bytes: &[u8]) -> Response<usize> {
+    let doc = open_pdf(bytes)?;
+    if win(doc.IsPasswordProtected())? {
+        return Err("请先解锁 PDF，或粘贴方法部分。".into());
+    }
+    Ok(win(doc.PageCount())? as usize)
+}
+
+fn from_pdf(bytes: &[u8], number: usize, [x, y, w, h]: [f64; 4], limit: usize) -> Response<Raster> {
+    use windows::{
+        Data::Pdf::PdfPageRenderOptions,
+        Foundation::Rect,
+        Graphics::Imaging::BitmapEncoder,
+        Storage::Streams::{Buffer, DataReader, InMemoryRandomAccessStream, InputStreamOptions},
+    };
+    let doc = open_pdf(bytes)?;
     let pages = win(doc.PageCount())? as usize;
     if !(1..=pages).contains(&number) {
         return Err("PDF 页码超出范围".into());

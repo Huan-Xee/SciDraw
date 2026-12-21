@@ -97,6 +97,15 @@ async fn media(app: AppHandle, window: tauri::WebviewWindow, request: Value) -> 
     let mut input = None;
     with_host(&app, |host| {
         host.ensure_context(&request)?;
+        #[cfg(windows)]
+        if host
+            .media
+            .as_ref()
+            .is_some_and(|s| s.is_paper() && s.id == request["ticket"])
+        {
+            input = host.media.take();
+            return Ok(());
+        }
         input = host
             .media
             .as_ref()

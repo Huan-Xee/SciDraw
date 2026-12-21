@@ -64,9 +64,10 @@ pub fn extract(bytes: &[u8]) -> Res<Value> {
 }
 
 #[cfg(windows)]
-pub fn extract(_: &[u8]) -> Res<Value> {
-    Err("Windows 版暂不支持 PDF 文字提取，请粘贴论文内容。".into())
-}
+#[path = "windows/pdf_text.rs"]
+mod pdf_text;
+#[cfg(windows)]
+pub use pdf_text::extract;
 pub async fn generate(port: u16, model: String, prompt: String) -> Res<String> {
     complete(port, &model, Value::String(prompt)).await
 }
@@ -210,7 +211,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(target_os = "macos")]
     fn read_typeset_paper() {
         let bytes = include_bytes!("../../../../docs/verification/rust/handoff.pdf");
         let contents = extract(bytes).unwrap();

@@ -111,7 +111,16 @@ export async function startDesktop() {
       .catch((reason: unknown) => window.receive('error', describe(reason)));
   };
   window.sciMedia = (request) => queue.then(() => invoke('media', { request }));
-  window.sciWorkshop = (request) => queue.then(() => invoke('workshop', { request }));
+  window.sciWorkshop = (request) =>
+    queue.then(async () => {
+      const result = await invoke('workshop', { request });
+      // Windows keeps selection on the UI thread and extracts PDF text on a
+      // bounded worker. The native Mac command already returns the text.
+      if (request.kind === 'paper' && result && typeof result === 'object' && 'ticket' in result) {
+        return invoke('media', { request: { ...request, ticket: result.ticket } });
+      }
+      return result;
+    });
   window.sciModel = (args) => invoke<string>('draw_model', args);
   window.receive = (kind, data) => {
     try {
