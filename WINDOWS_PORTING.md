@@ -51,65 +51,54 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 
 在副本上用 resources/examples 的 minimal、branch、handoff、gallery、geology、science 覆盖单页、多页、快照、图表、照片、中文、连线和顺序。Mac 生成 → Win 编辑 → Mac 再开，以及 Win 生成 → Mac 编辑 → Win 再开都要记录，区分本机往返与跨机确认。参考 [渲染阈值](docs/render.md)，156 × 96 mm 的 PNG 应为 1843 × 1134 或 3685 × 2268，PDF 各边偏差须小于 0.1 mm。检查中英混排、字形、公式、边界、虚线、图片和细线。跨系统字体差异应单独复核。
 
-## 实测记录
+## 最新验收
 
-2026-12-21 Windows 11 x64，Node 24.14.0 / npm 11.9.0，Rust 1.100.1 GNU，MinGW-w64，Clang / LLD 19.1.7。交接基线 8e9eca7。GNU dlltool 和 ld 在有空格及中文的项目路径下失败，使用同一目录的 8.3 路径指定 Cargo target，并使用 clang + lld 后通过。无短路径时建议用简单英文开发路径。工程文件读写支持 Unicode。
+2026-12-21，`windows-dev`。Windows 11 x64、Node 24.14.0 / npm 11.9.0、Rust 1.100.1 GNU、MinGW-w64 和 Clang / LLD 19.1.7。使用已缓存依赖和本机隔离工具链。生产功能基线 00391aa。旧阶段的逐次结果保留在对应提交。
 
-| 实际执行 | 结果 |
+| 本轮检查 | 实际结果 |
 |---|---|
-| npm --prefix apps/desktop test | 类型检查、Rust/WASM release、Vite 生产构建、8/8 测试通过。 |
-| node --experimental-strip-types --test "Tests/*.test.cjs" | 81/81，包含参考与真实 WASM。设置 SCIDRAW_RUST_CANVAS=1 重跑 alignment 和 grid，21/21。 |
-| cargo test --locked --workspace --exclude scidraw-desktop --exclude scidraw-cli --exclude scidraw-rendering | 135/135，含 11 项 storage。新建、替换、忙锁、摘要冲突、恢复、中文路径、旧版编辑与四画板照片回读通过。 |
-| cargo clippy --locked -p scidraw-storage --all-targets -- -D warnings | 通过。Windows 拒绝末级重解析点，尚未单独验证链接场景。 |
+| `Scripts/test-windows.ps1 -LocalTools -Offline` | 退出码 0。前端 9、Node 81、WASM 重跑 21。提示包、格式和 Clippy 全目标通过。Rust 工作区 230 项通过，原生窗口单独运行 1 项通过。 |
+| 契约 | 存储 42 接受、63 拒绝，协议 3 接受、11 拒绝。 |
+| 回读 | 6 份历史 Mac 工程与 [5 份 Windows 工程](docs/verification/windows/README.md) 在 Windows 逐页通过。文档、画板、场景、同机 SVG 和 PNG、创建调整对象与撤销均校验。 |
+| 窗口与导出 | ui、handoff、workspace、languages、settings、agent、publish、production、figures 共 9 轮通过。每轮保存、重开并导出 PDF、SVG、PNG。独立复查全部通过，复测报告与上一轮逐字节相同。 |
+| 补充存储测试 | 加入目录连接点场景后重跑 storage 的 Clippy、2 项单测和 12 项集成测试，均通过。 |
+| Apple Silicon 目标 | 桌面、CLI、文档、渲染、存储的 `cargo check --locked --target aarch64-apple-darwin --all-targets` 通过。未在 Mac 链接、启动或反向回读。 |
 
-### Windows 渲染阶段
+下一步先在独立 Mac 工作目录按[接手步骤](docs/verification/windows/README.md)运行回读及真实编辑。双端对照字体和导出，再验收跨物理显示器、实际输入法、键盘与剪贴板。签名、安装包、Windows ARM64 及 MSVC 仍未验证。合入主线前需完成双端验收。
 
-存储提交 3700393。2026-12-21 在上述环境运行 `cargo test --locked -p scidraw-rendering -- --nocapture`，4 项单元测试和 10 项导出集成测试通过。执行 `cargo test --locked -p scidraw-document --test legacy_projects -p scidraw-interop --test roundtrip`，6 项旧工程及 8 项互操作通过。用 Apple Silicon 目标对存储和渲染执行 cargo check --all-targets 通过，未链接 Mac 应用。
+## 已验证的行为和限制
 
-- 两端共享路径语法、资源预算、SVG、场景与预检规则。Windows 用 kurbo 计算贝塞尔精确边界，usvg 排版同一份内部 SVG，resvg 输出带分辨率的 PNG，svg2pdf 嵌入字体子集。只加载本机字体，不随程序分发。照片经受限解码并重编码。
-- handoff 场景与历史 SVG 逐行相同。PDF 在本机通过 pdftotext 与 pdffonts 的文本内容和嵌入检查，尚未确认不同字体的逐词位置等同。测试还覆盖透明 PNG、300/600 ppi 尺寸、无照片的 PDF 不含位图、曲线极值及超限拒绝。
-- 差异需保留：handoff 300 ppi 的 8,359,848 个 RGBA 通道中 148,648 个值不同（1.78%），超过既有 Mac 同环境 1% 门槛。原 Mac 字体与坐标断言保持不变。Windows 另测平均绝对误差除以 255 为 0.427%，临时回归阈值为 1%。这两项指标含义不同，仍须复查局部字体、字重与偏移。不能把当前结果当成两端逐像素一致。
+### 新电脑、文件和恢复
 
-### 桌面集成中的长路径修复
+- 从 GitHub 克隆 00391aa，在普通 PATH 工具链环境下通过离线构建与 handoff 实窗。Windows 默认 `core.autocrlf=true` 改写嵌入的提示文本，导致 19 个前端产物仅 12 个匹配。在 [.gitattributes](.gitattributes) 指定输入文件 LF 后，独立检出构建得到 19 个完全相同的文件。无需改全局 Git 设置。
+- GNU 工具在含空格和中文的源码目录中曾链接失败。脚本选取同一目录的 8.3 路径并使用 clang 和 lld。工程文件本身支持 Unicode。3a085ab 用扩展长度路径修复深层目录中保存版本和旧稿标记的 Win32 错误 3。超过 260 字符的路径已通过新建、冲突拒绝和替换测试。
+- [Windows 平台模块](apps/desktop/src-tauri/src/windows/platform.rs) 负责 Win32 原生窗口与本机偏好。应用支持通过绝对路径打开工程或插件。完整脚本在交互式桌面额外跑 `native_file_panels`，普通 cargo test 会跳过这一项。测试仅向自身对话框输入合成路径，核对中英文、希腊字母、空格、自动补 .pdf、打开和另存取消、原件及进程工作目录不变。测试回调不编入应用，实窗 QA 不写真实偏好或剪贴板。
+- Windows 临时测试目录中的 NTFS 连接点不能作为恢复根目录或授权输出目录。经连接点访问的下级输出目录也被拒绝。此项用 PowerShell 7 创建仅指向测试目录内部的连接点，须在普通 Windows 用户环境运行。
 
-渲染提交 cde4c0b。首次集成桌面端时，历史版本及旧稿标记在较深的临时目录中触发 Win32 错误 3。修复后使用同一父目录的扩展长度路径执行排他移动。2026-12-21 运行 storage 的 1 项 Win32 单测和 11 项集成测试全部通过，覆盖超过 260 字符的中文路径、新建冲突和替换。复测 5 项版本测试和旧稿恢复均通过。
-
-### WebView2 绘图原型
-
-2026-12-21，长路径基线 3a085ab。Windows 在本地构建 `cargo build --locked -p scidraw-desktop -p scidraw-cli`，运行 `target/debug/scidraw-desktop.exe`。用 `cargo test --locked --workspace --no-fail-fast` 实测 205 项通过、0 失败。前端 npm test 9 项通过。Apple Silicon `cargo check --locked --target aarch64-apple-darwin -p scidraw-desktop --all-targets` 通过，依赖编译器使用 clang 和 llvm-ar。这里没有 Mac 链接、启动或反向读回结果。
-
-- Win32 的打开、另存、确认、剪贴板和本地偏好由 [Windows 平台模块](apps/desktop/src-tauri/src/windows/platform.rs) 实现。正式程序接收绝对工程或插件路径。快捷键和提示映射 Ctrl、Alt，另支持 Ctrl+Y 重做。QA 不写真实偏好或剪贴板，原生文件面板、输入法与物理键盘仍须手测。
-- 实窗参数 `--qa-ui`、`--qa-workspace`、`--qa-production` 和 `--qa-publish` 通过。每轮保存后重新打开并逐项比较工程，再导出 PDF、SVG 和 PNG。覆盖窄窗、对齐、网格、组件、样式、路径、画板、图层、组合图、公式和出版检查。调试模式会将测试文件写到系统临时目录中的 scidraw-client-*。
-- PDF 选区的左上原点、磅值、图片方向、中文与英文流程图读回通过。WinRT 按词返回矩形，合并时需按行和横向位置排序，不能只按字顶端高度排序。系统没有返回置信分值，识别结果标为待确认。本机有 en-US、zh-CN OCR。图像识别和论文文字层提取各自独立。
-
-### 本机桥接与七语界面
-
-2026-12-21，桌面基线 8b01da3。初版在开启桥接、复制配置和多语言 PDF 预览时中止。接入本机通信、处理缺语言包提示和法语紧凑布局后，分别实跑 `--qa-settings`、`--qa-figures`、`--qa-agent`、`--qa-handoff`、`--qa-languages` 通过，包含全部 13 个工具、最小化交接、识图建板、撤销重做、七语切换、保存重开和三格式导出。
+### 授权与识图
 
 - [本机管道](crates/bridge/src/windows.rs) 拒绝远程客户端，按用户 SID 和登录会话隔离。访问控制表限制管道与临时内存映射，连接时校验进程路径、PID、启动时间和用户。独立 CLI 绑定调用方，stdio 会话按进程区分。复用 Mac 的挑战、消息认证和长度限制。普通用户桌面上测试，不因受限沙箱拒绝命名管道而放宽权限。设计参考 [Microsoft 命名管道访问控制](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)。
 - [授权输出](crates/storage/src/windows/output.rs) 绑定本机卷和目录文件标识，写入时持有父目录链，拒绝重解析点、网络路径、设备路径及备用数据流。默认关闭桥接，授权和撤权经过相同的 Workspace 检查。
+- PDF 选区的左上原点、磅值、图片方向、中文与英文流程图读回通过。WinRT 按词返回矩形，合并时需按行和横向位置排序，不能只按字顶端高度排序。系统没有返回置信分值，识别结果标为待确认。本机有 en-US、zh-CN OCR。图像识别和论文文字层提取各自独立。
 - WinRT 在原尺寸未返回文字时尝试缩小后识别，并还原坐标。实测简体中文和英语，全图与局部。其他五种界面在缺少 OCR 包时验证提示和切换，尚无对应文字识别结果。
-- `cargo test --locked --workspace --no-fail-fast` 216 项通过，Clippy 全目标拒绝警告检查通过。后续识图调整另跑 3 项通过。前端 9 项通过。Apple Silicon 目标复查桌面和 CLI 的全部目标通过。仍须在 Mac 上链接、启动与回读。
 
-### Windows 本机打包
+### 便携包和性能
 
-2026-12-21，桥接基线 75ca092。PowerShell 7 通过 `Scripts/test-windows.ps1 -LocalTools -Offline` 完整执行，退出码 0。前端 9/9，Node 81/81，WASM 复测 21/21，Rust 216/216，忽略 0 项，九轮实窗全部通过。格式、Clippy、提示包校验、存储契约 35 接受 / 63 拒绝、协议 3 接受 / 11 拒绝通过。脚本已修复 PowerShell 消耗双横线、误认 -p 和拆分单参数的问题。
-
-首个本机测试 ZIP 为 20,055,810 字节。Release 程序使用 GUI 子系统，CLI 在 bin 下，避免文件名大小写冲突。GNU 运行时所需 WebView2Loader.dll 与锁定依赖的 x64 文件 SHA-256 相符。核对清单 15 项，解压到含中文与空格的新目录，隔离本机数据，仅保留系统 PATH。读取随附四画板 science.scidraw 至显示标题耗时 2,060 ms，主进程工作集 55.5 MiB。该单次观测不含 WebView2 子进程，也不表示首帧时间。CLI 枚举 13 项，默认桥接不可达，窗口正常退出。只生成本机未签名包，未上传发布页。
-
-### 回读与导出质量
-
-2026-12-21，从 4e85de8 继续。[五份 Windows 工程和两端复测方法](docs/verification/windows/README.md) 覆盖 12 个画板。Windows 实测 Rust 223/223、Clippy、格式、前端 9、Node 81、WASM 复测 21、存储契约 42 接受 / 63 拒绝、协议 3 接受 / 11 拒绝、九轮窗口和独立导出脚本均通过。Apple Silicon 目标的桌面、CLI、文档和渲染全目标 cargo check 通过。
-
-系统字体回退原先会把整行混排文字替换成常规中文字体。Windows 现在按文字分段和字重排版，保持公开 SVG 不变。为限制排版成本，超过 512 字节或超过 16 段交替的中英文标签使用整行中文字体。修复后实测 PNG 归一化平均误差 0.332%，不同通道占 1.65%，依然存在字体差异。
+00391aa 的本机未签名 x64 ZIP 为 20,065,738 字节。根目录是 GUI 应用，CLI 在 bin 下，避免大小写冲突。包内附 GNU 构建使用的 WebView2Loader.dll。实测解压到含中文与空格的新目录，核对 15 项清单并隔离数据，仅保留系统 PATH。打开四画板 science.scidraw 至显示标题耗时 1,706 ms，主进程工作集 55.5 MiB。该单次观测不含 WebView2 子进程，也不表示首帧时间。CLI 枚举 13 项，默认桥接不可达，窗口正常退出。未上传发布页。
 
 `node Scripts/benchmark-canvas.cjs` 在本机测 300 图元、285 条连线，预热 5 帧后采样 60 帧。拖动完整重算中位 / P95 为 6.373 / 7.573 ms，增量为 0.832 / 1.266 ms，末帧 JSON 从 245,704 降至 1,482 字节。包含 WASM、传参与几何，不含 WebView2 布局和绘制。
+
+### 出版质量
+
+- 两端共享路径语法、资源预算、SVG、场景与预检规则。Windows 用 kurbo 计算贝塞尔精确边界，usvg 排版同一份内部 SVG，resvg 输出带分辨率的 PNG，svg2pdf 嵌入字体子集。只加载本机字体，不随程序分发。照片经受限解码并重编码。
+- [独立质量检查](docs/verification/windows/README.md) 使用 PyMuPDF 和 Pillow。handoff 的 SVG 与历史 Mac 参考逐行一致。PDF 的 40 个矢量对象最大几何偏差约 0.000022 mm。83 个非空白字符一致，文字原点水平最大偏差 0.335 mm，基线最大偏差 0.000016 mm。已验证字体嵌入、透明 PNG、300/600 ppi 尺寸、无照片的 PDF 不含位图。
+- 系统字体回退原先会把整行混排文字替换成常规中文字体。Windows 现在按文字分段和字重排版，保持公开 SVG 不变。为限制排版成本，超过 512 字节或超过 16 段交替的中英文标签使用整行中文字体。修复后实测 PNG 归一化平均误差 0.332%，不同通道占 1.65%，依然存在字体差异。不同通道比例超过原 Mac 同环境的 1% 门槛。保留 Mac 断言，Windows 另用归一化平均绝对差小于 1% 作回归监测。两种指标不能混用。投稿前复查字体、标签宽度和图形边界。
 
 ### 论文 PDF 正文
 
 2026-12-21，004cc9d 后接入 [Windows 文字层读取](apps/desktop/src-tauri/src/windows/pdf_text.rs)。选取文件后只向界面返回一次性标识，后台按当前文档、画板和修订核对请求。Windows.Data.Pdf 核对页数，系统 PDF 过滤器从内存流读取正文。只取前 40 页内最多 16,000 个 UTF-16 单元，输入不超过 32 MiB。禁用嵌入文档，忽略文件属性，不把论文凭据用于模型、识图或照片读取。此实现使用本机验证过的系统组件标识，仍需验证不同 Windows 版本。过滤器不可用、无文字层或页数关系异常时提示粘贴。复杂阅读顺序、部首和公式须人工核对。参考 [IFilter 接口](https://learn.microsoft.com/en-us/windows/desktop/api/Filter/nn-filter-ifilter) 和 [GetText 返回规则](https://learn.microsoft.com/en-us/windows/desktop/api/Filter/nf-filter-ifilter-gettext)。
 
-论文相关 8 项测试通过，涵盖 Mac 样例、Windows 矢量 PDF、超长文本、43 页、空白页、无文字、损坏和超限输入。出版实窗读取中英文正文后原稿修订不变。整套离线脚本 230 项 Rust、前端 9、Node 81、WASM 复测 21、九轮实窗、Clippy 和契约通过。独立导出复查通过。Apple Silicon 目标的桌面、CLI、文档、渲染全目标编译检查通过，未链接或运行。
+论文相关 8 项测试通过，涵盖 Mac 样例、Windows 矢量 PDF、超长文本、43 页、空白页、无文字、损坏和超限输入。出版实窗读取中英文正文后原稿修订不变。
 
 ### 缩放和快捷键
 

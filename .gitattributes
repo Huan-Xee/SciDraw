@@ -13,4 +13,14 @@ docs/verification/** linguist-generated=true
 *.mjs text eol=lf
 *.cjs text eol=lf
 *.ps1 text eol=lf
+# These inputs are embedded in the frontend, serialized or compared as bytes.
+# Keep a default Windows checkout equivalent to the macOS source tree.
+*.txt text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.svg text eol=lf
+*.csv text eol=lf
+*.toml text eol=lf
+Cargo.lock text eol=lf
 resources/examples/geology/** text eol=lf

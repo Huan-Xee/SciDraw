@@ -32,6 +32,10 @@ try {
         Invoke-SciDrawTool cargo fmt --all '--' --check
         Invoke-SciDrawTool cargo clippy --locked --workspace --all-targets '--' -D warnings
         Invoke-SciDrawTool cargo test --locked --workspace --no-fail-fast
+        if (-not $NoGui) {
+            # The native dialog test is disabled in headless cargo test runs.
+            Invoke-SciDrawTool cargo test --locked -p scidraw-desktop platform::tests::native_file_panels '--' --ignored --exact --test-threads=1
+        }
         Invoke-SciDrawTool cargo build --locked -p scidraw-desktop -p scidraw-cli
     }
     if ($NoGui) { return }

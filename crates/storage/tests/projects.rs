@@ -289,6 +289,36 @@ fn symlinks_are_never_followed_and_non_regular_files_are_refused() {
 
 #[cfg(windows)]
 #[test]
+fn windows_junctions_cannot_redirect_recovery_or_output_grants() {
+    use scidraw_storage::OutputDirectory;
+    use std::process::Command;
+
+    let scratch = Scratch::create();
+    let real = scratch.path("original");
+    let link = scratch.path("junction");
+    directory(&real.join("图稿")).unwrap();
+    // A junction needs no developer mode or symlink privilege. Only literal
+    // names inside this test's new directory are passed to PowerShell.
+    let status = Command::new("pwsh.exe")
+        .current_dir(&scratch.0)
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg("New-Item -ItemType Junction -Path junction -Target (Resolve-Path -LiteralPath original).Path -ErrorAction Stop | Out-Null")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(link.canonicalize().unwrap(), real.canonicalize().unwrap());
+    assert!(directory(&link).is_err());
+    assert!(lease(&link).is_err());
+    assert!(OutputDirectory::open(&link).is_err());
+    assert!(OutputDirectory::open(&link.join("图稿")).is_err());
+    assert!(OutputDirectory::open(&real.join("图稿")).is_ok());
+    assert!(!real.join(".workspace.lock").exists());
+    assert_eq!(fs::read_dir(real.join("图稿")).unwrap().count(), 0);
+    fs::remove_dir(link).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
 fn windows_unicode_paths_and_file_limits() {
     let scratch = Scratch::create();
     let root = scratch.path("论文 图件 · α");

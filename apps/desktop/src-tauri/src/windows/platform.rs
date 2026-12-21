@@ -179,6 +179,8 @@ fn file_panel(request: &Value, open: bool) -> Res<Value> {
             },
         ..Default::default()
     };
+    #[cfg(test)]
+    let _seed = tests::seed_dialog(request, &mut config, &buffer);
     // SAFETY: synchronous modal calls. All UTF-16 buffers remain alive and
     // the output is limited to the supplied writable buffer.
     let success = unsafe {
@@ -294,6 +296,145 @@ pub fn invoke(op: &str, request: Value) -> Res<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetDlgItem, GetParent, GetWindowThreadProcessId, KillTimer, PostMessageW, SendMessageW,
+        SetTimer, BM_CLICK, IDCANCEL, IDOK, WM_CLOSE, WM_INITDIALOG, WM_TIMER,
+    };
+
+    thread_local! {
+        static INPUT: Cell<Option<Vec<u16>>> = const {Cell::new(None)};
+        static ACTED: Cell<bool> = const {Cell::new(false)};
+    }
+
+    // Only the test executable installs this common-dialog callback. It is
+    // scoped to its own file dialog and never synthesizes global key events.
+    unsafe extern "system" fn respond<const BUTTON: i32>(
+        child: HWND,
+        message: u32,
+        id: usize,
+        _: isize,
+    ) -> usize {
+        const READY: usize = 0x5371;
+        const EXPIRED: usize = 0x5372;
+        if message == WM_INITDIALOG {
+            // SAFETY: both timers are tied to the hook's own child window.
+            unsafe {
+                SetTimer(child, READY, 400, None);
+                SetTimer(child, EXPIRED, 5000, None);
+            }
+        } else if message == WM_TIMER && matches!(id, READY | EXPIRED) {
+            // SAFETY: the hook gets a child of the common dialog. Check that
+            // the parent belongs to this test process before posting a command.
+            unsafe {
+                KillTimer(child, id);
+                let window = GetParent(child);
+                let mut pid = 0;
+                if !window.is_null()
+                    && GetWindowThreadProcessId(window, &mut pid) != 0
+                    && pid == std::process::id()
+                {
+                    if id == EXPIRED {
+                        eprintln!("Native file panel timed out");
+                        ACTED.set(false);
+                        PostMessageW(window, WM_CLOSE, 0, 0);
+                    } else {
+                        // Explorer can restore its last directory in preference
+                        // to lpstrInitialDir. Type the absolute synthetic path
+                        // and verify the text before confirming the dialog.
+                        if let Some(path) = INPUT.take() {
+                            const EDT1: usize = 0x480;
+                            SendMessageW(window, CDM_SETCONTROLTEXT, EDT1, path.as_ptr() as isize);
+                            let mut spec = vec![0u16; 32768];
+                            let n = SendMessageW(
+                                window,
+                                CDM_GETSPEC,
+                                spec.len(),
+                                spec.as_mut_ptr() as isize,
+                            );
+                            if n <= 0 || !spec.starts_with(&path) {
+                                eprintln!(
+                                    "Native panel did not echo the test path ({n} / {})",
+                                    path.len()
+                                );
+                                PostMessageW(window, WM_CLOSE, 0, 0);
+                                return 0;
+                            }
+                        }
+                        let button = GetDlgItem(window, BUTTON);
+                        if !button.is_null() {
+                            ACTED.set(PostMessageW(button, BM_CLICK, 0, 0) != 0);
+                        }
+                    }
+                }
+            }
+        }
+        0
+    }
+
+    pub(super) fn seed_dialog(
+        request: &Value,
+        config: &mut OPENFILENAMEW,
+        buffer: &[u16],
+    ) -> Option<Vec<u16>> {
+        let directory = request["testDir"].as_str()?;
+        let dir = wide(directory);
+        ACTED.set(false);
+        config.lpstrInitialDir = dir.as_ptr();
+        config.Flags |= OFN_ENABLEHOOK | OFN_DONTADDTORECENT;
+        config.lpfnHook = if request["cancel"] == true {
+            INPUT.set(None);
+            Some(respond::<IDCANCEL>)
+        } else {
+            let end = buffer.iter().position(|&c| c == 0)?;
+            let name = String::from_utf16_lossy(&buffer[..end]);
+            let path = Path::new(directory).join(request["testFile"].as_str().unwrap_or(&name));
+            INPUT.set(Some(wide(&path.to_string_lossy())));
+            Some(respond::<IDOK>)
+        };
+        Some(dir)
+    }
+
+    #[test]
+    #[ignore = "opens native Windows dialogs, run explicitly on an interactive desktop"]
+    fn native_file_panels() -> Res<()> {
+        let root = std::env::temp_dir().join(format!("SciDraw 文件 {}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&root).map_err(|e| e.to_string())?;
+        let name = "图稿 α 01.scidraw";
+        let original = root.join(name);
+        let bytes = include_bytes!("../../../../../resources/examples/minimal.scidraw");
+        storage::save(&original, bytes, None)?;
+        assert_eq!(storage::read(&original)?, bytes);
+        let here = std::env::current_dir().unwrap();
+        let opened = file_panel(
+            &json!({"testDir":root, "ext":"scidraw", "testFile":name}),
+            true,
+        )?;
+        assert_eq!(opened, json!(original));
+        assert!(ACTED.get());
+        let export = file_panel(
+            &json!({"testDir":root, "ext":"pdf", "name":"结果 β 02"}),
+            false,
+        )?;
+        assert_eq!(export, json!(root.join("结果 β 02.pdf")));
+        assert!(ACTED.get());
+        assert!(!root.join("结果 β 02.pdf").exists());
+        for open in [true, false] {
+            assert_eq!(
+                file_panel(
+                    &json!({"testDir":root, "ext":"scidraw", "cancel":true}),
+                    open
+                )?,
+                Value::Null
+            );
+            assert!(ACTED.get());
+        }
+        assert_eq!(std::env::current_dir().unwrap(), here);
+        assert_eq!(storage::read(&original)?, bytes);
+        std::fs::remove_file(original).unwrap();
+        std::fs::remove_dir(root).unwrap();
+        Ok(())
+    }
+
     #[test]
     fn local_preferences_merge_fields_without_copying_grants() -> Res<()> {
         let root = std::env::temp_dir().join(format!("scidraw-prefs-{}", uuid::Uuid::new_v4()));
