@@ -1,5 +1,5 @@
 #dialog:has(.sci-panel) {
-  width: min(610px, 94vw);
+  width: min(var(--studio-width, 610px), 94vw);
   max-height: 90vh;
 }
 #dialog[open]:has(.sci-panel) {

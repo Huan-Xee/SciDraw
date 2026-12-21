@@ -1,3 +1,6 @@
+import { isLanguage, locale, tr, th } from '../i18n.ts';
+import { applyTheme, initialPreferences, type AppPreferences } from '../preferences';
+import { openSettings, refreshSettings } from './settings';
 import type { GridPreferences, Panels, ShapePreferences, SnapshotEvent } from '../editor';
 import type { EditGesture, EditorSnapshot, Point, Port } from './model';
 import { $, desk, board, canvas, menu, dlg, esc, iconPaths, button } from './elements';
@@ -27,7 +30,25 @@ import {
 } from './session';
 import { GridView } from './grid-view';
 import { RulerGuides, Sheets, pageLabel } from './workspace';
-import { Palette, lib } from './palette';
+import { Palette, lib, cardLabel } from './palette';
+
+function canvasLabels() {
+  const labels = {
+    preview: tr('图稿预览'),
+    edge: tr('端口连线'),
+    connect: tr('可连接'),
+    mismatch: tr('方向不匹配'),
+  };
+  graphics('art.labels', labels);
+  // Leave paths, artwork text and the live route cache in place.
+  for (const edge of canvas.querySelectorAll('.edge')) edge.setAttribute('aria-label', labels.edge);
+  for (const port of canvas.querySelectorAll<SVGElement>('[data-port]')) {
+    const title = port.querySelector('title');
+    const label = port.dataset.ok === 'true' ? labels.connect : labels.mismatch;
+    if (title) title.textContent = `${port.dataset.port} · ${label}`;
+  }
+}
+canvasLabels();
 
 const desktopUI = window.scidrawUI;
 const SciStudio = createStudio(setTool);
@@ -87,8 +108,15 @@ function draw(doc = current()) {
   if (temporary) scene.invalidate();
 }
 
+function setAppPrefs(prefs: AppPreferences) {
+  state.appPrefs = prefs;
+  applyTheme(prefs.theme);
+  refreshSettings();
+}
+
 function setSnapping(on: boolean) {
   state.snapEnabled = on;
+  refreshSettings();
   const control = $('[data-action="snap"]');
   control?.setAttribute('aria-checked', String(on));
   refreshPreview();
@@ -106,6 +134,7 @@ function refreshPreview() {
 function setGridPrefs(prefs: GridPreferences) {
   const reflow = prefs.rulers !== state.gridPrefs.rulers;
   state.gridPrefs = prefs;
+  refreshSettings();
   GridView.controls(prefs);
   if (reflow && autofit) fit();
   else position();
@@ -220,7 +249,7 @@ function setTool(k: Panels['tool'], redraw = true) {
   desk.classList.toggle('hand', k === 'hand' || view.space);
   desk.classList.toggle('connect', k === 'connect');
   $('#hint').hidden = k !== 'connect';
-  $('#hint').textContent = '点选蓝色输出端口，再选择输入端口 · Esc 退出';
+  $('#hint').textContent = tr('点选蓝色输出端口，再选择输入端口 · Esc 退出');
   if (!redraw) return;
   frame();
   draw();
@@ -233,7 +262,7 @@ function insert(type: string, xy?: Point, bypass = false) {
     if (location)
       edit(
         [{ op: c.kind === 'template' ? 'template.insert' : 'node.create', type, atMm: location.atMm }],
-        '拖入' + c.label,
+        tr('拖入{0}', cardLabel(c)),
       );
     return;
   }
@@ -244,7 +273,7 @@ function insert(type: string, xy?: Point, bypass = false) {
     return;
   }
   const atMm = graphics('gesture.insert', current(), c);
-  edit([{ op: 'node.create', type, atMm }], '插入' + c.label);
+  edit([{ op: 'node.create', type, atMm }], tr('插入{0}', cardLabel(c)));
 }
 function changeField(el: HTMLInputElement) {
   const k = el.dataset.field;
@@ -255,7 +284,7 @@ function changeField(el: HTMLInputElement) {
   if (el.type === 'number' && !Number.isFinite(v)) {
     inspector();
     draw();
-    tip('请填写有效的数字', true);
+    tip(tr('请填写有效的数字'), true);
     return;
   }
   let op;
@@ -272,10 +301,18 @@ function changeField(el: HTMLInputElement) {
   else if (['w', 'h'].includes(k)) op = { op: 'node.resize', id, patch: { [k]: v } };
   else if (k === 'size') op = { op: 'style.patch', id, patch: { size: v } };
   else op = { op: 'node.setParams', id, patch: { [k]: v } };
-  edit([op], ['count', 'highlight'].includes(k) ? '调整采样区间' : '修改属性');
+  edit([op], ['count', 'highlight'].includes(k) ? tr('调整采样区间') : tr('修改属性'));
 }
 document.addEventListener('change', (e) => {
   if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) return;
+  if (e.target.matches('.agent-mode')) {
+    const area=e.target.closest('.card')!;
+    const write=area.querySelector<HTMLElement>('.agent-write')!;
+    write.hidden=e.target.value!=='apply';
+    area.querySelector<HTMLElement>('.agent-note')!.hidden=!write.hidden;
+    if(write.hidden) write.querySelectorAll('input').forEach(input=>input.checked=false);
+    return;
+  }
   if (e.target.id === 'rulers-visible') post('gridPrefs', { rulers: (e.target as HTMLInputElement).checked });
   else if (e.target.id === 'grid-visible')
     post('gridPrefs', { visible: (e.target as HTMLInputElement).checked });
@@ -292,7 +329,15 @@ document.addEventListener('change', (e) => {
       '修改位置锁',
     );
   else if (e.target.id === 'format' || e.target.id === 'ppi') updateExportOptions();
-  else if (e.target instanceof HTMLInputElement) changeField(e.target);
+  else if (e.target.dataset.field === 'labelLocale' && isLanguage(e.target.value)) {
+    const n = chosen()[0];
+    if (n?.type === 'core.strip') {
+      edit(
+        [{ op: 'node.setParams', id: n.id, patch: { labelLocale: e.target.value } }],
+        '更改采样带标注语言',
+      );
+    }
+  } else if (e.target instanceof HTMLInputElement) changeField(e.target);
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
@@ -302,7 +347,7 @@ document.addEventListener('input', (e) => {
     const doc = structuredClone(current()),
       n = doc.nodes.find((n) => n.id === state.selected[0]);
     if (!n) return;
-    const preview = graphics('art.strip', n, lib(n.type), { count, highlight });
+    const preview = graphics('art.strip', n, lib(n.type), { ...n.params, count, highlight });
     $('#normal').textContent = String(preview?.normal ?? '—');
     if (preview) {
       $('.stripmini').innerHTML = stripMarkup(preview.colors);
@@ -369,14 +414,14 @@ desk.addEventListener('pointerdown', (e) => {
   }
   if (view.tool === 'connect' && !view.space) {
     if (!key || !obj?.dataset.port || obj.dataset.ok !== 'true') {
-      tip('请选择方向匹配的蓝色端口');
+      tip(tr('请选择方向匹配的蓝色端口'));
       return;
     }
     const ref: Port = [key, obj.dataset.port];
     if (!from) {
       from = ref;
       draw();
-      $('#hint').textContent = '选择蓝色输入端口 · Esc 退出';
+      $('#hint').textContent = tr('选择蓝色输入端口 · Esc 退出');
     } else {
       edit([{ op: 'edge.connect', from, to: ref }], '连接端口');
       setTool('pointer');
@@ -406,7 +451,7 @@ desk.addEventListener('pointerdown', (e) => {
     const grouped = new Set(groups.flatMap((g) => g.members));
     const selected = new Set(ids);
     if (current().nodes.some((o) => selected.has(o.id) && grouped.has(o.id) && o.locks?.position))
-      return tip('编组中有固定对象，请先解锁', true);
+      return tip(tr('编组中有固定对象，请先解锁'), true);
   }
   view.drag = {
     ...base,
@@ -537,7 +582,7 @@ function drop(cancel = false) {
       post('edit', {
         revision: t.revision,
         ops: t.mode === 'move' ? SciArrange.move(current(), t.ids, t.ops) : t.ops,
-        label: t.mode === 'edge' ? '调整连线折点' : t.mode === 'resize' ? '调整尺寸' : '移动对象',
+        label: t.mode === 'edge' ? tr('调整连线折点') : t.mode === 'resize' ? tr('调整尺寸') : tr('移动对象'),
       });
     else draw();
     post('busy', { id: null });
@@ -622,7 +667,45 @@ new ResizeObserver(() => {
   }
 }).observe(desk);
 
+function refreshLanguage() {
+  // The editor keeps the document, canvas, view transform and undo stack.
+  // Refresh only UI projections that can contain labels in the old language.
+  frame();
+  canvasLabels();
+  Palette.refreshLanguage();
+  library();
+  inspector();
+  $('#hint').textContent = tr('点选蓝色输出端口，再选择输入端口 · Esc 退出');
+  $('#caption').firstElementChild!.textContent = pageLabel();
+  canvas.setAttribute('aria-label', pageLabel());
+  RulerGuides.render();
+  refreshSettings();
+  $('#toast').hidden = true;
+}
+
 function command(k: string, el?: HTMLElement) {
+  if (k === 'settings') {
+    if (dlg.open && dialogType === 'settings') return;
+    if (dlg.open || view.drag || view.hoverTile) return tip(tr('请先完成当前操作再打开设置。'));
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    menu.hidden = true;
+    GridView.close();
+    openSettings();
+    return;
+  }
+  if (k.startsWith('language.')) {
+    const language = k.slice('language.'.length);
+    if (!isLanguage(language) || (language === locale() && !state.appPrefs.automaticLanguage)) return;
+    if ((dlg.open && dialogType !== 'settings') || view.drag || view.hoverTile)
+      return tip(tr('请先完成当前操作再切换语言。'));
+    const control = document.activeElement;
+    if (control instanceof HTMLInputElement && control.matches('[data-field]')) control.blur();
+    menu.hidden = true;
+    post('language', { language });
+    return;
+  }
+  // Keep native menu accelerators from editing the document behind the preferences page.
+  if (dlg.open && dialogType === 'settings' && k !== 'close') return;
   const ns = chosen(),
     n = ns[0],
     id = n?.id,
@@ -668,9 +751,9 @@ function command(k: string, el?: HTMLElement) {
     case 'shapeNotices':
       show(
         'shapeNotices',
-        '图形来源',
-        '<p>部分矢量图形由 draw.io 32.7.4 图形库转换，版权归原作者。许可及来源见应用包 Contents/Resources/ShapeNotices.txt。</p>',
-        button('close', '知道了', '', 'primary'),
+        tr('图形来源'),
+        `<p>${th('部分矢量图形由 draw.io 32.7.4 图形库转换，版权归原作者。许可及来源见应用包 Contents/Resources/ShapeNotices.txt。')}</p>`,
+        button('close', tr('知道了'), '', 'primary'),
       );
       break;
     case 'gridSnap':
@@ -721,9 +804,9 @@ function command(k: string, el?: HTMLElement) {
     case 'new':
       show(
         'new',
-        '新建图稿',
-        `<label>工程名称<input id="newTitle" maxlength="100" value="未命名图稿"></label><div class="twocol"><label>宽度 · mm<input type="number" step=".1" id="newWidth" value="156"></label><label>高度 · mm<input type="number" step=".1" id="newHeight" value="96"></label></div><div class="row">${([85, 156, 170] as const).map((w) => button('preset', { 85: '单栏 ', 156: '中文稿 ', 170: '双栏 ' }[w] + w + ' mm', '', 'secondary', '', `data-width="${w}"`)).join('')}</div>`,
-        button('sample', '打开采样示例') + button('create', '新建空白画板', 'new', 'primary'),
+        tr('新建图稿'),
+        `<label>${th('工程名称')}<input id="newTitle" maxlength="100" value="${th('未命名图稿')}"></label><div class="twocol"><label>${th('宽度 · mm')}<input type="number" step=".1" id="newWidth" value="${state.appPrefs.widthMm}"></label><label>${th('高度 · mm')}<input type="number" step=".1" id="newHeight" value="${state.appPrefs.heightMm}"></label></div><div class="row">${([85, 156, 170] as const).map((w) => button('preset', { 85: tr('单栏 '), 156: tr('中文稿 '), 170: tr('双栏 ') }[w] + w + ' mm', '', 'secondary', '', `data-width="${w}"`)).join('')}</div>`,
+        button('sample', tr('打开采样示例')) + button('create', tr('新建空白画板'), 'new', 'primary'),
       );
       break;
     case 'preset':
@@ -746,15 +829,15 @@ function command(k: string, el?: HTMLElement) {
     case 'renameNode':
       show(
         k,
-        '修改名称',
+        tr('修改名称'),
         `<input id="name" maxlength="100" value="${esc(k === 'rename' ? current().title : n?.name)}">`,
-        cancel() + button('name', '确定', '', 'primary'),
+        cancel() + button('name', tr('确定'), '', 'primary'),
       );
       $<HTMLInputElement>('#name').select();
       break;
     case 'name': {
       const v = $<HTMLInputElement>('#name').value.trim();
-      if (!v) return tip('请输入名称', true);
+      if (!v) return tip(tr('请输入名称'), true);
       edit(
         [dialogType === 'rename' ? { op: 'document.rename', title: v } : { op: 'node.rename', id, name: v }],
         '修改名称',
@@ -765,9 +848,9 @@ function command(k: string, el?: HTMLElement) {
     case 'help':
       show(
         'help',
-        '绘图入门',
-        `<p>点击组件插入，或拖到指定位置。双击画布对象编辑属性。采样带修改总数或高亮数后，括线和标注会跟随更新。</p><p>工具栏的“智能对齐”或 ⌘; 可切换吸附。靠近图形边缘、中心或等距位置时出现辅助线和间距。“网格对齐”按选区左上角吸附，点旁边的网格按钮可设置间距或隐藏标尺、网格。两者同时开启时，每个方向优先采用智能对齐。拖动中按住 Option 可暂时自由移动。</p><p>从标尺拖出参考线，双击修改位置，拖出画板删除。Shift 多选后点“排列”或按 ⌘G 编组，⇧⌘G 取消编组。双击组内对象可编辑单个成员。底部可添加画板，保存包含全部画板，导出仅包含当前画板。</p><p>按 L，依次点击输出、输入端口建立连线。拖动已有线段添加折点，选中连线可恢复自动布线。按空格拖动画布。</p>
- <div class="note">V 选择　H 平移　R 矩形　T 文字　F 公式<br>⌘K 搜索　⌘D 复制　⌘Z 撤销　⇧⌘Z 重做<br>方向键移动 0.1 mm　按住 Shift 移动 1 mm<br>⌘0 适合窗口　⌘S 保存　⇧⌘E 导出</div><p>示例使用合成内容。科研组件中的叠片和公式用于绘图示意。</p>`,
+        tr('绘图入门'),
+        `<p>${th('点击组件插入，或拖到指定位置。双击画布对象编辑属性。采样带修改总数或高亮数后，括线和标注会跟随更新。')}</p><p>${th('工具栏的“智能对齐”或 ⌘; 可切换吸附。靠近图形边缘、中心或等距位置时出现辅助线和间距。“网格对齐”按选区左上角吸附，点旁边的网格按钮可设置间距或隐藏标尺、网格。两者同时开启时，每个方向优先采用智能对齐。拖动中按住 Option 可暂时自由移动。')}</p><p>${th('从标尺拖出参考线，双击修改位置，拖出画板删除。Shift 多选后点“排列”或按 ⌘G 编组，⇧⌘G 取消编组。双击组内对象可编辑单个成员。底部可添加画板，保存包含全部画板，导出仅包含当前画板。')}</p><p>${th('按 L，依次点击输出、输入端口建立连线。拖动已有线段添加折点，选中连线可恢复自动布线。按空格拖动画布。')}</p>
+ <div class="note">${th('V 选择　H 平移　R 矩形　T 文字　F 公式')}<br>${th('⌘K 搜索　⌘D 复制　⌘Z 撤销　⇧⌘Z 重做')}<br>${th('方向键移动 0.1 mm　按住 Shift 移动 1 mm')}<br>${th('⌘0 适合窗口　⌘S 保存　⇧⌘E 导出')}</div><p>${th('示例使用合成内容。科研组件中的叠片和公式用于绘图示意。')}</p>`,
       );
       break;
     case 'save':
@@ -827,9 +910,20 @@ function command(k: string, el?: HTMLElement) {
     case 'off':
       post('bridge', { enabled: k === 'on' });
       break;
-    case 'allow':
+    case 'allow': {
+      const card=el?.closest('.card');
+      if(!card)break;
+      const mode=card.querySelector('select')?.value || 'read';
+      const permissions=Object.fromEntries(
+        Array.from(card.querySelectorAll<HTMLInputElement>('input[data-capability]:checked'))
+          .filter(input=>mode==='apply'||input.dataset.capability==='preview')
+          .map(input=>[input.dataset.capability,true]));
+      post(k, { client: prop.client, mode, permissions, revision:current().revision,
+        documentId:current().documentId,pageId:state.activePage,selectionVersion:state.selectionVersion });
+      break;
+    }
     case 'deny':
-      post(k, { client: prop.client, mode: el?.closest('.card')?.querySelector('select')?.value || 'read' });
+      post(k, { client: prop.client });
       break;
     case 'reviewView':
       review(el);
@@ -922,6 +1016,19 @@ document.addEventListener('keydown', (e) => {
   if (e.isComposing || e.keyCode === 229) return;
   const t = e.target;
   if (!(t instanceof Element)) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === ',' && !e.altKey && !e.shiftKey) {
+    e.preventDefault();
+    if (!e.repeat) command('settings');
+    return;
+  }
+  if (dlg.open && dialogType === 'settings') {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (t instanceof HTMLInputElement) t.blur();
+      dlg.close();
+    }
+    return;
+  }
   if (e.key === 'Escape') {
     if (!$('#grid-popover').hidden) {
       GridView.close();
@@ -1021,7 +1128,10 @@ function applySnapshot(type: SnapshotEvent, data: EditorSnapshot) {
   }
   const reset = type === 'reset' || !state || state.activePage !== data.activePage,
     old = state;
+  data.appPrefs ??= initialPreferences;
   installSnapshot(data);
+  if (!old || old.appPrefs?.theme !== state.appPrefs.theme) applyTheme(state.appPrefs.theme);
+  if (!reset) refreshSettings();
   if (type === 'tick' && old) {
     frame({ statusOnly: true });
     if (
@@ -1099,4 +1209,14 @@ function applySnapshot(type: SnapshotEvent, data: EditorSnapshot) {
   else if (dlg.open && dialogType === 'plugins') plugins();
 }
 
-export const surface = { command, checks, tip, setGridPrefs, setSnapping, setShapePrefs, applySnapshot };
+export const surface = {
+  command,
+  checks,
+  tip,
+  refreshLanguage,
+  setAppPrefs,
+  setGridPrefs,
+  setSnapping,
+  setShapePrefs,
+  applySnapshot,
+};

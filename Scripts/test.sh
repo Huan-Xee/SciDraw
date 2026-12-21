@@ -21,6 +21,9 @@ cargo build --locked -p scidraw-desktop -p scidraw-cli
 target/debug/scidraw-desktop --qa-ui
 target/debug/scidraw-desktop --qa-handoff
 target/debug/scidraw-desktop --qa-workspace
+target/debug/scidraw-desktop --qa-languages
+target/debug/scidraw-desktop --qa-settings
+target/debug/scidraw-desktop --qa-agent
 target/debug/scidraw-desktop --qa-publish
 target/debug/scidraw-desktop --qa-production
 target/debug/scidraw-desktop --qa-figures

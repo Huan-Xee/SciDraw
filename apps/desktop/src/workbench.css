@@ -304,3 +304,206 @@ body {
     gap: 4px;
   }
 }
+
+.language-picker {
+  display: inline-flex;
+  position: relative;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  height: 25px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.language-picker select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+.language-picker:hover,
+.language-picker:focus-within {
+  background: var(--hover);
+  color: var(--fg);
+}
+.language-picker:has(:focus-visible) {
+  outline: 2px solid var(--blue);
+}
+footer {
+  white-space: nowrap;
+}
+footer [data-action='agent'] {
+  min-width: 76px;
+}
+footer .statusDot {
+  flex: none;
+}
+.snap-toggle svg {
+  display: none;
+}
+#right .param {
+  grid-template-columns: minmax(0, 1fr) minmax(75px, 1fr);
+  overflow-wrap: anywhere;
+}
+#grid-popover {
+  width: 290px;
+}
+#grid-popover .guide-actions button {
+  min-height: 28px;
+  height: auto;
+  padding: 4px;
+  white-space: normal;
+}
+#dialog :is(.foot, .card > .row) {
+  flex-wrap: wrap;
+}
+#dialog .foot button {
+  max-width: 100%;
+  min-height: 32px;
+  height: auto;
+  padding-block: 5px;
+  white-space: normal;
+}
+@media (max-width: 1499px) {
+  html:not(:lang(zh)) #bar .snap-toggle svg {
+    display: block;
+  }
+  html:not(:lang(zh)) #bar .snap-toggle span {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  #bar .header button span,
+  footer :is(.pages-open, [data-action='fit']) span {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  #bar .snap-toggle svg {
+    display: block;
+  }
+  #bar .snap-toggle span {
+    display: none;
+  }
+  footer {
+    padding-inline: 6px;
+  }
+  footer button {
+    padding-inline: 4px;
+  }
+}
+
+/* Keep long localized labels readable without widening the side panels. */
+#right .sci-style-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#right :is(.sci-actions, .actionicons, .block) button:not(.icon, .small, .swatch, [data-color]),
+.catalog-links .packlink {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  min-height: 30px;
+  height: auto;
+  line-height: 1.25;
+}
+#right .titlebox .grow > .ellipsis:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#right .checkrow input {
+  flex: none;
+}
+html:not(:lang(zh)) .named .tile {
+  height: 77px;
+}
+html:not(:lang(zh)) .named .tile > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+html:not(:lang(zh)) .catalog-links {
+  gap: 4px;
+}
+@media (min-width: 1121px) and (max-width: 1400px) {
+  html:not(:lang(zh)) #bar .header [data-action='workshop'] span {
+    display: none;
+  }
+}
+
+html:not(:lang(zh)) {
+  --studio-width: 686px;
+}
+html:not(:lang(zh)) #dialog:has(.arrange-tools) {
+  width: min(440px, 94vw);
+}
+html:not(:lang(zh)) #dialog :is(.sci-panel, .paper-assistant) .spread {
+  flex-wrap: wrap;
+}
+#dialog .sci-panel .spread > select {
+  max-width: 100%;
+  margin-left: 0;
+}
+#right .arrange-tools button:not(.icon) {
+  white-space: normal;
+  min-height: 30px;
+  height: auto;
+  line-height: 1.2;
+  padding-block: 5px;
+}
+html:not(:lang(zh)) .catalog-links .packlink {
+  hyphens: auto;
+  overflow-wrap: normal;
+}
+
+/* Pairing rights stay visible without nesting another dialog. */
+#dialog:has(.agent-permissions, .agent-granted) {
+  width: min(550px, 94vw);
+}
+.agent-permissions {
+  padding: 4px 12px 9px;
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.agent-permissions legend {
+  font-size: 12px;
+  font-weight: 600;
+  padding-inline: 5px;
+}
+.agent-permissions label {
+  display: flex;
+  gap: 9px;
+  cursor: pointer;
+  align-items: flex-start;
+  padding: 7px 0;
+}
+.agent-permissions input {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--blue);
+  margin: 2px 0 0;
+}
+.agent-permissions small,
+.agent-granted small {
+  display: block;
+  color: var(--soft);
+  line-height: 1.45;
+  margin-top: 3px;
+}
+.agent-write label {
+  border-top: 1px solid var(--line);
+}
+.agent-permissions [hidden] {
+  display: none;
+}
+.agent-granted {
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}

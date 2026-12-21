@@ -106,7 +106,7 @@ fn object(properties: Value, required: &[&str]) -> Value {
 
 static DOCTOR: LazyLock<Value> = LazyLock::new(|| object(json!({}), &[]));
 static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
-    let text = json!({"type":"string","minLength":1});
+    let text = json!({"type":"string","minLength":1,"maxLength":200});
     let uint = json!({"type":"integer","minimum":0,"maximum":9_007_199_254_740_991u64});
     let read = |mut properties: Value, required: &[&str]| {
         properties["documentId"] = text.clone();
@@ -129,14 +129,39 @@ static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
         "../../../packages/contracts/change.schema.json"
     ))
     .expect("invalid bundled change.schema.json");
+    let request_id = json!({"type":"string","minLength":1,"maxLength":200});
+    let handle = json!({"type":"string","minLength":1,"maxLength":128});
+    let filename = json!({"type":"string","minLength":1,"maxLength":180});
+    let size = json!({"type":"number","minimum":10,"maximum":1000});
+    let transfer = |mut props: Value, required: &[&str], write: bool| {
+        let mut fields = vec!["documentId", "revision", "selectionVersion"];
+        props["selectionVersion"] = uint.clone();
+        if write {
+            props["requestId"] = request_id.clone();
+            fields.push("requestId");
+        }
+        fields.extend(required);
+        read(props, &fields)
+    };
     vec![
         tool("context","读取当前授权范围、对象、修订号和选区版本。首次使用须在桌面配对。若 truncated 为真，以 nextOffset 和同一 revision 继续读取。",paged(json!({})),false),
         tool("catalog","按关键词查询可用组件。",read(json!({"query":{"type":"string"}}),&[]),false),
         tool("read","读取授权对象的摘要。可指定 limit、offset；若 truncated 为真，保留相同 ids 与 revision，按 nextOffset 续读。",paged(json!({"ids":{"type":"array","minItems":0,"maxItems":1000,"items":text}})),false),
         tool("changes","读取指定修订之后的变更。",read(json!({"since":uint}),&["since"]),false),
+        tool("create","经单独授权后从空白画板或已安装的模板新建草稿。先保存当前图稿。成功后使用返回的新文档编号重新读取上下文。",
+             transfer(json!({"title":{"type":"string","minLength":1,"maxLength":160},"widthMm":size,"heightMm":size,
+                 "templateType":{"type":"string","minLength":1,"maxLength":240}}),&[],true),true),
         tool("change","一次预览或提交一批操作。先读 context 并沿用 scope。redraw 授权可新增分支、调整尺寸样式和移除选中对象，必须由用户审批。每批使用唯一 requestId，重试保持内容与 ID 不变。最多 200 项、1 MiB。",change,true),
         tool("result","按 requestId 查询本会话的请求结果。",read(json!({"requestId":text}),&["requestId"]),false),
+        tool("preview","仅渲染获准对象的 PNG 或 SVG。可用 proposalId 预览本会话待审批的改动。返回图像和毫米坐标，不含实验照片像素。",
+             transfer(json!({"proposalId":request_id,"format":{"enum":["png","svg"]},
+                 "ids":{"type":"array","minItems":1,"maxItems":4000,"items":text}}),&[],false),false),
         tool("check","检查当前范围内的图形。",read(json!({"profile":text}),&[]),false),
+        tool("export","导出当前画板的 PDF、SVG 或 PNG。使用 context 返回的目录句柄和单个文件名，不覆盖已有文件。PNG 可选 300 或 600 ppi。",
+             transfer(json!({"directoryHandle":handle,"fileName":filename,"format":{"enum":["pdf","svg","png"]},"ppi":{"type":"integer","enum":[300,600]}}),
+               &["directoryHandle","fileName","format"],true),true),
+        tool("save","保存当前工程。首次保存使用授权的目录句柄和 .scidraw 文件名。已有绑定时省略这两项。禁止传入路径。",
+             transfer(json!({"directoryHandle":handle,"fileName":filename}),&[],true),true),
         tool("undo","只撤销本会话位于栈顶的指定事务。",object(json!({"documentId":text,"transactionId":text,"baseRevision":uint,"selectionVersion":uint}),&["documentId","transactionId","baseRevision","selectionVersion"]),true),
         tool("cancel","取消本会话尚未提交的提案。",object(json!({"documentId":text,"requestId":text}),&["requestId"]),true),
     ]
@@ -248,7 +273,14 @@ fn mismatch(value: &Value, spec: &Value, path: &str) -> Option<String> {
                 }
             }
         }
-        Value::String(s) if s.chars().count() < min("minLength") => return Some(path.to_owned()),
+        Value::String(s)
+            if s.chars().count() < min("minLength")
+                || spec["maxLength"]
+                    .as_u64()
+                    .is_some_and(|n| s.chars().count() as u64 > n) =>
+        {
+            return Some(path.to_owned())
+        }
         Value::Number(number) => {
             let x = number.as_f64()?;
             if spec["minimum"].as_f64().is_some_and(|m| x < m)

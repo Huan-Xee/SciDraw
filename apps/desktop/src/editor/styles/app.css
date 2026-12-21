@@ -579,14 +579,9 @@ section::-webkit-scrollbar-thumb {
   display: block;
   margin-top: 4px;
 }
-@media (prefers-color-scheme: dark) {
-  .tile,
-  .tile:hover,
-  .shape-slot:focus-within .tile,
-  .shape-slot:has(.star:hover) .tile {
-    color: #263144;
-    background: #f2f5fa;
-  }
+:root[data-theme="dark"] :is(.tile, .tile:hover, .shape-slot:focus-within .tile, .shape-slot:has(.star:hover) .tile) {
+  color: #263144;
+  background: #f2f5fa;
 }
 .layer {
   /* Selection is instantaneous and never starts overlapping color animations. */
@@ -1046,32 +1041,30 @@ code {
     gap: 1px;
   }
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --paper: #24272d;
-    --fg: #e7edf7;
-    --muted: #30343b;
-    --line: #3b4049;
-    --soft: #aab6c6;
-    --blue: #83abff;
-    --tint: #2b4063;
-    --hover: #353c49;
-    --desk: #181b20;
-    --dot: #35383f;
-  }
-  .tools .on,
-  .tools .on:hover {
-    background: #326ce8;
-  }
-  .positive,
-  #problem.positive {
-    color: #68d8af;
-  }
-  .warn {
-    color: #ffd8a0;
-    background: #513a20;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #24272d;
+  --fg: #e7edf7;
+  --muted: #30343b;
+  --line: #3b4049;
+  --soft: #aab6c6;
+  --blue: #83abff;
+  --tint: #2b4063;
+  --hover: #353c49;
+  --desk: #181b20;
+  --dot: #35383f;
+}
+:root[data-theme="dark"] .tools .on,
+:root[data-theme="dark"] .tools .on:hover {
+  background: #326ce8;
+}
+:root[data-theme="dark"] .positive,
+:root[data-theme="dark"] #problem.positive {
+  color: #68d8af;
+}
+:root[data-theme="dark"] .warn {
+  color: #ffd8a0;
+  background: #513a20;
 }
 
 /* Keep the switch visible at the minimum window width. */
@@ -1375,19 +1368,17 @@ dialog:has(.review) {
   stroke: #8643bf;
   stroke-dasharray: 4 3;
 }
-@media (prefers-color-scheme: dark) {
-  .review .created {
-    color: #69d8ae;
-  }
-  .review .deleted {
-    color: #ff8992;
-  }
-  .review .updated {
-    color: #94bfff;
-  }
-  .review .rerouted {
-    color: #d5abff;
-  }
+:root[data-theme="dark"] .review .created {
+  color: #69d8ae;
+}
+:root[data-theme="dark"] .review .deleted {
+  color: #ff8992;
+}
+:root[data-theme="dark"] .review .updated {
+  color: #94bfff;
+}
+:root[data-theme="dark"] .review .rerouted {
+  color: #d5abff;
 }
 .proof-pair {
   display: grid;

@@ -64,7 +64,17 @@ impl Source {
             }
             Some("ocr") => {
                 let img = self.image(request, 2000)?;
-                let mut result = vision::extract(&img)?;
+                let language = |key: &str| {
+                    request[key]
+                        .as_str()
+                        .and_then(crate::language::Language::parse)
+                        .unwrap_or(crate::language::Language("zh-CN"))
+                };
+                let mut result = vision::extract(
+                    &img,
+                    language("recognitionLanguage"),
+                    language("uiLanguage"),
+                )?;
                 result["width"] = img.width.into();
                 result["height"] = img.height.into();
                 Ok(result)
@@ -111,7 +121,7 @@ mod tests {
     use super::*;
     #[test]
     fn local_model_gets_only_the_selected_pixels() {
-        let src = Source::new(vision::example("png").unwrap());
+        let src = Source::new(vision::example("png", crate::language::Language("en")).unwrap());
         let mut req = json!({"page":1,"kind":"model","ticket":src.id,"crop":[0.,0.,0.5,1.]});
         let data = src.read(&req).unwrap();
         let decoded = STANDARD

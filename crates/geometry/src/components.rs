@@ -175,7 +175,20 @@ pub fn validate_params(n: &V, item: Option<&V>) -> Result<()> {
     if ty == "core.strip"
         || item.is_some_and(|c| c["kind"] == "component" && c["definition"].is_object())
     {
-        keys(p, "count highlight")?;
+        if ty == "core.strip" {
+            keys(p, "count highlight labelLocale")?;
+            if let Some(lang) = p.get("labelLocale") {
+                ensure(
+                    matches!(
+                        text(lang),
+                        "zh-CN" | "zh-Hant" | "en" | "fr" | "ja" | "de" | "es"
+                    ),
+                    "不支持此语言",
+                )?;
+            }
+        } else {
+            keys(p, "count highlight")?;
+        }
         for (field, label, default_min) in [("count", "总格数", 1.), ("highlight", "高亮格数", 0.)]
         {
             let def = item

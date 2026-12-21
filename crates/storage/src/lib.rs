@@ -1,7 +1,9 @@
 //! Project I/O. Archive members are never extracted to the filesystem.
 //! All persistent writes are staged and flushed in the destination directory.
 mod journal;
+mod output;
 pub use journal::{clear_recovery, quarantine_delta, read_recovery, Recovery};
+pub use output::OutputDirectory;
 use scidraw_archive::photo;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

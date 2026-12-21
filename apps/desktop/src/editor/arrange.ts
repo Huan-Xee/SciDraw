@@ -1,3 +1,4 @@
+import { tr, th } from '../i18n.ts';
 import { dlg } from './elements';
 import { current, state, tip, dialogType, edit, show } from './session';
 import type { Diagram, Op } from './model';
@@ -6,24 +7,60 @@ import type { Diagram, Op } from './model';
 // entire tree as one object. The Rust editor performs every geometry change.
 export const SciArrange = (() => {
   const labels: Record<string, string> = {
-    group: '编组',
-    ungroup: '取消编组',
-    scale: '整体缩放',
-    left: '左对齐',
-    hCenter: '水平居中',
-    right: '右对齐',
-    top: '顶对齐',
-    vCenter: '垂直居中',
-    bottom: '底对齐',
-    distributeX: '水平等距',
-    distributeY: '垂直等距',
-    sameWidth: '等宽',
-    sameHeight: '等高',
-    sameSize: '等尺寸',
-    auto: '智能排版',
-    grid: '矩阵排版',
-    duplicate: '复制编组',
-    delete: '删除编组',
+    get group() {
+      return tr('编组');
+    },
+    get ungroup() {
+      return tr('取消编组');
+    },
+    get scale() {
+      return tr('整体缩放');
+    },
+    get left() {
+      return tr('左对齐');
+    },
+    get hCenter() {
+      return tr('水平居中');
+    },
+    get right() {
+      return tr('右对齐');
+    },
+    get top() {
+      return tr('顶对齐');
+    },
+    get vCenter() {
+      return tr('垂直居中');
+    },
+    get bottom() {
+      return tr('底对齐');
+    },
+    get distributeX() {
+      return tr('水平等距');
+    },
+    get distributeY() {
+      return tr('垂直等距');
+    },
+    get sameWidth() {
+      return tr('等宽');
+    },
+    get sameHeight() {
+      return tr('等高');
+    },
+    get sameSize() {
+      return tr('等尺寸');
+    },
+    get auto() {
+      return tr('智能排版');
+    },
+    get grid() {
+      return tr('矩阵排版');
+    },
+    get duplicate() {
+      return tr('复制编组');
+    },
+    get delete() {
+      return tr('删除编组');
+    },
   };
   const paths: Record<string, string> = {
     group: 'M3 8V3H8 M16 3H21V8 M21 16V21H16 M8 21H3V16 M7 7H13V13H7Z M11 13V17H17V11H13',
@@ -106,11 +143,11 @@ export const SciArrange = (() => {
     if (!label) return;
     const { ids, all, groups, count, canArrange } = selection();
     const automatic = k === 'auto' || k === 'grid';
-    if (automatic && !canArrange) return tip('请选中至少两个独立图形或组', true);
+    if (automatic && !canArrange) return tip(tr('请选中至少两个独立图形或组'), true);
     if (automatic && all) ids.push(...current().nodes.map((n) => n.id));
-    if (!ids.length) return tip('请先选择图形', true);
-    if (k === 'group' && count < 2) return tip('请至少选择两个独立图形或组', true);
-    if (k === 'ungroup' && !groups.size) return tip('请先选中一个编组', true);
+    if (!ids.length) return tip(tr('请先选择图形'), true);
+    if (k === 'group' && count < 2) return tip(tr('请至少选择两个独立图形或组'), true);
+    if (k === 'ungroup' && !groups.size) return tip(tr('请先选中一个编组'), true);
     const commands: Record<string, string> = {
       group: 'create',
       ungroup: 'release',
@@ -122,7 +159,7 @@ export const SciArrange = (() => {
     if (k === 'scale') {
       const percent = input?.valueAsNumber ?? NaN;
       if (!(percent >= 5 && percent <= 1000)) {
-        tip('请输入 5 到 1000 之间的百分比', true);
+        tip(tr('请输入 5 到 1000 之间的百分比'), true);
         input?.focus();
         return;
       }
@@ -147,35 +184,37 @@ export const SciArrange = (() => {
         : '';
       return `<button type="button" data-arrange="${k}" title="${hint}" aria-label="${labels[k]}" ${disabled ? 'disabled' : ''}>${glyph}${iconOnly.includes(k) ? '' : labels[k]}</button>`;
     };
-    const summary = groups.size ? `${groups.size} 组 · ${ids.length} 个图形` : `${ids.length} 个图形`;
+    const summary = groups.size
+      ? tr('{0} 组 · {1} 个图形', groups.size, ids.length)
+      : tr('{0} 个图形', ids.length);
     const layout = `<div class="arrange-unit">
-      <div class="spread"><b>自动布局</b><small>${all ? '整个画板' : '仅选中项'}</small></div>
+      <div class="spread"><b>${th('自动布局')}</b><small>${all ? tr('整个画板') : tr('仅选中项')}</small></div>
       <div class="arrange-bar">
-        ${unit('auto', !canArrange, '按连线从左至右排列，未连接或存在环路时按矩阵排列')}
-        ${unit('grid', !canArrange, '在当前画板内自动选择行数和列数')}
+        ${unit('auto', !canArrange, tr('按连线从左至右排列，未连接或存在环路时按矩阵排列'))}
+        ${unit('grid', !canArrange, tr('在当前画板内自动选择行数和列数'))}
       </div>
     </div>`;
     if (!ids.length) {
       return `<div class="arrange-tools">${layout}
-        <p>按住 Shift 多选图形，即可编组、对齐、分布或统一尺寸。</p>
+        <p>${th('按住 Shift 多选图形，即可编组、对齐、分布或统一尺寸。')}</p>
       </div>`;
     }
-    const guide = count > 1 ? '以首选为基准' : '选中另一项后可对齐';
+    const guide = count > 1 ? tr('以首选为基准') : tr('选中另一项后可对齐');
     return `<div class="arrange-tools">
       <div class="arrange-unit">
-        <div class="spread"><b>组合</b><small>${summary}</small></div>
-        <div class="arrange-bar">${unit('group', count < 2, '编组  ⌘G')}${unit('ungroup', !groups.size, '取消最外层编组  ⇧⌘G')}</div>
+        <div class="spread"><b>${th('组合')}</b><small>${summary}</small></div>
+        <div class="arrange-bar">${unit('group', count < 2, tr('编组  ⌘G'))}${unit('ungroup', !groups.size, tr('取消最外层编组  ⇧⌘G'))}</div>
         <div class="arrange-scale">
-          <label>比例</label>
-          <div><input type="number" data-arrange-scale aria-label="整体缩放百分比" min="5" max="1000" step="any" value="100"><span>%</span></div>
-          ${unit('scale', false, '以选区中心为基点，按比例缩放图形和未锁定的文字')}
+          <label>${th('比例')}</label>
+          <div><input type="number" data-arrange-scale aria-label="${th('整体缩放百分比')}" min="5" max="1000" step="any" value="100"><span>%</span></div>
+          ${unit('scale', false, tr('以选区中心为基点，按比例缩放图形和未锁定的文字'))}
         </div>
       </div>
       <div class="arrange-unit">
-        <div class="spread"><b>对齐与尺寸</b><small>${guide}</small></div>
+        <div class="spread"><b>${th('对齐与尺寸')}</b><small>${guide}</small></div>
         <div class="arrange-bar arrange-align">${iconOnly.map((k) => unit(k, count < 2)).join('')}</div>
         <div class="arrange-bar">${['sameWidth', 'sameHeight', 'sameSize'].map((k) => unit(k, count < 2)).join('')}</div>
-        <div class="arrange-bar">${unit('distributeX', count < 3, '水平等距分布至少需要三项')}${unit('distributeY', count < 3, '垂直等距分布至少需要三项')}</div>
+        <div class="arrange-bar">${unit('distributeX', count < 3, tr('水平等距分布至少需要三项'))}${unit('distributeY', count < 3, tr('垂直等距分布至少需要三项'))}</div>
       </div>
       ${layout}
     </div>`;
@@ -187,7 +226,7 @@ export const SciArrange = (() => {
   }
 
   function open() {
-    show('arrange', '编组与排版', content());
+    show('arrange', tr('编组与排版'), content());
   }
 
   document.addEventListener('click', (event) => {

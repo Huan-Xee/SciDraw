@@ -1,0 +1,41 @@
+SciDraw 1.5.0 build 20 / macOS arm64 / local verification
+Application files in bytes  24441983
+DMG in bytes  17068116
+b15b6de3d0ec99fde42cf08618657748918378c22f27fcec49db3fd1c479248e  SciDraw-1.5.0-macOS-arm64.dmg
+PASS examples archive and guide
+PASS embedded binaries / arm64 / system libraries
+PASS en local CLI help, MCP initialize, 13 tool schemas
+PASS zh-CN local CLI help, MCP initialize, 13 tool schemas
+PASS zh-Hant local CLI help, MCP initialize, 13 tool schemas
+PASS ja local CLI help, MCP initialize, 13 tool schemas
+PASS de local CLI help, MCP initialize, 13 tool schemas
+PASS fr local CLI help, MCP initialize, 13 tool schemas
+PASS es local CLI help, MCP initialize, 13 tool schemas
+Finder layout OK [560, 372] {'Applications': (414, 170), 'SciDraw.app': (146, 170)} build 20 ['de', 'en', 'es', 'fr', 'ja', 'zh-Hans', 'zh-Hant']
+
+Scripts/test.sh
+Rust tests passed  217  failed  0  ignored  0
+Frontend tests passed  7  Node tests passed  81  WASM alignment and grid repeats passed  21
+PaperPrompt PASS, paper-demo.scidrawpack, 3293 bytes, SHA-256 2c7cb949b78e4830206842cfbddd987cbfffd05d1b1055ccd8728444c3e9bd23
+{"accepted": 35, "rejected": 63}
+protocol: 3 valid fixtures accepted, 11 invalid requests and receipts rejected
+test menu::tests::restoring_preferences_keeps_language_and_component_history ... ok
+test platform::tests::native_preferences_round_trip_and_one_way_import ... ok
+test preferences::tests::editor_defaults_validate_the_whole_patch_and_recover_individual_fields ... ok
+test workspace::tests::blank_start_uses_saved_size_and_preserves_unopened_recovery ... ok
+SciDraw QA PASS ui-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS handoff-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS workspace-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS languages-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS settings-ok + save/open + PDF/SVG/PNG
+Verified all 13 tools via stdio and scoped CLI access
+SciDraw QA PASS agent-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS publication-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS production-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS figures-ok + save/open + PDF/SVG/PNG
+
+Release check / npm --prefix apps/desktop test
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+PASS 7 GitHub introductions, 42 cross-language links checked against the desktop menu

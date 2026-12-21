@@ -1,0 +1,31 @@
+SciDraw 1.5.0 build 19 / macOS arm64 / local verification
+Application files in bytes  24376207
+DMG in bytes  17034786
+9ab8cbe5968fdfabc127d36159e3af77355f1bae687678aa8ac5ceecc8958677  SciDraw-1.5.0-macOS-arm64.dmg
+Finder layout OK [560, 372] {'Applications': (414, 170), 'SciDraw.app': (146, 170)} build 19 ['de', 'en', 'es', 'fr', 'ja', 'zh-Hans', 'zh-Hant']
+
+Scripts/test.sh
+Rust tests passed  214
+PaperPrompt PASS, paper-demo.scidrawpack, 3293 bytes, SHA-256 2c7cb949b78e4830206842cfbddd987cbfffd05d1b1055ccd8728444c3e9bd23
+{"accepted": 35, "rejected": 63}
+protocol: 3 valid fixtures accepted, 11 invalid requests and receipts rejected
+SciDraw QA PASS ui-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS handoff-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS workspace-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS languages-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS agent-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS publication-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS production-ok + save/open + PDF/SVG/PNG
+SciDraw QA PASS figures-ok + save/open + PDF/SVG/PNG
+
+MCP TypeScript SDK 1.30.0 / synthetic workspace
+Verified all 13 tools via MCP SDK and scoped CLI access
+
+Bundled command-line tool with the SDK
+PASS 1.5.0 en 13 tool schemas, 4 invalid calls
+PASS 1.5.0 zh-CN 13 tool schemas, 4 invalid calls
+PASS 1.5.0 zh-Hant 13 tool schemas, 4 invalid calls
+PASS 1.5.0 fr 13 tool schemas, 4 invalid calls
+PASS 1.5.0 ja 13 tool schemas, 4 invalid calls
+PASS 1.5.0 de 13 tool schemas, 4 invalid calls
+PASS 1.5.0 es 13 tool schemas, 4 invalid calls

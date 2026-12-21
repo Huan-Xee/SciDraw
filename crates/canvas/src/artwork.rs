@@ -93,10 +93,34 @@ pub(super) fn primitives(out: &mut String, parts: &V) {
     }
 }
 
+// Per-WebView labels are separate from document data and never enter exports.
+// Escape once when the UI language changes, including labels in SVG titles.
+struct Labels {
+    preview: String,
+    edge: String,
+    connect: String,
+    mismatch: String,
+}
+impl Labels {
+    fn from_ui(input: &V) -> Self {
+        let label = |key: &str, fallback: &str| escape(input[key].as_str().unwrap_or(fallback));
+        Self {
+            preview: label("preview", "图稿预览"),
+            edge: label("edge", "端口连线"),
+            connect: label("connect", "可连接"),
+            mismatch: label("mismatch", "方向不匹配"),
+        }
+    }
+}
+thread_local! {
+    static LABELS: std::cell::RefCell<Labels> = std::cell::RefCell::new(Labels::from_ui(&V::Null));
+}
+
 fn candidate(doc: &V) -> Result<V> {
     let scene = g::scene(doc)?;
     let mut html = format!(
-        r#"<svg aria-label="图稿预览" style="background:white;width:100%;max-height:235px;border:1px solid #dde3ec;margin-top:6px;font-family:Helvetica Neue,PingFang SC,sans-serif" viewBox="0 0 {} {}" stroke-linejoin="round">"#,
+        r#"<svg aria-label="{}" style="background:white;width:100%;max-height:235px;border:1px solid #dde3ec;margin-top:6px;font-family:Helvetica Neue,PingFang SC,sans-serif" viewBox="0 0 {} {}" stroke-linejoin="round">"#,
+        LABELS.with_borrow(|l| l.preview.clone()),
         num(&scene["width"]),
         num(&scene["height"])
     );
@@ -201,7 +225,9 @@ pub(super) fn edge_svg(
     }
     primitives(out, &parts);
     let hit = (13. * zoom).max(stroke + 4. * zoom);
-    write!(out,r#"<path class="edge" data-id="{id}" d="{path}" fill="none" stroke="transparent" stroke-width="{hit}" aria-label="端口连线"/>"#).unwrap();
+    LABELS.with_borrow(|l| {
+        write!(out,r#"<path class="edge" data-id="{id}" d="{path}" fill="none" stroke="transparent" stroke-width="{hit}" aria-label="{}"/>"#,l.edge).unwrap();
+    });
 }
 
 pub(super) fn edge_handles(handles: &mut String, edge: &V, route: &g::EdgeRoute, zoom: f64) {
@@ -284,12 +310,14 @@ pub(super) fn node_handles(
             };
             let point = g::endpoint(n, text(&p["id"]), dir)?;
             let port = escape(text(&p["id"]));
+            LABELS.with_borrow(|l| {
             let (fill, label) = if compatible {
-                ("#2A68EE", "可连接")
+                ("#2A68EE", &l.connect)
             } else {
-                ("#BFCBDD", "方向不匹配")
+                ("#BFCBDD", &l.mismatch)
             };
             write!(handles,r#"<circle data-port="{port}" {hit} data-ok="{compatible}" cx="{}" cy="{}" r="{}" fill="{fill}" stroke="white" stroke-width="{}"><title>{port} · {label}</title></circle>"#,num(&point[0]),num(&point[1]),h*1.55,zoom*1.8).unwrap();
+            });
         }
     }
     Ok(())
@@ -479,6 +507,10 @@ fn strip_preview(args: &V) -> Result<V> {
 
 pub(super) fn invoke(tag: &str, args: &V) -> Result<V> {
     match tag {
+        "labels" => {
+            LABELS.set(Labels::from_ui(&args[0]));
+            Ok(V::Null)
+        }
         "strip" => strip_preview(args),
         "selection" => selection(args),
         "draw" => draw_layer(
@@ -573,6 +605,20 @@ mod tests {
             assert!(s.contains("图 &lt;1&gt;"));
         }
         assert_ne!(r["left"], r["right"]);
+    }
+
+    #[test]
+    fn ui_labels_are_escaped_and_do_not_change_shapes() {
+        let labels =
+            json!([{"edge":"Connector", "connect":"Ready <test>", "mismatch":"Wrong direction"}]);
+        invoke("labels", &labels).unwrap();
+        let output = invoke("draw", &json!([board(), [], 2, true, null])).unwrap();
+        invoke("labels", &json!([])).unwrap();
+        let markup = text(&output["markup"]);
+        assert!(markup.contains(r#"aria-label="Connector""#));
+        assert!(markup.contains("Ready &lt;test&gt;"));
+        assert!(markup.contains("Wrong direction"));
+        assert!(markup.contains("图 &lt;1&gt;"));
     }
 
     #[test]

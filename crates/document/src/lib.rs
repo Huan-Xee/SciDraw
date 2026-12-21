@@ -1,6 +1,7 @@
 //! Single writer for the GUI, CLI and MCP. The host serializes calls to this
 //! engine. A candidate can only become the live document through `publish`.
 mod access;
+mod agent;
 mod boolean;
 mod brush;
 mod change;
@@ -166,8 +167,33 @@ struct Plan {
     checks: Value,
 }
 
+// Desktop labels apply only when generating content. Existing drawings,
+// explicit parameter values and plug-in definitions always win.
+#[derive(Clone, Copy, Default)]
+struct DefaultLabels {
+    locale: &'static str,
+    strings: Option<&'static HashMap<String, String>>,
+}
+
+impl DefaultLabels {
+    fn get(self, key: &str) -> &str {
+        self.strings
+            .and_then(|map| map.get(key))
+            .map_or(key, String::as_str)
+    }
+
+    // Captions are part of the exported drawing. Store their locale only on
+    // newly generated strips so a UI language change never relabels a figure.
+    fn strip(self, params: &mut Value) {
+        if self.strings.is_some() && params.get("labelLocale").is_none() {
+            params["labelLocale"] = self.locale.into();
+        }
+    }
+}
+
 pub struct Engine<S> {
     services: S,
+    labels: DefaultLabels,
     doc: Value,
     pages: Vec<Value>,
     catalog: Value,
@@ -188,6 +214,7 @@ impl<S: Services> Engine<S> {
     pub fn new(services: S) -> Self {
         Self {
             services,
+            labels: DefaultLabels::default(),
             doc: Value::Null,
             pages: Vec::new(),
             catalog: json!([]),
@@ -203,6 +230,14 @@ impl<S: Services> Engine<S> {
             next_grant: 0,
             proposals: Vec::new(),
         }
+    }
+
+    pub fn set_default_labels(
+        &mut self,
+        locale: &'static str,
+        strings: Option<&'static HashMap<String, String>>,
+    ) {
+        self.labels = DefaultLabels { locale, strings };
     }
 
     pub fn call(&mut self, mut input: Value) -> Value {
@@ -221,8 +256,13 @@ impl<S: Services> Engine<S> {
                 let packs = a.get("packs").cloned().unwrap_or_else(|| json!([]));
                 let catalog = scidraw_geometry::catalog(&packs)?;
                 if init {
-                    let doc = project::demo(&catalog)?;
-                    self.open(doc, &catalog, true)?;
+                    let sample = !a["blank"].is_object();
+                    let doc = if sample {
+                        project::demo(&catalog, self.labels)?
+                    } else {
+                        project::new_document(&catalog, &a["blank"], self.labels)?
+                    };
+                    self.open(doc, &catalog, sample)?;
                 } else {
                     self.invalidate_previews();
                 }
@@ -230,7 +270,7 @@ impl<S: Services> Engine<S> {
             }
             "new" | "open" => {
                 let doc = if action == "new" {
-                    project::new_document(&self.catalog, &a)?
+                    project::new_document(&self.catalog, &a, self.labels)?
                 } else {
                     a["doc"].take()
                 };
@@ -328,7 +368,13 @@ impl<S: Services> Engine<S> {
         if doc["format"] == "sfig" && doc["schemaVersion"] == 1 {
             doc["format"] = "scidraw".into();
         }
-        self.pages = self.parse_pages(&mut doc, catalog)?;
+        let pages = self.parse_pages(&mut doc, catalog)?;
+        self.replace_document(doc, pages, select_strip);
+        Ok(())
+    }
+
+    fn replace_document(&mut self, doc: Value, pages: Vec<Value>, select_strip: bool) {
+        self.pages = pages;
         self.doc = doc;
         self.selected.clear();
         if select_strip {
@@ -342,7 +388,6 @@ impl<S: Services> Engine<S> {
         self.future.clear();
         self.events.clear();
         self.disconnect();
-        Ok(())
     }
 
     fn validate_loaded(&self, doc: &Value, catalog: &Value) -> Reply<()> {
@@ -385,7 +430,7 @@ impl<S: Services> Engine<S> {
         if !(1..=200).contains(&array(ops).len()) {
             return Err(invalid("每批允许 1–200 项操作"));
         }
-        let candidate = edit::build(&self.doc, &self.catalog, array(ops))?;
+        let candidate = edit::build(&self.doc, &self.catalog, array(ops), self.labels)?;
         let diff = self.diff(&candidate.doc, candidate.rerouted)?;
         Ok(Plan {
             doc: candidate.doc,

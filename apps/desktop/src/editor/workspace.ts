@@ -1,3 +1,4 @@
+import { tr, th } from '../i18n.ts';
 import { $, button, desk, dlg, esc } from './elements';
 import { graphics } from './graphics';
 import { GridView } from './grid-view';
@@ -5,8 +6,13 @@ import { cancel, current, dialogType, view, edit, paper, pointer, post, show, st
 
 // All document changes go through the same native transactions as canvas edits.
 // A switch is a navigation event. It must not consume an undo step.
+// A standalone project omits the page manifest and uses this implicit label.
+// Explicit names in a multi-page drawing belong to the document.
+export function pageName(page?: { name: string }) {
+  return !page || (state.pages.length === 1 && page.name === '画板 01') ? tr('画板 01') : page.name;
+}
 export function pageLabel() {
-  return state.pages?.find((page) => page.id === state.activePage)?.name || '画板 01';
+  return pageName(state.pages?.find((page) => page.id === state.activePage));
 }
 export const Sheets = (() => {
   let dialogId: string, revision: number;
@@ -18,22 +24,22 @@ export const Sheets = (() => {
         const act = (key: string, title: string, glyph: string, disabled = false) =>
           button(key, '', glyph, 'icon', title, attr + (disabled ? ' disabled' : ''));
         return `<div class="sheet-row ${state.activePage === p.id ? 'current' : ''}">
-        <button data-action="pageSwitch" ${attr} class="sheet-name" title="打开 ${esc(p.name)}">
+        <button data-action="pageSwitch" ${attr} class="sheet-name" title="${th('打开 {0}', esc(pageName(p)))}">
           <span>${String(index + 1).padStart(2, '0')}</span>
-          <span class="grow"><b class="ellipsis">${esc(p.name)}</b><small>${p.widthMm} × ${p.heightMm} mm</small></span>
+          <span class="grow"><b class="ellipsis">${esc(pageName(p))}</b><small>${p.widthMm} × ${p.heightMm} mm</small></span>
         </button>
-        ${act('pageUp', '上移', 'up', index === 0)}${act('pageDown', '下移', 'down', index === pages.length - 1)}
-        ${act('pageRename', '重命名', 'edit')}${act('pageDuplicate', '复制画板', 'duplicate')}
-        ${act('pageRemove', '删除画板', 'trash', pages.length === 1)}
+        ${act('pageUp', tr('上移'), 'up', index === 0)}${act('pageDown', tr('下移'), 'down', index === pages.length - 1)}
+        ${act('pageRename', tr('重命名'), 'edit')}${act('pageDuplicate', tr('复制画板'), 'duplicate')}
+        ${act('pageRemove', tr('删除画板'), 'trash', pages.length === 1)}
       </div>`;
       })
       .join('');
     show(
       'pages',
-      '管理画板',
+      tr('管理画板'),
       `<div class="sheet-rows">${rows}</div>
-      <p>点击名称切换画板。保存工程与导出 draw.io 包含所有画板，PDF、SVG 和 PNG 只导出当前画板。</p>`,
-      button('close', '完成', '', 'padded') + button('pageAdd', '新建画板', 'plus', 'primary'),
+      <p>${th('点击名称切换画板。保存工程与导出 draw.io 包含所有画板，PDF、SVG 和 PNG 只导出当前画板。')}</p>`,
+      button('close', tr('完成'), '', 'padded') + button('pageAdd', tr('新建画板'), 'plus', 'primary'),
     );
   }
   function run(action: string, el?: HTMLElement | null) {
@@ -46,7 +52,7 @@ export const Sheets = (() => {
       if (kind === 'switch' && state.activePage === id) return;
       post('page', { id, kind, revision: current().revision, ...extra });
     };
-    if (view.drag || RulerGuides.busy()) return tip('请先结束拖动', true);
+    if (view.drag || RulerGuides.busy()) return tip(tr('请先结束拖动'), true);
     GridView.close();
     switch (action) {
       case 'pages':
@@ -57,7 +63,7 @@ export const Sheets = (() => {
       case 'pageNext': {
         const page = list[index + (action === 'pageNext' ? 1 : -1)];
         if (page) submit('switch', { id: page.id });
-        else tip(action === 'pageNext' ? '已经是最后一页' : '已经是第一页');
+        else tip(action === 'pageNext' ? tr('已经是最后一页') : tr('已经是第一页'));
         return;
       }
       case 'pageUp':
@@ -70,15 +76,15 @@ export const Sheets = (() => {
         let counter = list.length + 1;
         let name;
         do {
-          name = '画板 ' + String(counter++).padStart(2, '0');
+          name = tr('画板 ') + String(counter++).padStart(2, '0');
         } while (names.has(name));
         show(
           'pageAdd',
-          '新建画板',
-          `<label>画板名称<input maxlength="80" id="sheet-name" value="${name}"></label>
-          <div class="twocol"><label>宽度 · mm<input type="number" min="10" max="1000" step="0.1" id="sheet-w" value="${paper().widthMm}"></label>
-            <label>高度 · mm<input type="number" min="10" max="1000" step="0.1" id="sheet-h" value="${paper().heightMm}"></label></div>`,
-          cancel() + button('pageConfirm', '添加画板', 'plus', 'primary'),
+          tr('新建画板'),
+          `<label>${th('画板名称')}<input maxlength="80" id="sheet-name" value="${esc(name)}"></label>
+          <div class="twocol"><label>${th('宽度 · mm')}<input type="number" min="10" max="1000" step="0.1" id="sheet-w" value="${paper().widthMm}"></label>
+            <label>${th('高度 · mm')}<input type="number" min="10" max="1000" step="0.1" id="sheet-h" value="${paper().heightMm}"></label></div>`,
+          cancel() + button('pageConfirm', tr('添加画板'), 'plus', 'primary'),
         );
         break;
       }
@@ -86,32 +92,32 @@ export const Sheets = (() => {
         if (!entry) return;
         show(
           'pageRename',
-          '重命名画板',
-          `<label>画板名称<input id="sheet-name" maxlength="80" value="${esc(entry.name)}"></label>`,
-          cancel() + button('pageConfirm', '确定', '', 'primary'),
+          tr('重命名画板'),
+          `<label>${th('画板名称')}<input id="sheet-name" maxlength="80" value="${esc(pageName(entry))}"></label>`,
+          cancel() + button('pageConfirm', tr('确定'), '', 'primary'),
         );
         break;
       case 'pageRemove':
-        if (list.length < 2) return tip('请至少保留一张画板', true);
+        if (list.length < 2) return tip(tr('请至少保留一张画板'), true);
         if (!entry) return;
         show(
           'pageRemove',
-          '删除画板',
-          `<p>删除「${esc(entry.name)}」及其中的所有对象？本次操作可以撤销。</p>`,
-          cancel() + button('pageConfirm', '删除画板', 'trash', 'primary remove-sheet'),
+          tr('删除画板'),
+          `<p>${th('删除「{0}」及其中的所有对象？本次操作可以撤销。', esc(pageName(entry)))}</p>`,
+          cancel() + button('pageConfirm', tr('删除画板'), 'trash', 'primary remove-sheet'),
         );
         break;
       case 'pageConfirm': {
-        if (revision !== current().revision) return tip('图稿已变化，请重新操作', true);
+        if (revision !== current().revision) return tip(tr('图稿已变化，请重新操作'), true);
         const extra: { id: string; name?: string; widthMm?: number; heightMm?: number } = { id: dialogId };
         if (dialogType === 'pageRemove') return submit('remove', extra);
         extra.name = $<HTMLInputElement>('#sheet-name').value.trim();
-        if (!extra.name) return tip('请输入画板名称', true);
+        if (!extra.name) return tip(tr('请输入画板名称'), true);
         if (dialogType === 'pageRename') return submit('rename', extra);
         extra.widthMm = $<HTMLInputElement>('#sheet-w').valueAsNumber;
         extra.heightMm = $<HTMLInputElement>('#sheet-h').valueAsNumber;
         if (![extra.widthMm, extra.heightMm].every((n) => n >= 10 && n <= 1000))
-          return tip('宽度和高度应在 10 至 1000 mm 之间', true);
+          return tip(tr('宽度和高度应在 10 至 1000 mm 之间'), true);
         return submit('add', extra);
       }
       default:
@@ -153,7 +159,7 @@ export const RulerGuides = (() => {
   const lines = () => current().guides || [];
   const snapDoc = () => (visible.checked || !lines().length ? current() : { ...current(), guides: [] });
   const limit = (axis: string) => (axis === 'x' ? paper().widthMm : paper().heightMm);
-  const label = (axis: string) => (axis === 'x' ? '垂直' : '水平');
+  const label = (axis: string) => (axis === 'x' ? tr('垂直') : tr('水平'));
   const locate = (el: HTMLElement, axis: string, mm: number) => {
     el.style[axis === 'x' ? 'left' : 'top'] = graphics('view.guidePercent', mm, limit(axis)) + '%';
   };
@@ -168,7 +174,7 @@ export const RulerGuides = (() => {
       const line = document.createElement('div');
       line.className = 'reference-line line-' + axis;
       line.dataset.guide = String(i);
-      line.title = label(axis) + '参考线 · ' + mm + ' mm　双击修改，拖出画板删除';
+      line.title = label(axis) + tr('参考线 · ') + mm + tr(' mm　双击修改，拖出画板删除');
       locate(line, axis, mm);
       layer.appendChild(line);
     });
@@ -196,7 +202,7 @@ export const RulerGuides = (() => {
     a.ghost.classList.toggle('removing', a.outside);
     locate(a.ghost, a.axis, raw);
     if (a.ghost.firstChild)
-      a.ghost.firstChild.textContent = a.outside ? (a.source ? '松开删除' : '移入画板') : raw + ' mm';
+      a.ghost.firstChild.textContent = a.outside ? (a.source ? tr('松开删除') : tr('移入画板')) : raw + ' mm';
   }
   desk.addEventListener(
     'pointerdown',
@@ -286,14 +292,14 @@ export const RulerGuides = (() => {
     editing = { index, revision: current().revision, page: state.activePage };
     show(
       'guide',
-      guide ? '编辑参考线' : '添加参考线',
-      `<div class="twocol"><label>方向<select id="guide-axis" ${guide ? 'disabled' : ''}>
-        <option value="x">垂直</option><option value="y">水平</option></select></label>
-        <label>位置 · mm<input id="guide-mm" type="number" min="0" step=".1"></label></div>
-        <p>垂直线从左侧量起，水平线从顶部量起。参考线仅在编辑时可见。</p>`,
-      (guide ? button('guideDelete', '删除', 'trash', 'danger') : '') +
+      guide ? tr('编辑参考线') : tr('添加参考线'),
+      `<div class="twocol"><label>${th('方向')}<select id="guide-axis" ${guide ? 'disabled' : ''}>
+        <option value="x">${th('垂直')}</option><option value="y">${th('水平')}</option></select></label>
+        <label>${th('位置 · mm')}<input id="guide-mm" type="number" min="0" step=".1"></label></div>
+        <p>${th('垂直线从左侧量起，水平线从顶部量起。参考线仅在编辑时可见。')}</p>`,
+      (guide ? button('guideDelete', tr('删除'), 'trash', 'danger') : '') +
         cancel() +
-        button('guideConfirm', guide ? '确定' : '添加', '', 'primary'),
+        button('guideConfirm', guide ? tr('确定') : tr('添加'), '', 'primary'),
     );
     const axis = $<HTMLSelectElement>('#guide-axis'),
       input = $<HTMLInputElement>('#guide-mm');
@@ -319,13 +325,13 @@ export const RulerGuides = (() => {
     }
     if (k === 'guideAdd') return dialog(null);
     if (!editing || editing.page !== state.activePage || editing.revision !== current().revision)
-      return tip('图稿已更新，请重试', true);
+      return tip(tr('图稿已更新，请重试'), true);
     const { index } = editing;
     if (k === 'guideDelete') edit([{ op: 'guide.delete', index }], '删除参考线');
     else {
       const axis = $<HTMLSelectElement>('#guide-axis').value,
         mm = $<HTMLInputElement>('#guide-mm').valueAsNumber;
-      if (!(mm >= 0 && mm <= limit(axis))) return tip('位置必须在画板范围内', true);
+      if (!(mm >= 0 && mm <= limit(axis))) return tip(tr('位置必须在画板范围内'), true);
       visible.checked = true;
       if (index === null) edit([{ op: 'guide.add', axis, mm }], '添加参考线');
       else if (mm !== lines()[index]?.mm) edit([{ op: 'guide.move', index, mm }], '移动参考线');

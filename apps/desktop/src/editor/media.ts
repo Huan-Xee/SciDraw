@@ -1,3 +1,4 @@
+import { tr, th } from '../i18n.ts';
 import { $, fmt, icon } from './elements';
 import { graphics, photoUrl } from './graphics';
 import { onDismiss, post, tip } from './session';
@@ -16,22 +17,22 @@ interface Preview {
 export type Panel = ReturnType<typeof panel>;
 export const mediaForm = (photo = false) => `<div class="media-pane">
   <div class="media-tools">
-    <button id="media-open" class="secondary">${icon('open', 16)}${photo ? '打开照片…' : '打开 PDF 或图片…'}</button>
+    <button id="media-open" class="secondary">${icon('open', 16)}${photo ? tr('打开照片…') : tr('打开 PDF 或图片…')}</button>
     <div id="media-pages" hidden>
-      <button id="media-previous" aria-label="上一页">‹</button>
-      <input type="number" min="1" step="1" id="media-page" aria-label="页码" value="1"><span id="media-total"></span>
-      <button id="media-next" aria-label="下一页">›</button>
+      <button id="media-previous" aria-label="${th('上一页')}">‹</button>
+      <input type="number" min="1" step="1" id="media-page" aria-label="${th('页码')}" value="1"><span id="media-total"></span>
+      <button id="media-next" aria-label="${th('下一页')}">›</button>
     </div>
-    <button id="media-reset" disabled>重置选区</button>
+    <button id="media-reset" disabled>${th('重置选区')}</button>
   </div>
   <div id="media-surface">
-    <div id="media-empty">${icon('grid', 32)}<b>${photo ? '实验照片与显微图' : '从插图提取流程结构'}</b>
-    <p>${photo ? 'PNG、JPEG、TIFF、HEIC 或 WebP' : 'PDF、PNG、JPEG、TIFF、HEIC 或 WebP'} · 最大 32 MiB</p></div>
-    <div id="media-photo" hidden><img draggable="false" alt="当前页，拖动框选区域"><div id="media-mask" hidden></div></div>
+    <div id="media-empty">${icon('grid', 32)}<b>${photo ? tr('实验照片与显微图') : tr('从插图提取流程结构')}</b>
+    <p>${th('{0} · 最大 32 MiB', photo ? tr('PNG、JPEG、TIFF、HEIC 或 WebP') : tr('PDF、PNG、JPEG、TIFF、HEIC 或 WebP'))}</p></div>
+    <div id="media-photo" hidden><img draggable="false" alt="${th('当前页，拖动框选区域')}"><div id="media-mask" hidden></div></div>
   </div>
-  <div class="media-tools"><p id="media-hint" role="status">${photo ? '打开照片后可拖动框选放大区域。' : '打开文件后可切页并拖动框选一张图。'}</p></div>
-  <details id="media-precise" hidden><summary>精确选区 · %</summary><div class="area-fields">
-    ${['左', '上', '宽', '高'].map((label, i) => `<label>${label}<input id="area-${i}" type="number" min="0" max="100" step="any"></label>`).join('')}
+  <div class="media-tools"><p id="media-hint" role="status">${photo ? tr('打开照片后可拖动框选放大区域。') : tr('打开文件后可切页并拖动框选一张图。')}</p></div>
+  <details id="media-precise" hidden><summary>${th('精确选区 · %')}</summary><div class="area-fields">
+    ${[tr('左'), tr('上'), tr('宽'), tr('高')].map((label, i) => `<label>${label}<input id="area-${i}" type="number" min="0" max="100" step="any"></label>`).join('')}
   </div></details>
 </div>`;
 
@@ -75,13 +76,13 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
       area.forEach((v, i) => {
         $<HTMLInputElement>('#area-' + i).value = String(Number((v * 100).toFixed(6)));
       });
-    const size = photo ? `${page.source[0]} × ${page.source[1]} px` : `第 ${page.page} 页`;
+    const size = photo ? `${page.source[0]} × ${page.source[1]} px` : tr('第 {0} 页', page.page);
     say(
       !valid
-        ? '请在图内选择有效区域。'
+        ? tr('请在图内选择有效区域。')
         : mask.hidden
-          ? size + (photo ? ' · 在图上框选放大区域' : ' · 当前为整页，可拖动框选')
-          : `${size} · 选区 ${fmt(width * 100)}% × ${fmt(height * 100)}%`,
+          ? size + (photo ? tr(' · 在图上框选放大区域') : tr(' · 当前为整页，可拖动框选'))
+          : tr('{0} · 选区 {1}% × {2}%', size, fmt(width * 100), fmt(height * 100)),
     );
     changed(valid, !mask.hidden);
   };
@@ -111,7 +112,7 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
       reset.disabled = true;
       $('#media-precise').hidden = true;
       $('#media-empty').hidden = false;
-      say('正在读取…');
+      say(tr('正在读取…'));
       const result = (await window.sciMedia({
         ...p.token,
         ticket,
@@ -142,7 +143,7 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
       update(full);
     } catch (e) {
       if (current(seq)) {
-        say('请检查文件或页码。');
+        say(tr('请检查文件或页码。'));
         p.error(e);
       }
     } finally {
@@ -153,7 +154,7 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
   pageNo.onchange = () => {
     if (!pageNo.checkValidity() || !pageNo.value) {
       pageNo.value = String(page?.page ?? 1);
-      tip('页码超出范围。', true);
+      tip(tr('页码超出范围。'), true);
       return;
     }
     void load(number('media-page'));
@@ -219,7 +220,7 @@ export function sourcePanel(p: Panel, photo: boolean, changed: (loaded: boolean,
     },
     area: () => area,
     request: <T>(fields: Record<string, unknown>) => {
-      if (!page || !ticket || !p.valid()) return Promise.reject(Error('请先打开图片。'));
+      if (!page || !ticket || !p.valid()) return Promise.reject(Error(tr('请先打开图片。')));
       return window.sciMedia({ ...p.token, ticket, page: page.page, crop: area, ...fields }) as Promise<T>;
     },
   };

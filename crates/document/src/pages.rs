@@ -14,17 +14,17 @@ fn valid_name(v: &Value) -> bool {
     g::string(v, 200) && !text(v).trim().is_empty()
 }
 
-fn suggested_name(pages: &[Value], source: Option<&str>) -> String {
+fn suggested_name(pages: &[Value], source: Option<&str>, labels: DefaultLabels) -> String {
     let names: HashSet<_> = pages.iter().map(|p| text(&p["name"])).collect();
     let mut index = if source.is_some() { 1 } else { pages.len() + 1 };
     loop {
         let name = match source {
-            None => format!("画板 {index:02}"),
+            None => format!("{} {index:02}", labels.get("画板")),
             Some(label) => {
                 let suffix = if index == 1 {
-                    " 副本".to_owned()
+                    format!(" {}", labels.get("副本"))
                 } else {
-                    format!(" 副本 {index}")
+                    format!(" {} {index}", labels.get("副本"))
                 };
                 let mut name = label.to_owned();
                 while name.encode_utf16().count() + suffix.encode_utf16().count() > 200 {
@@ -270,6 +270,9 @@ impl<S: Services> Engine<S> {
         }
         let mut book = self.book();
         let items = book.as_array_mut().unwrap();
+        if standalone(items) && matches!(kind, "import" | "add" | "duplicate") {
+            items[0]["name"] = self.labels.get(FIRST).into();
+        }
         let mut target = self.active_page_id().to_owned();
         let label = match kind {
             "import" => {
@@ -307,7 +310,7 @@ impl<S: Services> Engine<S> {
                     let b = &source["content"]["boards"][0];
                     (
                         "新增画板",
-                        suggested_name(items, None),
+                        suggested_name(items, None, self.labels),
                         json!({
                             "boards":[{"id":target,"widthMm":a.get("widthMm").unwrap_or(&b["widthMm"]),"heightMm":a.get("heightMm").unwrap_or(&b["heightMm"]),"profile":b["profile"]}],
                             "nodes":[],"edges":[],"order":[]
@@ -316,7 +319,7 @@ impl<S: Services> Engine<S> {
                 } else {
                     (
                         "复制画板",
-                        suggested_name(items, Some(text(&source["name"]))),
+                        suggested_name(items, Some(text(&source["name"])), self.labels),
                         copied_page(source["content"].clone(), &target),
                     )
                 };

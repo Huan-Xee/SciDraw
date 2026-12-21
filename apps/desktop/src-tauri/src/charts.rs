@@ -1,6 +1,6 @@
 //! Shared proposal for both preview and commit. Spreadsheet data remains
 //! editable in a single chart node instead of thousands of loose marks.
-use crate::Res;
+use crate::{language::Language, Res};
 use scidraw_geometry as g;
 use serde_json::{json, Value};
 
@@ -54,7 +54,7 @@ fn mapped(request: &Value) -> Res<std::borrow::Cow<'_, Value>> {
     Ok(std::borrow::Cow::Owned(result))
 }
 
-pub fn draft(board: &Value, request: &Value) -> Res<Value> {
+pub fn draft(board: &Value, request: &Value, language: Language) -> Res<Value> {
     let mapped = mapped(request)?;
     let params = mapped.as_ref();
     let stats = g::chart::statistics(params).map_err(message)?;
@@ -70,7 +70,7 @@ pub fn draft(board: &Value, request: &Value) -> Res<Value> {
         .as_str()
         .map(str::trim)
         .filter(|v| !v.is_empty())
-        .unwrap_or(fallback);
+        .unwrap_or_else(|| language.tr(fallback));
     node["name"] = title.into();
     let mut size = [156., 96.];
     let mut ops = Value::Null;
@@ -128,7 +128,7 @@ mod tests {
         p["series"] = json!([3, 0]);
         p["x"] = 2.into();
         let mut r = json!({"params":p,"selectedOnly":true});
-        let d = draft(&Value::Null, &r).unwrap();
+        let d = draft(&Value::Null, &r, Language("zh-CN")).unwrap();
         let params = &d["pages"][0]["content"]["nodes"][0]["params"];
         assert_eq!(params["x"], 1);
         assert_eq!(params["series"], json!([2, 0]));
@@ -157,7 +157,7 @@ mod tests {
             params["kind"] = kind.into();
             params["title"] = "数据检验".into();
             params["yLabel"] = "响应值".into();
-            let d = draft(&Value::Null, &json!({"params":params})).unwrap();
+            let d = draft(&Value::Null, &json!({"params":params}), Language("fr")).unwrap();
             let content = &d["pages"][0]["content"];
             let mut board = content.clone();
             board.as_object_mut().unwrap().extend(json!({"format":"scidraw","schemaVersion":1,"documentId":"paper","revision":0,"title":"统计图"}).as_object().unwrap().clone());

@@ -1,4 +1,9 @@
-use crate::{platform, Res};
+use crate::{
+    language::{Language, LANGUAGES},
+    platform,
+    preferences::EditorDefaults,
+    Res,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{
@@ -39,13 +44,18 @@ impl Default for Grid {
         }
     }
 }
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Shapes {
     favorites: Vec<String>,
     recent: Vec<String>,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Prefs {
+    #[serde(skip)]
+    pub language: Language,
+    #[serde(skip)]
+    pub automatic_language: bool,
+    pub editor: EditorDefaults,
     pub smart: bool,
     pub compact: bool,
     pub grid: Grid,
@@ -82,7 +92,15 @@ impl Prefs {
             }
             result
         };
+        let specified = p["language"].as_str().and_then(Language::parse);
         Self {
+            language: if test {
+                Language("zh-CN")
+            } else {
+                specified.unwrap_or_else(Language::system)
+            },
+            automatic_language: !test && specified.is_none(),
+            editor: EditorDefaults::load(&p["editor"]),
             compact: !test
                 && (std::env::args_os().any(|arg| arg == "--compact") || p["compact"] == true),
             smart: p["smart"].as_bool().unwrap_or(true),
@@ -94,6 +112,34 @@ impl Prefs {
             test,
         }
     }
+    pub fn reset_editor(&mut self) {
+        // Keep language choice, recent items, favorites and permissions separate.
+        self.smart = true;
+        self.compact = false;
+        self.grid = Grid::default();
+        self.editor = EditorDefaults::default();
+    }
+
+    pub fn settings(&self) -> Value {
+        let mut settings = json!(self.editor);
+        settings["compact"] = self.compact.into();
+        settings["automaticLanguage"] = self.automatic_language.into();
+        settings["version"] = env!("CARGO_PKG_VERSION").into();
+        settings
+    }
+
+    pub fn remember_language(&self) -> Res<()> {
+        if !self.test {
+            let code = if self.automatic_language {
+                "system"
+            } else {
+                self.language.0
+            };
+            platform::invoke("remember", json!({"language":code}))?;
+        }
+        Ok(())
+    }
+
     pub fn remember(&self) -> Res<()> {
         if !self.test {
             platform::invoke("remember", json!(self))?;
@@ -146,9 +192,20 @@ impl Prefs {
     }
 }
 
-pub struct Checks(Vec<CheckMenuItem<Wry>>);
+pub struct Checks(Vec<CheckMenuItem<Wry>>, Vec<CheckMenuItem<Wry>>);
 impl Checks {
+    #[cfg(debug_assertions)]
+    pub fn language_matches(&self, language: Language) -> bool {
+        self.1.len() == LANGUAGES.len()
+            && self.1.iter().zip(LANGUAGES).all(|(item, (code, name))| {
+                item.text().as_deref().ok() == Some(name)
+                    && item.is_checked().ok() == Some(code == language.0)
+            })
+    }
     pub fn refresh(&self, p: &Prefs) {
+        for (item, (code, _)) in self.1.iter().zip(LANGUAGES) {
+            let _ = item.set_checked(p.language.0 == code);
+        }
         for (i, item) in self.0.iter().enumerate() {
             let value = match i {
                 0 => p.smart,
@@ -163,21 +220,45 @@ impl Checks {
     }
 }
 pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
-    let group = |title: &str| Submenu::new(app, title, true);
+    let tr = |title: &'static str| p.language.tr(title);
+    let group = |title: &str| Submenu::new(app, p.language.tr(title), true);
     let command = |m: &Submenu<Wry>, id: &str, label: &str, key: &str| {
         m.append(&MenuItem::with_id(
             app,
             id,
-            label,
+            p.language.tr(label),
             true,
             (!key.is_empty()).then_some(key),
         )?)
     };
+    let languages = group("语言")?;
+    let mut choices = Vec::new();
+    for (code, name) in LANGUAGES {
+        let choice = CheckMenuItem::with_id(
+            app,
+            format!("language.{code}"),
+            name,
+            true,
+            p.language.0 == code,
+            None::<&str>,
+        )?;
+        languages.append(&choice)?;
+        choices.push(choice);
+    }
     let about = SubmenuBuilder::new(app, "SciDraw")
-        .about_with_text("关于 SciDraw", None)
+        .about_with_text(tr("关于 SciDraw"), None)
         .separator()
-        .hide_with_text("隐藏 SciDraw")
-        .quit_with_text("退出 SciDraw")
+        .item(&MenuItem::with_id(
+            app,
+            "settings",
+            tr("设置…"),
+            true,
+            Some("Cmd+Comma"),
+        )?)
+        .item(&languages)
+        .separator()
+        .hide_with_text(tr("隐藏 SciDraw"))
+        .quit_with_text(tr("退出 SciDraw"))
         .build()?;
     let file = group("文件")?;
     for (id, title, key) in [
@@ -191,27 +272,30 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     ] {
         command(&file, id, title, key)?;
     }
-    file.append(&PredefinedMenuItem::close_window(app, Some("关闭窗口"))?)?;
-    let edit = SubmenuBuilder::new(app, "编辑")
+    file.append(&PredefinedMenuItem::close_window(
+        app,
+        Some(tr("关闭窗口")),
+    )?)?;
+    let edit = SubmenuBuilder::new(app, tr("编辑"))
         .item(&MenuItem::with_id(
             app,
             "undo",
-            "撤销",
+            tr("撤销"),
             true,
             Some("Cmd+Z"),
         )?)
         .item(&MenuItem::with_id(
             app,
             "redo",
-            "重做",
+            tr("重做"),
             true,
             Some("Cmd+Shift+Z"),
         )?)
         .separator()
-        .cut_with_text("剪切")
-        .copy_with_text("复制")
-        .paste_with_text("粘贴")
-        .select_all_with_text("全选")
+        .cut_with_text(tr("剪切"))
+        .copy_with_text(tr("拷贝"))
+        .paste_with_text(tr("粘贴"))
+        .select_all_with_text(tr("全选"))
         .build()?;
     command(&edit, "duplicate", "复制对象", "Cmd+D")?;
     command(&edit, "brush", "格式刷", "")?;
@@ -241,13 +325,13 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     ] {
         command(&pages, id, title, key)?;
     }
-    let insert = SubmenuBuilder::new(app, "插入")
-        .text("text", "文字")
-        .text("math", "公式")
-        .text("equation", "LaTeX 公式…")
-        .text("shape", "矩形")
-        .text("strip", "采样带")
-        .text("connect", "连线")
+    let insert = SubmenuBuilder::new(app, tr("插入"))
+        .text("text", tr("文字"))
+        .text("math", tr("公式"))
+        .text("equation", tr("LaTeX 公式…"))
+        .text("shape", tr("矩形"))
+        .text("strip", tr("采样带"))
+        .text("connect", tr("连线"))
         .build()?;
     let view = group("视图")?;
     for (id, title, key) in [
@@ -258,19 +342,25 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
         command(&view, id, title, key)?
     }
     view.append(&PredefinedMenuItem::separator(app)?)?;
-    let mut check = Checks(vec![]);
+    let mut check = Checks(vec![], choices);
     for (id, title, key) in [
         ("smart", "智能对齐", "Cmd+Semicolon"),
         ("rulers", "显示标尺", "Cmd+R"),
         ("visible", "显示网格", "Cmd+Quote"),
         ("snap", "网格对齐", "Cmd+Alt+Quote"),
     ] {
-        let item = CheckMenuItem::with_id(app, id, title, true, false, Some(key))?;
+        let item = CheckMenuItem::with_id(app, id, tr(title), true, false, Some(key))?;
         view.append(&item)?;
         check.0.push(item);
     }
-    let compact =
-        CheckMenuItem::with_id(app, "compact", "紧凑窗口", true, false, Some("Cmd+Alt+0"))?;
+    let compact = CheckMenuItem::with_id(
+        app,
+        "compact",
+        tr("紧凑窗口"),
+        true,
+        false,
+        Some("Cmd+Alt+0"),
+    )?;
     check.0.push(compact.clone());
     let space = group("网格间距")?;
     for (i, step) in STEPS.iter().enumerate() {
@@ -294,29 +384,29 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     view.append(&compact)?;
     command(&view, "find", "查找组件", "Cmd+K")?;
     command(&view, "check", "检查图稿", "")?;
-    let science = SubmenuBuilder::new(app, "科研")
-        .text("workshop", "科研工具…")
-        .text("journal", "期刊尺寸…")
-        .text("palette", "科研配色…")
-        .text("preflight", "投稿前检查…")
+    let science = SubmenuBuilder::new(app, tr("科研"))
+        .text("workshop", tr("科研工具…"))
+        .text("journal", tr("期刊尺寸…"))
+        .text("palette", tr("科研配色…"))
+        .text("preflight", tr("投稿前检查…"))
         .separator()
-        .text("aiDraw", "AI 论文绘图…")
-        .text("recognize", "AI 论文识图…")
-        .text("photo", "实验照片与显微图…")
-        .text("chart", "数据图表 · CSV / Excel…")
-        .text("importFigure", "导入 SVG / draw.io…")
-        .text("saveDrawio", "导出 draw.io…")
-        .text("packStudio", "从选区制作插件…")
+        .text("aiDraw", tr("AI 论文绘图…"))
+        .text("recognize", tr("AI 论文识图…"))
+        .text("photo", tr("实验照片与显微图…"))
+        .text("chart", tr("数据图表 · CSV / Excel…"))
+        .text("importFigure", tr("导入 SVG / draw.io…"))
+        .text("saveDrawio", tr("导出 draw.io…"))
+        .text("packStudio", tr("从选区制作插件…"))
         .build()?;
-    let packs = SubmenuBuilder::new(app, "插件")
-        .text("plugins", "管理本地插件…")
-        .text("agent", "外部 Agent…")
+    let packs = SubmenuBuilder::new(app, tr("插件"))
+        .text("plugins", tr("管理本地插件…"))
+        .text("agent", tr("外部 Agent…"))
         .build()?;
-    let win = SubmenuBuilder::new(app, "窗口")
-        .minimize_with_text("最小化")
+    let win = SubmenuBuilder::new(app, tr("窗口"))
+        .minimize_with_text(tr("最小化"))
         .build()?;
-    let help = SubmenuBuilder::new(app, "帮助")
-        .text("help", "快捷键和入门")
+    let help = SubmenuBuilder::new(app, tr("帮助"))
+        .text("help", tr("快捷键和入门"))
         .build()?;
     app.set_menu(Menu::with_items(
         app,
@@ -330,6 +420,29 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restoring_preferences_keeps_language_and_component_history() -> Res<()> {
+        let mut p = Prefs::load(true);
+        p.smart = false;
+        p.compact = true;
+        p.language = Language("ja");
+        p.automatic_language = true;
+        p.editor = p
+            .editor
+            .patched(&json!({"theme":"dark","startup":"blank","widthMm":90}))?;
+        p.grid_patch(&json!({"step":10,"snap":true}))?;
+        p.favorite("core.rect")?;
+        p.recent(&json!({"ops":[{"op":"node.create","type":"core.text"}]}))?;
+        p.reset_editor();
+        assert!(p.smart && !p.compact && p.automatic_language);
+        assert_eq!(p.language.0, "ja");
+        assert_eq!(p.grid, Grid::default());
+        assert_eq!(p.editor, EditorDefaults::default());
+        assert_eq!(p.shapes.favorites, ["core.rect"]);
+        assert_eq!(p.shapes.recent, ["core.text"]);
+        Ok(())
+    }
+
     #[test]
     fn strict_grid_and_history() {
         let mut p = Prefs::load(true);

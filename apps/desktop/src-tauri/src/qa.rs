@@ -76,8 +76,20 @@ fn publication() -> bool {
 fn figures() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-figures")
 }
+pub fn languages() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-languages")
+}
+fn settings() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-settings")
+}
+fn agent() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--qa-agent")
+}
 pub fn requested() -> bool {
-    figures()
+    agent()
+        || settings()
+        || languages()
+        || figures()
         || production()
         || publication()
         || workspace()
@@ -106,7 +118,13 @@ pub fn watch(app: &AppHandle) {
 }
 pub fn run(app: &AppHandle) -> Res<()> {
     let win = app.get_webview_window("main").unwrap();
-    let script = if figures() {
+    let script = if settings() {
+        include_str!("../../../../Tests/tauri-settings.js")
+    } else if agent() {
+        include_str!("../../../../Tests/tauri-agent.js")
+    } else if languages() {
+        include_str!("../../../../Tests/tauri-languages.js")
+    } else if figures() {
         include_str!("../../../../Tests/tauri-figures.js")
     } else if production() {
         include_str!("../../../../Tests/tauri-production.js")
@@ -167,6 +185,44 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
     eprintln!("QA {stage} (revision {})", host.work.revision());
     match stage {
         "failed" => fail(&message["error"].to_string()),
+        "settings-menu" if settings() => {
+            let id = message["code"].as_str().unwrap_or("");
+            if !matches!(
+                id,
+                "settings" | "smart" | "rulers" | "step2" | "compact" | "visible" | "snap"
+            ) {
+                fail("unrecognized preference menu action");
+            }
+            return host.menu(app, id);
+        }
+        "language-menu" | "language-check" | "language-preview" if languages() || settings() => {
+            let lang = message["code"]
+                .as_str()
+                .and_then(crate::language::Language::parse)
+                .unwrap_or_else(|| fail("unsupported QA language"));
+            if stage == "language-menu" {
+                return host.menu(app, &format!("language.{}", lang.0));
+            }
+            if !host.language_matches(lang) {
+                fail(&format!("menu differs from editor for {}", lang.0));
+            }
+            if stage == "language-preview" {
+                capture(
+                    app.get_webview_window("main").unwrap(),
+                    dir().join(format!("{}.png", lang.0)),
+                )?;
+            }
+        }
+        "language-pair" if languages() => {
+            // Drive the real permissions UI without creating a listening socket.
+            host.work
+                .call(serde_json::json!({"action":"bridge","enabled":true}))?;
+            let reply=host.work.call(serde_json::json!({"action":"remote","client":"SciDraw QA","tool":"context","args":{}}))?;
+            if reply["code"] != "PAIRING_REQUIRED" {
+                fail(&format!("pairing {reply}"))
+            }
+            host.publish(app, "pair")?;
+        }
         "review-pair" | "review-change" if figures() => {
             let answer =
                 host.work
@@ -178,7 +234,18 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             }
             host.publish(app, "pair")?;
         }
-        "capture-photo"
+        "capture-settings"
+        | "capture-settings-dark"
+        | "capture-settings-canvas"
+        | "capture-settings-export"
+        | "capture-settings-ai"
+        | "capture-settings-small"
+        | "capture-settings-en"
+        | "capture-settings-de"
+        | "capture-settings-fr"
+        | "capture-permissions"
+        | "capture-granted"
+        | "capture-photo"
         | "capture-micrograph"
         | "capture-photomin"
         | "capture-photo-edit"
@@ -217,17 +284,42 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             let path = dir().join(format!("{stage}.png"));
             capture(app.get_webview_window("main").unwrap(), path)?;
         }
-        "view-min" | "view-small" | "view-mid" | "view-normal" => {
+        "view-min" | "view-small" | "view-mid" | "view-normal" | "view-compact" | "view-tight"
+        | "view-labels" | "view-wide" | "view-expanded" => {
             let (w, h) = match stage {
                 "view-min" => (830., 560.),
                 "view-small" => (900., 620.),
+                "view-compact" => (981., 640.),
+                "view-tight" => (1101., 720.),
                 "view-mid" => (1121., 720.),
+                "view-labels" => (1291., 800.),
+                "view-wide" => (1401., 800.),
+                "view-expanded" => (1500., 800.),
                 _ => (1280., 800.),
             };
             let win = app.get_webview_window("main").unwrap();
             win.set_size(tauri::LogicalSize::new(w, h))
                 .map_err(|e| e.to_string())?;
             win.center().map_err(|e| e.to_string())?;
+        }
+        "agent-client" if agent() && host.driver.is_none() => {
+            let mut process = Command::new("node")
+                .arg(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../../Tests/agent-client.cjs"
+                ))
+                .arg(scidraw_bridge::cli_path()?)
+                .arg(dir())
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            host.driver = Some(process.id());
+            let win = app.get_webview_window("main").unwrap();
+            thread::spawn(move || {
+                if !process.wait().unwrap().success() {
+                    fail("agent-client.cjs failed");
+                }
+                win.eval("window.__agentDone=true").unwrap();
+            });
         }
         "start-client" if handoff() && host.driver.is_none() => {
             let process = Command::new("python3")
@@ -245,10 +337,33 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             thread::spawn(move || client(win, process));
         }
         "gui-undo" | "gui-move" => fs::write(dir().join(stage), []).map_err(|e| e.to_string())?,
-        "figures-ok" | "ui-ok" | "handoff-ok" | "workspace-ok" | "publication-ok"
-        | "production-ok" => {
+        "settings-ok" | "agent-ok" | "languages-ok" | "figures-ok" | "ui-ok" | "handoff-ok"
+        | "workspace-ok" | "publication-ok" | "production-ok" => {
             let path = dir().join("roundtrip.scidraw");
             let expected = host.work.doc();
+            if stage == "agent-ok" {
+                let folder = host.work.root().join("Agent Output");
+                if crate::storage::decode(&crate::storage::read(&folder.join("Trial.scidraw"))?)?
+                    != expected
+                {
+                    fail("Agent save roundtrip differs");
+                }
+                if fs::read_dir(&folder).unwrap().count() != 4 {
+                    fail("Unexpected output count");
+                }
+                for ext in ["pdf", "svg", "png"] {
+                    if fs::metadata(folder.join(format!("Trial.{ext}")))
+                        .unwrap()
+                        .len()
+                        < 128
+                    {
+                        fail("Empty agent output");
+                    }
+                }
+                if host.work.root().join("bad.pdf").exists() {
+                    fail("Path outside output folder");
+                }
+            }
             if stage == "publication-ok" {
                 let xml = scidraw_interop::drawio(&expected)?;
                 let decoded = scidraw_interop::import(&xml, "drawio")?;

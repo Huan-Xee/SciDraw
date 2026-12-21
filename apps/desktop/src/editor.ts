@@ -1,3 +1,5 @@
+import { tr } from './i18n.ts';
+import type { AppPreferences } from './preferences';
 import type { EditorSnapshot, SelectionDelta } from './editor/model';
 import { invoke } from '@tauri-apps/api/core';
 import { bindCanvas } from './editor/runtime';
@@ -31,10 +33,25 @@ export interface Snapshot {
   dirty: boolean;
   filename: string;
   snapEnabled: boolean;
+  appPrefs: AppPreferences;
   gridPrefs: GridPreferences;
   shapePrefs: ShapePreferences;
   enabled: boolean;
-  access: { valid: boolean }[];
+  access: {
+    client: string;
+    valid: boolean;
+    mode: 'read' | 'preview' | 'apply' | 'redraw';
+    ids: string[];
+    until: number;
+    folderName?: string;
+    permissions?: {
+      preview: boolean;
+      create: boolean;
+      save: boolean;
+      export: boolean;
+      saveTarget?: 'new' | 'bound' | 'changed';
+    };
+  }[];
   pending: string[];
   proposals: unknown[];
 }
@@ -58,7 +75,9 @@ type EventData = Record<SnapshotEvent, EditorSnapshot> & {
   selectionDelta: SelectionDelta;
   accessDelta: SelectionDelta;
   gridSetting: GridPreferences;
+  appSettings: AppPreferences;
   snapSetting: boolean;
+  languageSetting: string;
   shapePrefs: ShapePreferences;
   command: string;
   checks: CheckResult;
@@ -77,6 +96,8 @@ interface Surface {
   command(name: string): void;
   setGridPrefs(prefs: GridPreferences): void;
   setSnapping(on: boolean): void;
+  setAppPrefs(prefs: AppPreferences): void;
+  refreshLanguage(): void;
   setShapePrefs(prefs: ShapePreferences): void;
 }
 
@@ -87,6 +108,8 @@ interface WorkbenchHost {
 
 declare global {
   interface Window {
+    scidrawInitialLanguage?: string;
+    scidrawInitialTheme?: AppPreferences['theme'];
     scidrawCanvas: Surface;
     scidrawGraphics: ReturnType<typeof bindCanvas>;
     scidrawThumbnails: (keys: string[]) => Promise<string[]>;
@@ -102,7 +125,7 @@ declare global {
 
 export async function loadCanvas() {
   const response = await window.fetch('/editor/scidraw_canvas.wasm');
-  if (!response.ok) throw new Error('无法载入本地 Rust 画布');
+  if (!response.ok) throw new Error(tr('无法载入本地 Rust 画布'));
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {});
   window.scidrawGraphics = bindCanvas(instance);
   window.scidrawThumbnails = (keys) => invoke<string[]>('stencil_thumbnails', { keys });

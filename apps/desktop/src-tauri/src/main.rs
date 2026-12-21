@@ -2,12 +2,14 @@
 mod charts;
 mod desktop;
 mod diagram;
+mod language;
 mod legacy;
 mod media;
 mod menu;
 mod paper;
 mod photos;
 mod platform;
+mod preferences;
 #[cfg(debug_assertions)]
 mod qa;
 mod stencils;
@@ -141,13 +143,24 @@ fn start() -> Res<()> {
         PathBuf::from(std::env::var_os("HOME").ok_or("无法定位用户主目录")?)
             .join("Library/Application Support/SciDraw")
     };
-    let work = workspace::Workspace::new(&root)?;
     let prefs = menu::Prefs::load(testing);
+    #[cfg(debug_assertions)]
+    let prefs = if qa::languages() {
+        let mut prefs = prefs;
+        prefs.language = language::Language("en");
+        prefs
+    } else {
+        prefs
+    };
+    let work = workspace::Workspace::localized(&root, prefs.language, prefs.editor.startup_size())?;
     let app = tauri::Builder::default()
         .setup(move |app| {
             let handle = app.handle().clone();
             let checks = menu::install(&handle, &prefs)?;
+            let language = prefs.language;
             let compact = prefs.compact;
+            let theme = prefs.editor.theme;
+            handle.set_theme(theme.native());
             let host = Desktop::new(work, prefs, checks, testing);
             app.manage(Mutex::new(host));
             let mut config = app.config().app.windows[0].clone();
@@ -167,7 +180,13 @@ fn start() -> Res<()> {
             );
             config.width = size.width;
             config.height = size.height;
+            config.title = language.tr("SciDraw 科研绘图").to_owned();
             let window = WebviewWindowBuilder::from_config(app, &config)?
+                .initialization_script(format!(
+                    "window.scidrawInitialLanguage = {}; window.scidrawInitialTheme = {};",
+                    json!(language),
+                    json!(theme)
+                ))
                 .on_navigation(|url| {
                     let bundled = url.scheme() == "tauri" && url.host_str() == Some("localhost");
                     let dev = cfg!(not(feature = "custom-protocol"))
@@ -268,9 +287,10 @@ fn main() {
     if let Err(error) = start() {
         eprintln!("SciDraw: {error}");
         if !cfg!(debug_assertions) {
+            let lang = menu::Prefs::load(false).language;
             let _ = platform::invoke(
                 "alert",
-                json!({"title":"SciDraw 无法启动","detail":error,"buttons":["关闭"]}),
+                json!({"title":lang.tr("SciDraw 无法启动"),"detail":lang.tr(&error),"buttons":[lang.tr("关闭")]}),
             );
         }
         std::process::exit(1)

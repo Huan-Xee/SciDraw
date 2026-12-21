@@ -26,6 +26,7 @@ fn launch(bin: &Path, endpoint: &str, args: &[&str], stdin: &[u8], exit: i32) ->
     assert!(!endpoint.is_empty());
     let mut child = Command::new(bin)
         .env("SCIDRAW_BRIDGE_INSTANCE", endpoint)
+        .env("SCIDRAW_LANG", "zh-CN")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

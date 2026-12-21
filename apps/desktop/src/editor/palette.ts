@@ -1,9 +1,18 @@
+import { locale, tr, th } from '../i18n.ts';
 import type { Card } from './model';
 import { $, dlg, esc, icon, button, ib, fmt } from './elements';
 import { graphics } from './graphics';
 import { view, state, tip } from './session';
 
 type Entry = Card | number;
+
+// Translate only the built-in library. Plug-in labels and IDs are user data.
+export const cardLabel = (c: Card) => (c.type.startsWith('core.') ? tr(c.label) : c.label);
+export const sourceLabel = (s: string) =>
+  s
+    .split(' · ')
+    .map((word) => tr(word))
+    .join(' · ');
 let search = '';
 export const lib = (t?: string) =>
   t ? ShapeLibrary.get(t) || state.catalog.find((c) => c.type === t) : undefined;
@@ -35,7 +44,7 @@ const ShapeLibrary = (() => {
     )
       return graphics('ShapeLibrary.get', type);
   }
-  return { items, cards, get, category, sourceOf };
+  return { items, runs, cards, get, category, sourceOf };
 })();
 function thumb(c: Card) {
   return graphics('art.thumb', c);
@@ -43,7 +52,14 @@ function thumb(c: Card) {
 export const Palette = (() => {
   const pageSize = 32;
   const section = $('#left section');
-  const special = { favorites: '我的收藏', recent: '最近使用' };
+  const special = {
+    get favorites() {
+      return tr('我的收藏');
+    },
+    get recent() {
+      return tr('最近使用');
+    },
+  };
   const isSpecial = (name: string): name is keyof typeof special => Object.hasOwn(special, name);
   let group = '',
     source = '',
@@ -54,27 +70,49 @@ export const Palette = (() => {
   let groups = new Map<string, Entry[]>(),
     all: Entry[] = [],
     normalized = new Map<string, string>();
-  const format = (n: number) => n.toLocaleString('en-US');
+  const format = (n: number) => n.toLocaleString(locale());
   const fold = (s: string) =>
     s
       .normalize('NFKC')
       .toLowerCase()
       .replace(/[\s_.\-/]+/g, '');
+  let localIndex: { names: string[]; groups: string[] } | undefined;
+  function localizedIndex() {
+    return (localIndex ??= {
+      names: graphics('ShapeLibrary.commonLabels').map((name) => fold(tr(name))),
+      groups: ShapeLibrary.runs.map(([group, source]) => fold(tr(group) + ' ' + sourceLabel(source))),
+    });
+  }
   function filterItems(pool: Entry[], tokens: string[]) {
     if (!tokens.length) return source ? pool.filter((c) => ShapeLibrary.sourceOf(c) === source) : pool;
     const scores = isSpecial(group) ? null : graphics('ShapeLibrary.ranks', tokens);
+    const localized = scores && locale() !== 'zh-CN' ? localizedIndex() : undefined;
     const phrase = tokens.join('');
     const buckets: Entry[][] = [[], [], []];
     for (const c of pool) {
       if (source && ShapeLibrary.sourceOf(c) !== source) continue;
       let score;
-      if (typeof c === 'number') score = scores?.[c] ?? 3;
-      else {
-        if (!normalized.has(c.type))
-          normalized.set(c.type, fold([c.label, c.type, c.source, c.group, ...c.tags].join(' ')));
+      if (typeof c === 'number') {
+        score = scores?.[c] ?? 3;
+        if (localized && score > 0) {
+          const name = localized.names[c] ?? '';
+          const category = localized.groups[ShapeLibrary.items[c]!]!;
+          if (tokens.every((t) => name.includes(t) || category.includes(t))) {
+            score = Math.min(score, name === phrase ? 0 : name.startsWith(phrase) ? 1 : 2);
+          }
+        }
+      } else {
+        if (!normalized.has(c.type)) {
+          const tags = c.tags.join(' ');
+          const aliases = c.type.startsWith('core.') ? tr(tags) : '';
+          normalized.set(
+            c.type,
+            fold([cardLabel(c), c.label, c.type, c.source, c.group, tags, aliases].join(' ')),
+          );
+        }
         const words = normalized.get(c.type)!;
         if (!tokens.every((t) => words.includes(t))) continue;
-        const label = fold(c.label);
+        const label = fold(cardLabel(c));
         score = label === phrase ? 0 : label.startsWith(phrase) ? 1 : 2;
       }
       if (score < 3) buckets[score]!.push(c);
@@ -136,7 +174,7 @@ export const Palette = (() => {
       }
       if (generation !== hoverGeneration || !target.isConnected || view.hoverTile || view.drag || dlg.open)
         return;
-      preview.innerHTML = `<div>${content}</div><b>${esc(c.label)}</b><small>${esc(c.source ? c.source + ' · ' : '')}${c.sizeMm.map(fmt).join(' × ')} mm</small>`;
+      preview.innerHTML = `<div>${content}</div><b>${esc(cardLabel(c))}</b><small>${esc(c.source ? (c.type.startsWith('core.') ? sourceLabel(c.source) : c.source) + ' · ' : '')}${c.sizeMm.map(fmt).join(' × ')} mm</small>`;
       preview.hidden = false;
       preview.style.left = section.getBoundingClientRect().right + 8 + 'px';
       preview.style.top =
@@ -195,12 +233,12 @@ export const Palette = (() => {
   );
   function card(c: Card, named: boolean) {
     const type = esc(c.type),
-      name = esc(c.label),
+      name = esc(cardLabel(c)),
       saved = state.shapePrefs.favorites.includes(c.type);
-    const label = (saved ? '取消收藏' : '收藏') + ' · ' + name;
+    const label = (saved ? tr('取消收藏') : tr('收藏')) + ' · ' + name;
     const graphic = c.type.startsWith('core.lib-') ? '' : thumb(c);
     return `<div class="shape-slot">
-     <button class="tile" draggable="true" data-tile="${type}" aria-label="${name}" aria-description="点击插入，或拖到画板">${graphic}${named ? `<span class="ellipsis">${name}</span>` : ''}</button>
+     <button class="tile" draggable="true" data-tile="${type}" aria-label="${name}" aria-description="${th('点击插入，或拖到画板')}">${graphic}${named ? `<span class="ellipsis">${name}</span>` : ''}</button>
      <button class="star" data-action="favorite" data-favorite="${type}" aria-pressed="${saved}" title="${label}" aria-label="${label}">${icon('star', 13)}</button>
      </div>`;
   }
@@ -209,16 +247,19 @@ export const Palette = (() => {
       .map((c) => card(c, named))
       .join('')}</div>`;
   }
+  function groupLabel(name: string, items: Entry[]) {
+    return items.some((c) => typeof c === 'number' || c.type.startsWith('core.')) ? tr(name) : name;
+  }
   function overview() {
     let html = '';
     for (const [category, items] of groups) {
-      const heading = esc(category),
+      const heading = esc(groupLabel(category, items)),
         featured = category === '科研组件';
       const visible = items.slice(0, featured ? 4 : 12);
       const title =
         visible.length === items.length
           ? `<h3>${heading}</h3>`
-          : `<button class="more-shapes" data-action="shapeGroup" data-group="${heading}" title="查看全部${heading}"><span class="grow ellipsis">${heading}</span><small>${format(items.length)}</small>${icon('next', 13)}</button>`;
+          : `<button class="more-shapes" data-action="shapeGroup" data-group="${esc(category)}" title="${th('查看全部{0}', heading)}"><span class="grow ellipsis">${heading}</span><small>${format(items.length)}</small>${icon('next', 13)}</button>`;
       html += `<div class="shape-group">${title}${row(visible, featured)}</div>`;
     }
     return html;
@@ -226,17 +267,20 @@ export const Palette = (() => {
   function mount() {
     const total = format(all.length);
     const options = [
-      ['', `全部分类 · ${total}`],
-      ...Array.from(groups, ([name, items]) => [name, `${name} · ${format(items.length)}`]),
+      ['', tr('全部分类 · {0}', total)],
+      ...Array.from(groups, ([name, items]) => [
+        name,
+        `${groupLabel(name, items)} · ${format(items.length)}`,
+      ]),
       ...Object.entries(special),
     ];
-    section.innerHTML = `<div class="catalog-tools"><div class="search">${icon('find', 15)}<input type="search" value="${esc(search)}" id="query" aria-label="搜索组件" placeholder="搜索组件"><kbd>⌘K</kbd></div>
-     <div class="catalog-filter"><select id="library-group" aria-label="组件分类">${options.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('')}</select>
-     ${ib('favorites', '我的收藏', 'star')}${ib('recent', '最近使用', 'recent')}</div>
-     <select id="library-source" aria-label="组件子分类" hidden></select></div>
-     <div id="tiles" aria-label="图形列表"></div>
+    section.innerHTML = `<div class="catalog-tools"><div class="search">${icon('find', 15)}<input type="search" value="${esc(search)}" id="query" aria-label="${th('搜索组件')}" placeholder="${th('搜索组件')}"><kbd>⌘K</kbd></div>
+     <div class="catalog-filter"><select id="library-group" aria-label="${th('组件分类')}">${options.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('')}</select>
+     ${ib('favorites', tr('我的收藏'), 'star')}${ib('recent', tr('最近使用'), 'recent')}</div>
+     <select id="library-source" aria-label="${th('组件子分类')}" hidden></select></div>
+     <div id="tiles" aria-label="${th('图形列表')}"></div>
      <div id="library-pagebar" hidden></div>
-     <div class="catalog-links">${button('plugins', '管理插件', 'plugin', 'packlink')}${button('shapeNotices', '图形来源', '', 'packlink')}</div>`;
+     <div class="catalog-links">${button('plugins', tr('管理插件'), 'plugin', 'packlink')}${button('shapeNotices', tr('图形来源'), '', 'packlink')}</div>`;
     $('#tiles').addEventListener('scroll', dismiss);
     painted = '';
   }
@@ -248,17 +292,22 @@ export const Palette = (() => {
     }
     const select = $<HTMLSelectElement>('#library-source');
     const sources = new Map<string, number>();
+    const builtInSources = new Set<string>();
     for (const item of groups.get(group) || []) {
       const name = ShapeLibrary.sourceOf(item);
-      if (name) sources.set(name, (sources.get(name) || 0) + 1);
+      if (name) {
+        sources.set(name, (sources.get(name) || 0) + 1);
+        if (typeof item === 'number' || item.type.startsWith('core.')) builtInSources.add(name);
+      }
     }
     select.hidden = sources.size < 2;
     if (!sources.has(source)) source = '';
     select.innerHTML =
-      `<option value="">全部子分类</option>` +
+      `<option value="">${th('全部子分类')}</option>` +
       Array.from(
         sources,
-        ([name, n]) => `<option value="${esc(name)}">${esc(name)} · ${format(n)}</option>`,
+        ([name, n]) =>
+          `<option value="${esc(name)}">${esc(builtInSources.has(name) ? sourceLabel(name) : name)} · ${format(n)}</option>`,
       ).join('');
     select.value = source;
   }
@@ -300,19 +349,19 @@ export const Palette = (() => {
       page = Math.min(page, pages - 1);
       const items = found.slice(page * pageSize, (page + 1) * pageSize);
       const empty = tokens.length
-        ? '没有匹配的组件'
+        ? tr('没有匹配的组件')
         : group === 'favorites'
-          ? '移到图形上，点击星标即可收藏。'
-          : '插入的组件会显示在这里。';
+          ? tr('移到图形上，点击星标即可收藏。')
+          : tr('插入的组件会显示在这里。');
       results.innerHTML = items.length
-        ? `<div class="shape-group"><div class="spread"><h3>${tokens.length ? '搜索结果' : isSpecial(group) ? special[group] : '图形'}</h3><small aria-live="polite">${format(found.length)} 项</small></div>${row(items)}</div>`
-        : `<div class="palette-empty"><p>${empty}</p>${button('clearFilter', '查看全部分类')}</div>`;
+        ? `<div class="shape-group"><div class="spread"><h3>${tokens.length ? tr('搜索结果') : isSpecial(group) ? special[group] : tr('图形')}</h3><small aria-live="polite">${th('{0} 项', format(found.length))}</small></div>${row(items)}</div>`
+        : `<div class="palette-empty"><p>${empty}</p>${button('clearFilter', tr('查看全部分类'))}</div>`;
       if (pages > 1) {
         pager.hidden = false;
         pager.innerHTML =
-          ib('libPrev', '上一页', 'prev', false, page === 0) +
-          `<label><input type="number" id="library-page" aria-label="跳转页码" value="${page + 1}" min="1" max="${pages}"> / ${pages}</label>` +
-          ib('libNext', '下一页', 'next', false, page === pages - 1);
+          ib('libPrev', tr('上一页'), 'prev', false, page === 0) +
+          `<label><input type="number" id="library-page" aria-label="${th('跳转页码')}" value="${page + 1}" min="1" max="${pages}"> / ${pages}</label>` +
+          ib('libNext', tr('下一页'), 'next', false, page === pages - 1);
       }
     }
     results.scrollTop = scroll;
@@ -365,6 +414,19 @@ export const Palette = (() => {
     navigate,
     hide,
     show,
+    refreshLanguage() {
+      dismiss();
+      normalized.clear();
+      localIndex = undefined;
+      painted = '';
+      if ($('#tiles')) {
+        const scroll = $('#tiles').scrollTop;
+        mount();
+        render();
+        $('#tiles').scrollTop = scroll;
+        lastScroll = scroll;
+      }
+    },
     step: (delta: number) => navigate(page + 1 + delta),
   };
 })();

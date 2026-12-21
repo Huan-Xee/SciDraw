@@ -239,6 +239,13 @@ pub fn render(scene: &Value, format: &str, ppi: u64) -> std::result::Result<Vec<
         .map_err(|e| e.describe())
 }
 
+/// An agent thumbnail uses the same vector layout as export, at a bounded resolution.
+pub fn thumbnail(scene: &Value) -> std::result::Result<Vec<u8>, String> {
+    Scene::new(scene)
+        .and_then(|s| s.thumbnail())
+        .map_err(|e| e.describe())
+}
+
 /// Developer-only full-palette audit. Exercise SVG and measure contrast on
 /// the same white Quartz surface used by the PNG renderer, without encoding.
 #[cfg(feature = "palette-audit")]

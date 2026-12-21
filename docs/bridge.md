@@ -1,22 +1,27 @@
-# 在本机用 CLI 和 MCP 改图
+# 在本机用 CLI 和 MCP 改图 · SciDraw 1.5
 
 本版支持打开的 SciDraw 工作区。多个版本并存时，仅在当前使用的版本中开启连接。更新后在新版「外部 Agent」面板重新复制 MCP 配置，确保命令行路径指向新版应用。外部连接默认关闭。只在准备交给外部客户端的图稿里启用它。已经发出的内容可能由客户端传给模型。退出或断开不会删除对方已经收到的数据。
 
-SciDraw 在工具列表中公布 9 个以 `scidraw_` 开头的工具。以前的工具调用名称可作为输入别名，仍需通过同样的参数和权限检查。旧配置中的程序路径必须更新，首次连接需要重新配对。
+SciDraw 1.5 提供 13 个以 `scidraw_` 开头的工具。以前的工具调用名称可作为输入别名，仍需通过同样的参数和权限检查。旧配置中的程序路径必须更新，首次连接需要重新配对。旧版 v1.4.0 支持其中 9 个工具。
+
+### 选择工具语言
+
+在「外部 Agent」复制配置时，启动参数会包含当前界面语言。语言代码为 `zh-CN`、`zh-Hant`、`en`、`fr`、`ja`、`de`、`es`。更换语言后，重新复制配置并重启客户端可更新工具说明。CLI 优先采用 `--lang`，其次依次读取 `SCIDRAW_LANG`、`LC_ALL`、`LC_MESSAGES`、`LANG`，系统语言不受支持时使用英语。工具标识、字段、文件名、图稿正文和插件提供的名称保持原样。
 
 ### 图表和实验照片的读取范围
 
-授权读取图表会返回工程内保存的表格副本，包括选择保留的未绘制列。分享前请在「编辑数据与图表」中核对列。照片的尺寸、标注与标定参数属于图稿内容，桥接响应不包含照片像素或文件路径。通过「AI 论文识图」手动发送选区给本机视觉模型是一个单独操作。[识图与审核指南](../GUIDE.md#用-ai-识图和局部改图)
+授权读取图表会返回工程内保存的表格副本，包括选择保留的未绘制列。分享前请在「编辑数据与图表」中核对列。照片的尺寸、标注与标定参数属于图稿内容。读取和预览不会传回照片像素。单独授权的保存和导出会将照片写入本机文件。通过「AI 论文识图」手动发送选区给本机视觉模型是一个单独操作。[识图与审核指南](../GUIDE.md#用-ai-识图和局部改图)
 
 ## 先验证连接
 
 1. 在工作台选中示例的「区间采样带」。从外部 Agent 面板启用连接，复制随附的 scidraw 绝对路径。
 2. 在同一个终端设定下方的 SCIDRAW，路径带空格时保留引号。运行 doctor 可检查可达性，不触发配对，不读取文档。
-3. 首次运行 context 将返回 PAIRING_REQUIRED。核对窗口内待配对的客户端及选区，选择「预览」或按需选择受限直改，再运行同一命令。只读授权只能查询。
-4. 核对返回中的 documentId、revision、scope、selection 和 permission。scope 是下一次写入的上限。切换选区后需要重新授权。
+3. 首次运行 context 将返回 PAIRING_REQUIRED。核对窗口内待配对的客户端及选区，通常用「预览后确认」，再运行同一命令。只读授权可以查询。要看到图像，还需勾选「读取预览图」。
+4. 核对返回中的 documentId、revision、scope、selection 和 permission。scope 限制可改动的对象，permissions 列出额外授权。切换选区后需要重新授权。
 
 ~~~sh
 SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
+"$SCIDRAW" help --lang en --json
 "$SCIDRAW" doctor --json
 "$SCIDRAW" context --json
 "$SCIDRAW" catalog --query 采样 --json
@@ -24,6 +29,42 @@ SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
 ~~~
 
 应用按本机进程区分来源。CLI 以直接父进程为单位，同一终端启动的子命令可能共用授权。不要将该终端交给不信任的脚本使用。另开一个终端、用独立脚本启动或让工具每次重建 shell，都可能形成新身份。MCP 每个持续运行的 stdio 进程是一个单独客户端。重启桥接或应用须重新配对。
+
+## 四项独立授权
+
+每次连接的额外权限默认都关闭。只勾选这次工作所需的项目。要停止访问，可在「外部 Agent」撤销该连接或断开全部连接。切换选区、关闭桥接或重新配对后，不要复用旧的授权信息。
+
+| 选项 | 允许的范围 |
+|---|---|
+| 读取预览图 | 各访问方式均可单独开启。只渲染授权对象，或本次连接提交的待审批方案。 |
+| 新建工程 | 「受限直改」下可从空白画板或已安装的模板开始。有未保存的修改或待处理提案时会停止。 |
+| 保存工程 | 「受限直改」下允许保存全部画板。已绑定工程可更新原件，首次保存需要在配对时由用户选择文件夹。 |
+| 导出当前画板 | 「受限直改」下可导出整张当前画板，包括选区外的图形与照片。只能在用户指定的文件夹内新建文件。 |
+
+### 新建、预览、保存与导出
+
+先取得 `context`。下面四个命令中的 `doc-7`、`41`、`8` 分别代表当前的 `documentId`、`revision`、`selectionVersion`。每次都要替换为同一份最新上下文里的值。写入还要传唯一的 `requestId`。示例相互独立。
+
+~~~sh
+"$SCIDRAW" create --document doc-7 --revision 41 --selection-version 8 \
+  --request-id draft-1 --title "Figure 2" --width-mm 156 --height-mm 96 --json
+
+"$SCIDRAW" preview --document doc-7 --revision 41 --selection-version 8 \
+  --ids n12 --format png --json
+
+"$SCIDRAW" save --document doc-7 --revision 41 --selection-version 8 \
+  --request-id save-1 --directory-handle "$HANDLE" --file-name Figure2.scidraw --json
+
+"$SCIDRAW" export --document doc-7 --revision 41 --selection-version 8 \
+  --request-id export-1 --directory-handle "$HANDLE" --file-name Figure2.png \
+  --format png --ppi 600 --json
+~~~
+
+- **新建**　宽高单位为毫米，每边 10 至 1000。可用 `--template-type` 指定组件目录中类型为模板的条目。成功后，旧文档的其他连接和回执失效。当前连接须重新获取 `context`，按新 `scope` 编辑。
+- **预览**　省略 `--ids` 可请求当前允许的全部对象。若含实验照片，请用 `--ids` 缩小到其他对象。加上 `--proposal-id demo-001` 可在批准前查看该提案。默认 PNG 最长边 960 像素，支持 SVG。返回画板和对象坐标。CLI 在 `data` 中返回 Base64。MCP 把 PNG 放入独立的 `image` 内容块，元数据保留在 `structuredContent`，SVG 数据保留在 `data`。
+- **保存**　当 `permissions.saveTarget` 为 `new` 时，将 `permissions.directoryHandle` 原样作为 `$HANDLE` 传入。它只在该连接中有效。变为 `bound` 后省略目录句柄和文件名。遇到 `changed` 时请在桌面核对文件并重新配对。若 `historyComplete` 为 `false`，本次写入已完成，但历史版本记录不完整。
+- **导出**　支持 PDF、SVG、PNG。仅 PNG 接受 `--ppi 300` 或 `--ppi 600`，默认 600。预检存在错误时停止。成功时返回文件名、字节数、尺寸及检查统计，不扩大读取授权。
+- **文件名**　只能传单个文件名，禁止路径。无后缀时会补上格式对应的后缀。首次保存和导出不会覆盖同名文件。更新已绑定的工程前会核对原件。内容未变化的重试请复用同一请求编号，可用 `result` 查询回执。每次连接保留最近 500 个请求的回执和仍待审批的回执。
 
 ## 给选中节点增加一个分支
 
@@ -73,6 +114,9 @@ SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
 | REVISION_CONFLICT | 读取 changes 和 context，保留人工改动，以新请求编号重新预览。 |
 | SELECTION_CHANGED | 请使用者核对选区，断开旧的授权并重新配对。 |
 | REQUEST_ID_REUSED | 原样重试会返回原回执。若修改请求内容，请先查 result，再用新编号提交。 |
+| UNSAVED_CHANGES、OBJECT_BUSY | 先保存当前工程、结束拖动或处理已有提案，再刷新上下文。 |
+| STALE_PREVIEW、PREVIEW_LIMIT | 重新提交预览，或缩小预览对象范围。 |
+| EXPORT_EXISTS、FILE_CONFLICT | 更换新文件名或检查被移动、替换的原件和文件夹。更改参数时使用新请求编号。 |
 | PARAM_RANGE、OBJECT_LOCKED | 核对参数范围或改动对象。外部工具不能解除手工锁。 |
 
 ## MCP stdio
@@ -82,11 +126,11 @@ SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
 ~~~json
 {
   "command": "/实际安装位置/SciDraw.app/Contents/MacOS/scidraw",
-  "args": ["mcp", "--stdio"]
+  "args": ["mcp", "--stdio", "--lang", "zh-CN"]
 }
 ~~~
 
-本版锁定 [MCP 2025-11-25 初始化流程](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)，按[工具协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)提供 tools/list、tools/call。采用逐行 UTF-8 JSON-RPC 2.0，握手顺序为 initialize、notifications/initialized，然后调用工具。工具返回 structuredContent 和等价的 JSON 文本。协议错误返回 JSON-RPC error。业务失败通过 isError 和结构化 code 表达。pending 需要人工决定，未提交。客户端须保持原进程运行，在用户授权后重试 scidraw_context。此版采用最小自有适配器，尚未验证 2026 协议、通用任务取消和第三方客户端兼容性。
+本版锁定 [MCP 2025-11-25 初始化流程](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)，按[工具协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)提供 tools/list、tools/call。采用逐行 UTF-8 JSON-RPC 2.0，握手顺序为 initialize、notifications/initialized，然后调用工具。工具返回 structuredContent 和等价的 JSON 文本。协议错误返回 JSON-RPC error。业务失败通过 isError 和结构化 code 表达。pending 需要人工决定，未提交。客户端须保持原进程运行，在用户授权后重试 scidraw_context。SciDraw 使用 Rust 实现 stdio 适配器。已用官方 TypeScript SDK 1.30.0 的客户端核对 13 个工具。尚未逐个验证第三方 AI 产品，也未实现通用任务取消。
 
 | MCP 名称 | CLI 命令 | 用途 |
 |---|---|---|
@@ -94,15 +138,19 @@ SCIDRAW="/请替换为实际路径/SciDraw.app/Contents/MacOS/scidraw"
 | scidraw_catalog | catalog --query 采样 | 按关键词查组件 |
 | scidraw_read | read --ids n12,n13 | 查看授权对象 |
 | scidraw_changes | changes --document doc-7 --since 41 | 只读限定范围内的增量 |
+| scidraw_create | create --stdin | 新建空白或模板草稿 |
 | scidraw_change | change --stdin | 预览或提交一批操作 |
 | scidraw_result | result --request-id demo-001 | 当前会话的请求回执 |
+| scidraw_preview | preview --stdin | 读取选择范围或待批提案的 PNG 或 SVG |
 | scidraw_check | check | 当前范围预检 |
+| scidraw_export | export --stdin | 导出当前画板到授权文件夹 |
+| scidraw_save | save --stdin | 保存所有画板到已授权工程位置 |
 | scidraw_undo | undo --document doc-7 --transaction-id tx-42 --base-revision 42 --selection-version 8 | 只撤销本会话位于栈顶的事务 |
 | scidraw_cancel | cancel --request-id demo-001 | 撤回自己的待确认提案 |
 
 普通命令默认返回一份 JSON，接受 --json。也可用 --stdin 传完整参数对象。doctor、help、schema 只在 CLI 可用。退出码 0 表示成功，2 输入错误，3 待授权或待确认，4 版本与请求冲突，5 业务校验失败，6 连接失败，7 文件失败。
 
-校验范围以 [change.schema.json](../packages/contracts/change.schema.json) 和桌面文档服务为准。最多 200 个操作、1 MiB 参数，拒绝重复键。基础操作包括 node.setParams、node.setText、node.move、node.create、edge.connect、edge.setWaypoints、layout.reflow。普通授权只在空白画板中新建。局部重绘另支持 node.resize、style.patch、object.delete 和在非空画板新建。文件保存、导出、安装、解锁均在桌面执行。`context` 和 `read` 按文档顺序返回授权对象的详情。每次最多 1,000 项，按字节预算也可能提前分页。`total` 是匹配数量。若 `truncated` 为真，保留原筛选条件、修订号和授权，使用 `nextOffset` 作为下次的 `offset`。可用 `scidraw read --limit 50 --offset 0 --json` 自定页长。空白图可按 [双分支预览](../resources/examples/branch-preview.json) 替换 documentId、画板编号和当前修订后提交。
+校验范围以 [change.schema.json](../packages/contracts/change.schema.json) 和桌面文档服务为准。最多 200 个操作、1 MiB 参数，拒绝重复键。基础操作包括 node.setParams、node.setText、node.move、node.create、edge.connect、edge.setWaypoints、layout.reflow。普通授权只在空白画板中新建。局部重绘另支持 node.resize、style.patch、object.delete 和在非空画板新建。工程保存与画板导出都需要额外授权。安装插件和解锁对象由用户在桌面执行。`context` 和 `read` 按文档顺序返回授权对象的详情。每次最多 1,000 项，按字节预算也可能提前分页。`total` 是匹配数量。若 `truncated` 为真，保留原筛选条件、修订号和授权，使用 `nextOffset` 作为下次的 `offset`。可用 `scidraw read --limit 50 --offset 0 --json` 自定页长。空白图可按 [双分支预览](../resources/examples/branch-preview.json) 替换 documentId、画板编号和当前修订后提交。
 
 ## 开发与验证
 

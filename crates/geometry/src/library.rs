@@ -287,6 +287,18 @@ pub fn cards(indices: &V) -> Result<V> {
         .collect()
 }
 
+// Only the common pack has translated shape names. Its order is the prefix
+// of the static index, so the editor never copies vendor descriptors to search.
+#[cfg(target_arch = "wasm32")]
+pub fn common_labels() -> V {
+    library()
+        .rows
+        .iter()
+        .take_while(|row| !row.diagram)
+        .map(|row| row.parse()[1].take())
+        .collect()
+}
+
 #[cfg(target_arch = "wasm32")]
 pub fn ranks(tokens: &V) -> V {
     // The bundled corpus is already NFKC (checked against every source row).

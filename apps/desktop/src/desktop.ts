@@ -1,3 +1,4 @@
+import { isLanguage, setLanguage, tr, message } from './i18n.ts';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { loadCanvas, type EditorEvent } from './editor';
@@ -53,6 +54,9 @@ function receive(event: EditorEvent) {
     case 'tick':
       surface.applySnapshot(window.snapshot ? event.kind : 'reset', event.data);
       break;
+    case 'appSettings':
+      if (window.snapshot) surface.setAppPrefs(event.data);
+      break;
     case 'gridSetting':
       if (window.snapshot) surface.setGridPrefs(event.data);
       refreshAlignment();
@@ -61,6 +65,18 @@ function receive(event: EditorEvent) {
       if (window.snapshot) surface.setSnapping(event.data);
       refreshAlignment();
       break;
+    case 'languageSetting': {
+      const code = event.data;
+      if (isLanguage(code)) {
+        window.scidrawInitialLanguage = code;
+        void setLanguage(code)
+          .then((applied) => {
+            if (applied && window.snapshot) surface.refreshLanguage();
+          })
+          .catch((reason: unknown) => surface.tip(describe(reason), true));
+      }
+      break;
+    }
     case 'shapePrefs':
       if (window.snapshot) surface.setShapePrefs(event.data);
       break;
@@ -72,14 +88,14 @@ function receive(event: EditorEvent) {
       break;
     case 'exported':
       document.querySelector<HTMLDialogElement>('#dialog')?.close();
-      surface.tip('已导出 ' + event.data);
+      surface.tip(tr('已导出 {0}', event.data));
       break;
     case 'toast':
       surface.tip(event.data);
       break;
     case 'error':
       if (useWorkbench.getState().view) surface.tip(event.data, true);
-      else useWorkbench.setState({ failure: event.data });
+      else useWorkbench.setState({ failure: message(event.data) });
       break;
   }
 }

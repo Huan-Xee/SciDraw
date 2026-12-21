@@ -1,3 +1,4 @@
+import { message, tr } from '../i18n.ts';
 import type { Panels } from '../editor';
 import type { Diagram, Drag, EditorSnapshot, Item, Op } from './model';
 import { $, board, button, dlg, esc, ib } from './elements';
@@ -35,7 +36,7 @@ export function find(k?: string) {
   return byId.get(k);
 }
 export const chosen = () => state.selected.map(find).filter((n): n is Item => !!n);
-export const nodeTitle = (n?: Item) => (!n ? '' : n.from ? '端口连线' : n.name);
+export const nodeTitle = (n?: Item) => (!n ? '' : n.from ? tr('端口连线') : n.name);
 export const post = (action: string, fields: Record<string, unknown> = {}) =>
   window.post(
     action,
@@ -45,6 +46,7 @@ export const post = (action: string, fields: Record<string, unknown> = {}) =>
   );
 export const edit = (ops: Op[], label: string) => post('edit', { revision: current().revision, ops, label });
 export function tip(t: string, error = false) {
+  t = message(t);
   if (dlg.open) {
     $('#problem').className = error ? '' : 'positive';
     $('#problem').textContent = t;
@@ -66,13 +68,25 @@ function dismiss() {
   for (const release of releases) release();
   releases.clear();
 }
+// The settings page supplies React controls while sharing the editor modal,
+// dismissal lifecycle and focus trap with the other tools.
+export function mountPage(type: string) {
+  dismiss();
+  dialogType = type;
+  const mount = document.createElement('div');
+  mount.id = type + '-page';
+  dlg.replaceChildren(mount);
+  dlg.setAttribute('aria-labelledby', type + '-title');
+  onDismiss(() => dlg.removeAttribute('aria-labelledby'));
+  return mount;
+}
 export function show(type: string, title: string, body: string, actions = '') {
   dismiss();
   dialogType = type;
-  dlg.innerHTML = `<div class="spread"><h2>${esc(title)}</h2>${ib('close', '关闭')}</div><div class="body">${body}</div><div id="problem" role="alert"></div>${actions ? `<div class="foot">${actions}</div>` : ''}`;
+  dlg.innerHTML = `<div class="spread"><h2>${esc(title)}</h2>${ib('close', tr('关闭'))}</div><div class="body">${body}</div><div id="problem" role="alert"></div>${actions ? `<div class="foot">${actions}</div>` : ''}`;
   if (!dlg.open) dlg.showModal();
 }
-export const cancel = () => button('close', '取消', '', 'padded');
+export const cancel = () => button('close', tr('取消'), '', 'padded');
 export function candidate(doc: Pick<Diagram, 'boards' | 'nodes' | 'edges' | 'order'>) {
   return graphics('art.candidate', doc);
 }

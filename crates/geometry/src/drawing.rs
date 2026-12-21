@@ -29,6 +29,48 @@ pub(super) fn pen(parts: &mut [V], style: &V) -> Result<()> {
     Ok(())
 }
 
+fn strip_captions(locale: &str, count: f64, recent: f64) -> (String, String, String) {
+    let earlier = count - recent;
+    let (first, last, total) = match locale {
+        "en" => (
+            format!("{earlier} earlier"),
+            format!("{recent} recent"),
+            "Target length",
+        ),
+        "fr" => (
+            format!("{earlier} antérieurs"),
+            format!("{recent} récents"),
+            "Longueur cible",
+        ),
+        "ja" => (
+            format!("過去 {earlier} 件"),
+            format!("直近 {recent} 件"),
+            "対象区間長",
+        ),
+        "de" => (
+            format!("{earlier} frühere"),
+            format!("{recent} aktuelle"),
+            "Ziellänge",
+        ),
+        "es" => (
+            format!("{earlier} anteriores"),
+            format!("{recent} recientes"),
+            "Longitud objetivo",
+        ),
+        "zh-Hant" => (
+            format!("較早 {earlier} 項"),
+            format!("最近 {recent} 項"),
+            "目標段長",
+        ),
+        _ => (
+            format!("较早 {earlier} 项"),
+            format!("最近 {recent} 项"),
+            "目标段长",
+        ),
+    };
+    (first, last, format!("{total}  N = {count}"))
+}
+
 pub fn node_parts(n: &V) -> Result<V> {
     // Frames and type sizes already use the final physical dimensions. Apply
     // printScale only to fixed offsets, strokes and radii. Computing paths in
@@ -64,6 +106,8 @@ pub fn node_parts(n: &V) -> Result<V> {
                 let count = real(&p["count"]);
                 let light = real(&p["highlight"]);
                 let b = w * (count - light) / count;
+                let (earlier, recent, total) =
+                    strip_captions(text(&p["labelLocale"]), count, light);
                 if light > 0. {
                     let (near, far) = (-2. * scale, -4. * scale);
                     parts.push(path(
@@ -74,21 +118,14 @@ pub fn node_parts(n: &V) -> Result<V> {
                     parts.push(label(
                         (w + b) / 2.,
                         -6. * scale,
-                        &format!("最近 {light} 项"),
+                        &recent,
                         size,
                         accent,
                         600.,
                     ));
                 }
                 if b > 0. {
-                    parts.push(label(
-                        b / 2.,
-                        -6. * scale,
-                        &format!("较早 {} 项", count - light),
-                        size,
-                        GRAY,
-                        500.,
-                    ));
+                    parts.push(label(b / 2., -6. * scale, &earlier, size, GRAY, 500.));
                 }
                 parts.push(path(
                     format!(
@@ -100,14 +137,7 @@ pub fn node_parts(n: &V) -> Result<V> {
                     GRAY,
                     0.26,
                 ));
-                parts.push(label(
-                    w / 2.,
-                    h + 9. * scale,
-                    &format!("目标段长  N = {count}"),
-                    size,
-                    fg,
-                    500.,
-                ));
+                parts.push(label(w / 2., h + 9. * scale, &total, size, fg, 500.));
                 parts.extend(formula(
                     &format!("S_{{1}} / {count}   +   S_{{2}} / {count}"),
                     w / 2.,

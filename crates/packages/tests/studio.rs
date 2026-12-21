@@ -233,7 +233,7 @@ fn invalid_metadata_and_changed_selection_are_rejected() {
 #[test]
 fn reject_bad_fragments_even_with_correct_checksums() {
     let data = make(&board());
-    for version in ["0.7.0", "1.5.0"] {
+    for version in ["0.7.0", "1.5.1"] {
         let bad = tamper(&data, "manifest.json", |m| {
             m["minAppVersion"] = version.into()
         });
@@ -380,4 +380,39 @@ fn data_chart_templates_reopen_with_source_and_require_v14() {
     assert!(load(&old).is_err());
     doc["nodes"][0]["type"] = "core.photo".into();
     assert!(create_template(&doc, &doc["order"], &json!({"name":"照片"})).is_err());
+}
+
+#[test]
+fn localized_strip_templates_round_trip_and_require_v15_only_when_needed() {
+    let mut doc = board();
+    let catalog = geometry::catalog(&json!([])).unwrap();
+    let strip = geometry::make_node(
+        catalog
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["type"] == "core.strip")
+            .unwrap(),
+        &json!([12, 20]),
+        &json!({"count":20,"highlight":8}),
+        "samples",
+        "elsewhere",
+    )
+    .unwrap();
+    doc["nodes"] = json!([strip]);
+    doc["order"] = json!(["samples"]);
+    doc["edges"] = json!([]);
+    doc.as_object_mut().unwrap().remove("groups");
+    let create =
+        |doc: &Value| create_template(doc, &doc["order"], &json!({"name":"Strip"})).unwrap();
+    assert_eq!(load(&create(&doc)).unwrap()["minAppVersion"], "0.8.0");
+    doc["nodes"][0]["params"]["labelLocale"] = json!("fr");
+    let data = create(&doc);
+    assert_eq!(load(&data).unwrap()["minAppVersion"], "1.5.0");
+    let wire = object(&unpack(&data).unwrap()[SOURCE]).unwrap();
+    assert_eq!(wire["nodes"][0]["params"]["labelLocale"], "fr");
+    let mislabeled = tamper(&data, "manifest.json", |manifest| {
+        manifest["minAppVersion"] = "1.4.0".into()
+    });
+    assert!(load(&mislabeled).is_err());
 }

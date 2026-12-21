@@ -5,6 +5,7 @@ use project::{edge, item, uid};
 use scidraw_geometry as g;
 
 pub(super) struct Candidate {
+    labels: DefaultLabels,
     pub doc: Value,
     pub created: Vec<String>,
     pub bindings: BTreeMap<String, String>,
@@ -40,8 +41,14 @@ fn definition<'a>(catalog: &'a Value, n: &Value) -> Reply<&'a Value> {
         .ok_or_else(|| reject("PLUGIN_MISSING", "缺少原版本插件，当前仅显示快照"))
 }
 
-pub(super) fn build(before: &Value, catalog: &Value, ops: &[Value]) -> Reply<Candidate> {
+pub(super) fn build(
+    before: &Value,
+    catalog: &Value,
+    ops: &[Value],
+    labels: DefaultLabels,
+) -> Reply<Candidate> {
     let mut candidate = Candidate {
+        labels,
         doc: before.clone(),
         created: Vec::new(),
         bindings: BTreeMap::new(),
@@ -127,6 +134,21 @@ impl Candidate {
             &key,
             id(b),
         )?;
+        if text(&def["type"]).starts_with("core.") && self.labels.strings.is_some() {
+            node["name"] = self.labels.get(text(&def["label"])).into();
+            // Duplicates carry the exact original parameters. A missing
+            // labelLocale on an existing strip denotes Simplified Chinese.
+            if node["type"] == "core.strip" && op.get("params").is_none() {
+                self.labels.strip(&mut node["params"]);
+            }
+            for field in ["title", "text"] {
+                if op["params"].get(field).is_none() {
+                    if let Some(value) = def["defaults"][field].as_str() {
+                        node["params"][field] = self.labels.get(value).into();
+                    }
+                }
+            }
+        }
         if node["type"] == "core.photo" {
             let image = op
                 .get("photoData")
@@ -341,6 +363,12 @@ impl Candidate {
                         return Err(invalid("不可修改原始照片或像素尺寸"));
                     }
                     patch(&mut n["params"], p)?;
+                    // Keep the original v1 representation for the default captions.
+                    if n["type"] == "core.strip" && p["labelLocale"] == "zh-CN" {
+                        if let Some(params) = n["params"].as_object_mut() {
+                            params.remove("labelLocale");
+                        }
+                    }
                 }
                 g::refresh(n, def)?;
             }

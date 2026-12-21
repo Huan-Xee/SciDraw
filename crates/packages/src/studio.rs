@@ -257,6 +257,11 @@ fn selection(doc: &Value, selected: &Value, category: &Value) -> Result<Value, S
 
 /// Construct a deterministic pack from the active page and the actual selected
 /// IDs. The caller checks the page and revision before passing the document.
+pub(super) fn has_label_locale(value: &Value) -> bool {
+    entries(&value["nodes"])
+        .iter()
+        .any(|n| n["type"] == "core.strip" && n["params"].get("labelLocale").is_some())
+}
 pub(super) fn has_chart(value: &Value) -> bool {
     entries(&value["nodes"])
         .iter()
@@ -316,7 +321,9 @@ pub fn create_template(doc: &Value, selected: &Value, spec: &Value) -> Result<Ve
     let identity = digest(
         &serde_json::to_vec(&json!([terms, tags, digest(&payload)])).map_err(|e| e.to_string())?,
     );
-    let minimum = if has_chart(&resource) {
+    let minimum = if has_label_locale(&resource) {
+        "1.5.0"
+    } else if has_chart(&resource) {
         "1.4.0"
     } else if has_pen_width(&resource) {
         "1.0.0"

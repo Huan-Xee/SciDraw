@@ -95,6 +95,17 @@ impl Scene {
         if !matches!(ppi, 300 | 600) {
             return Err(Failure::new("支持 300 或 600 ppi", "INVALID_PPI"));
         }
+        self.encode_png(ppi)
+    }
+
+    pub(super) fn thumbnail(&self) -> Result<Vec<u8>> {
+        // 10..1000 mm boards. Cap the longest side at 960px before
+        // allocating a bitmap, with a maximum of 144ppi on small selections.
+        let ppi = ((960. * 25.4 / self.width.max(self.height)).floor() as u64).clamp(1, 144);
+        self.encode_png(ppi)
+    }
+
+    fn encode_png(&self, ppi: u64) -> Result<Vec<u8>> {
         let (w, h) = super::pixels(self.width, self.height, ppi);
         if !super::bitmap_fits(w, h) {
             return Err(Failure::limit(

@@ -160,6 +160,8 @@ pub fn invoke(action: &str, args: V) -> Result<V> {
         #[cfg(target_arch = "wasm32")]
         "ShapeLibrary.cards" => library::cards(a),
         #[cfg(target_arch = "wasm32")]
+        "ShapeLibrary.commonLabels" => Ok(library::common_labels()),
+        #[cfg(target_arch = "wasm32")]
         "ShapeLibrary.ranks" => Ok(library::ranks(a)),
         "ShapeLibrary.labels" => Ok(library::labels(a.as_u64().unwrap_or(0) as usize)),
         "ShapeLibrary.items" => {

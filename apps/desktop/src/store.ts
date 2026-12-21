@@ -1,8 +1,10 @@
+import { locale, type Language } from './i18n.ts';
 import { flushSync } from 'react-dom';
 import { create } from 'zustand';
 import type { Icons, Panels, Snapshot } from './editor';
 
 export interface View extends Panels {
+  language: Language;
   pages: Snapshot['pages'];
   activePage: string;
   title: string;
@@ -16,6 +18,8 @@ export interface View extends Panels {
   grid: boolean;
   agent: boolean;
   valid: number;
+  canWriteFiles: boolean;
+  canCreateProjects: boolean;
   pending: number;
   proposals: number;
 }
@@ -31,6 +35,7 @@ export const useWorkbench = create<Workbench>(() => ({ view: null, zoom: 100, ic
 export function project(snapshot: Snapshot, panels: Panels, percent: number, icons: Icons) {
   const view: View = {
     ...panels,
+    language: locale(),
     pages: snapshot.pages ?? [],
     activePage: snapshot.activePage,
     title: snapshot.doc.title,
@@ -44,6 +49,8 @@ export function project(snapshot: Snapshot, panels: Panels, percent: number, ico
     grid: snapshot.gridPrefs.snap,
     agent: snapshot.enabled,
     valid: snapshot.access.filter((a) => a.valid).length,
+    canWriteFiles: snapshot.access.some((a) => a.valid && (a.permissions?.save || a.permissions?.export)),
+    canCreateProjects: snapshot.access.some((a) => a.valid && a.permissions?.create),
     pending: snapshot.pending.length,
     proposals: snapshot.proposals.length,
   };

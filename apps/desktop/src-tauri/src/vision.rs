@@ -1,6 +1,6 @@
 //! Local Vision OCR plus a conservative diagram recognizer. Never infer an
 //! edge solely from reading order. Low-confidence labels remain reviewable.
-use crate::Res;
+use crate::{language::Language, Res};
 use objc2::{
     class, msg_send,
     rc::{autoreleasepool, Allocated, Retained},
@@ -20,17 +20,45 @@ struct Label {
     rect: [usize; 4], // x0, y0, x1, y1 in top-left pixel coordinates
     confidence: f32,
 }
-fn recognize(img: &Raster) -> Res<Vec<Label>> {
+const UNSUPPORTED: &str = "当前 macOS 的本机识别不支持所选语言。请选择其他语言或使用本机视觉模型。";
+
+// A paper's language can differ from the editor's. Keep English available
+// for notation and labels alongside the selected language.
+fn recognition_languages(
+    lang: Language,
+    available: &NSArray<NSString>,
+) -> Res<Retained<NSArray<NSString>>> {
+    let prefix = match lang.0 {
+        "zh-CN" => "zh-Hans",
+        "zh-Hant" => "zh-Hant",
+        code => code,
+    };
+    let mut values = Vec::new();
+    for wanted in std::iter::once(prefix).chain((prefix != "en").then_some("en")) {
+        let code = (0..available.count())
+            .map(|i| available.objectAtIndex(i))
+            .find(|tag| {
+                tag.to_string()
+                    .strip_prefix(wanted)
+                    .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('-'))
+            })
+            .ok_or(UNSUPPORTED)?;
+        values.push(code);
+    }
+    Ok(NSArray::from_retained_slice(&values))
+}
+
+fn recognize(img: &Raster, language: Language) -> Res<Vec<Label>> {
     let bytes = img.png()?;
     // SAFETY: all selectors below belong to the documented Objective-C
     // Vision API on macOS 13+. The handler and data are retained through
     // synchronous completion. Only owned strings and numbers leave the pool.
     autoreleasepool(|_| unsafe {
         let request: Retained<AnyObject> = msg_send![class!(VNRecognizeTextRequest), new];
-        let langs = NSArray::from_retained_slice(&[
-            NSString::from_str("zh-Hans"),
-            NSString::from_str("en-US"),
-        ]);
+        let supported: Option<Retained<NSArray<NSString>>> = msg_send![
+            &*request, supportedRecognitionLanguagesAndReturnError:std::ptr::null_mut::<*mut NSError>()
+        ];
+        let langs = recognition_languages(language, supported.as_deref().ok_or(UNSUPPORTED)?)?;
         let _: () = msg_send![&*request,setRecognitionLanguages:&*langs];
         let _: () = msg_send![&*request,setUsesLanguageCorrection:false];
         let _: () = msg_send![&*request,setMinimumTextHeight:0.006f32];
@@ -265,7 +293,7 @@ struct Region {
     name: String,
     confidence: f32,
 }
-fn trace(pixels: &Ink, mut labels: Vec<Label>) -> Res<Value> {
+fn trace(pixels: &Ink, mut labels: Vec<Label>, ui: Language) -> Res<Value> {
     let frames = pixels.boxes();
     labels.sort_by_key(|l| (l.rect[1], l.rect[0]));
     let mut regions = Vec::<Region>::new();
@@ -309,7 +337,7 @@ fn trace(pixels: &Ink, mut labels: Vec<Label>) -> Res<Value> {
         regions.push(Region {
             rect: f,
             boxed: true,
-            name: format!("未命名节点 {}", regions.len() + 1),
+            name: ui.format("未命名节点 {0}", &[&(regions.len() + 1).to_string()]),
             confidence: 0.,
         });
     }
@@ -385,28 +413,37 @@ fn trace(pixels: &Ink, mut labels: Vec<Label>) -> Res<Value> {
         })
         .collect::<Vec<_>>();
     Ok(
-        json!({"source":serde_json::to_string_pretty(&json!({"name":"论文插图","nodes":nodes,"edges":edges})).unwrap(),
+        json!({"source":serde_json::to_string_pretty(&json!({"name":ui.tr("论文插图"),"nodes":nodes,"edges":edges})).unwrap(),
     "boxes":regions.iter().filter(|n|n.boxed).count(),"uncertain":uncertain.len(),"ambiguous":ambiguous.len(),"checkLabels":uncertain,"checkEdges":ambiguous,
     "regions":regions.iter().map(|n|n.rect).collect::<Vec<_>>(),"edges":edges.len(),"nodes":nodes.len()}),
     )
 }
-pub fn extract(image: &Raster) -> Res<Value> {
+pub fn extract(image: &Raster, language: Language, ui: Language) -> Res<Value> {
     if image.width < 48 || image.height < 24 {
         return Err("选区过小，请重新框选。".into());
     }
-    let labels = recognize(image)?;
+    let labels = recognize(image, language)?;
     let pixels = Ink {
         data: image.gray()?,
         w: image.width,
         h: image.height,
     };
-    trace(&pixels, labels)
+    trace(&pixels, labels, ui)
 }
 
 #[cfg(any(test, debug_assertions))]
-pub fn example(format: &str) -> Res<Vec<u8>> {
+pub fn example(format: &str, language: Language) -> Res<Vec<u8>> {
+    let labels = match language.0 {
+        "zh-CN" => ["样品采集", "数据分析", "实验结果"],
+        "zh-Hant" => ["樣品採集", "資料分析", "實驗結果"],
+        "ja" => ["試料採取", "データ解析", "実験結果"],
+        "fr" => ["Entrée", "Analyse", "Résultat"],
+        "de" => ["Probe", "Prüfung", "Ergebnis"],
+        "es" => ["Muestra", "Análisis", "Resultado"],
+        _ => ["Sample", "Analysis", "Result"],
+    };
     let mut parts = vec![];
-    for (i, label) in ["Sample", "Analysis", "Result"].into_iter().enumerate() {
+    for (i, label) in labels.into_iter().enumerate() {
         let x = 6 + i * 54;
         parts.push(json!({"id":format!("block{i}"),"kind":"rect","x":x,"y":12,"w":36,"h":18,"r":1.2,"fill":"#F2F6FC","stroke":"#2A5179","sw":0.5}));
         parts.push(json!({"id":format!("text{i}"),"kind":"text","x":x+18,"y":22.5,"anchor":"middle","size":4.8,"text":label,"fill":"#153755"}));
@@ -454,18 +491,34 @@ mod tests {
         );
     }
     #[test]
+    fn vision_can_select_supported_languages_without_changing_the_interface() {
+        let codes = [
+            "zh-Hans", "zh-Hant", "en-US", "fr-FR", "ja-JP", "de-DE", "es-ES",
+        ];
+        let available = NSArray::from_retained_slice(&codes.map(NSString::from_str));
+        for (id, _) in crate::language::LANGUAGES {
+            let chosen = recognition_languages(Language(id), &available).unwrap();
+            assert_eq!(chosen.count(), if id == "en" { 1 } else { 2 });
+            assert_eq!(chosen.lastObject().unwrap().to_string(), "en-US");
+        }
+        let limited = NSArray::from_retained_slice(&[NSString::from_str("en-GB")]);
+        assert!(recognition_languages(Language("fr"), &limited).is_err());
+    }
+    #[test]
     fn offline_text_on_a_printed_flowchart() {
-        let data = example("pdf").unwrap();
+        let data = example("pdf", Language("en")).unwrap();
         let img = scidraw_rendering::raster::read(&data, 1, [0., 0., 1., 1.], 1760).unwrap();
-        let result = extract(&img).unwrap();
+        let result = extract(&img, Language("zh-CN"), Language("fr")).unwrap();
         assert_eq!(result["ambiguous"], 0);
         assert_eq!(result["nodes"], 3);
         assert_eq!(result["boxes"], 3);
         assert_eq!(result["edges"], 2);
         let source = result["source"].as_str().unwrap();
         let g: Value = serde_json::from_str(source).unwrap();
+        assert_eq!(g["name"], Language("fr").tr("论文插图"));
         assert_eq!(g["edges"], json!([["n1", "n2"], ["n2", "n3"]]));
-        let graph = crate::diagram::generate(source, "flow").unwrap();
+        let graph =
+            crate::diagram::generate(source, "flow", crate::language::Language("zh-CN")).unwrap();
         assert_eq!(
             graph["pages"][0]["content"]["edges"]
                 .as_array()

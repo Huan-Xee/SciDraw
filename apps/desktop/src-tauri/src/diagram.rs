@@ -1,5 +1,6 @@
 //! Interpret a declarative graph as a new, fully editable SciDraw page.
 //! There is no command, filename, markup or drawing-operation channel in the input.
+use crate::language::Language;
 use scidraw_geometry as g;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -460,12 +461,17 @@ fn layout(graph: &Graph, model: bool, name: &str) -> Result<Value, String> {
     Ok(json!({"pages":[{"name":name,"content":content}],"warnings":warnings}))
 }
 
-pub fn generate(source: &str, kind: &str) -> Result<Value, String> {
-    let default = match kind {
-        "flow" => "流程图",
-        "model" => "模型结构图",
-        _ => return Err("请选择流程图或模型结构图。".into()),
-    };
+fn default_name(kind: &str, language: Language) -> Result<&'static str, String> {
+    match kind {
+        "flow" if language == Language("zh-CN") => Ok("流程图"),
+        "flow" => Ok(language.tr("研究流程图")),
+        "model" => Ok(language.tr("模型结构图")),
+        _ => Err("请选择流程图或模型结构图。".into()),
+    }
+}
+
+pub fn generate(source: &str, kind: &str, language: Language) -> Result<Value, String> {
+    let default = default_name(kind, language)?;
     let graph = parse(source)?;
     let name = graph.name.as_deref().unwrap_or(default);
     if !clean(name, 200) {
@@ -478,13 +484,45 @@ const NO_STEPS:&str = "没有找到明确步骤。请选取方法段落，用「
 
 // Zero indicates a continuation marker whose order follows the text.
 fn marker(s: &str) -> Option<(usize, &str)> {
+    // The language of a paper is independent of the interface language.
+    // Chinese and Japanese transitions may directly precede the next verb.
     for (word, n) in [
         ("首先", 1),
         ("其次", 0),
         ("然后", 0),
+        ("然後", 0),
         ("接着", 0),
+        ("接著", 0),
         ("随后", 0),
+        ("隨後", 0),
         ("最后", 0),
+        ("最後に", 0),
+        ("最後", 0),
+        ("まず", 1),
+        ("次に", 0),
+        ("その後", 0),
+    ] {
+        if let Some(rest) = s.strip_prefix(word) {
+            return Some((n, rest));
+        }
+    }
+    for (word, n) in [
+        ("d'abord", 1),
+        ("d’abord", 1),
+        ("ensuite", 0),
+        ("puis", 0),
+        ("enfin", 0),
+        ("zuerst", 1),
+        ("zunächst", 1),
+        ("dann", 0),
+        ("danach", 0),
+        ("anschließend", 0),
+        ("zuletzt", 0),
+        ("primero", 1),
+        ("a continuación", 0),
+        ("luego", 0),
+        ("después", 0),
+        ("finalmente", 0),
         ("first", 1),
         ("and then", 0),
         ("and finally", 0),
@@ -499,21 +537,31 @@ fn marker(s: &str) -> Option<(usize, &str)> {
             .is_some_and(|v| v.eq_ignore_ascii_case(word))
         {
             let rest = &s[word.len()..];
-            if !word.is_ascii() || rest.starts_with([' ', ',', ':', '\t']) {
+            if rest.starts_with([' ', ',', ':', '\t']) {
                 return Some((n, rest));
             }
         }
     }
-    let rest = s
-        .strip_prefix("步骤")
-        .or_else(|| s.strip_prefix('第'))
-        .or_else(|| {
-            s.get(..4)
-                .filter(|v| v.eq_ignore_ascii_case("step"))
-                .map(|_| &s[4..])
-        })
-        .unwrap_or(s)
-        .trim_start();
+    let rest = [
+        "步骤",
+        "步驟",
+        "第",
+        "ステップ",
+        "手順",
+        "step",
+        "étape",
+        "Étape",
+        "schritt",
+        "paso",
+    ]
+    .iter()
+    .find_map(|word| {
+        s.get(..word.len())
+            .filter(|v| v.eq_ignore_ascii_case(word))
+            .map(|_| &s[word.len()..])
+    })
+    .unwrap_or(s)
+    .trim_start();
     let raw = rest.trim_start_matches(['(', '（']);
     let digits = raw.len() - raw.trim_start_matches(|c: char| c.is_ascii_digit()).len();
     let (n, tail) = if digits > 0 {
@@ -545,22 +593,30 @@ fn composition(sentence: &str) -> Option<(Vec<String>, bool)> {
     let (_, list) = [
         "模型由",
         "网络由",
+        "網路由",
+        "網絡由",
         "模型依次由",
         "网络依次由",
+        "網路依次由",
+        "網絡依次由",
         "模型依次包括",
         "网络依次包括",
+        "網路依次包括",
+        "網絡依次包括",
     ]
     .iter()
     .find_map(|key| sentence.split_once(key))?;
     let ordered = sentence.contains("依次");
     let names = list
         .strip_suffix("组成")
+        .or_else(|| list.strip_suffix("構成"))
+        .or_else(|| list.strip_suffix("組成"))
         .or_else(|| list.strip_suffix("构成"))
         .or_else(|| sentence.contains("依次包括").then_some(list))?
         .trim();
     let names = names.trim_end_matches("依次").replace("以及", "、");
     let mut items = names.split(['、', '，', ',']).collect::<Vec<_>>();
-    if let Some((a, b)) = items.last()?.rsplit_once(['和', '与']) {
+    if let Some((a, b)) = items.last()?.rsplit_once(['和', '与', '與']) {
         items.pop();
         items.extend([a, b]);
     }
@@ -569,18 +625,14 @@ fn composition(sentence: &str) -> Option<(Vec<String>, bool)> {
 
 /// Literal offline extraction only. Numbered items, explicit transitions and
 /// model component lists are not paraphrased or completed with guessed steps.
-pub fn outline(text: &str, kind: &str) -> Result<String, String> {
-    let name = match kind {
-        "flow" => "流程图",
-        "model" => "模型结构图",
-        _ => return Err("请选择流程图或模型结构图。".into()),
-    };
+pub fn outline(text: &str, kind: &str, language: Language) -> Result<String, String> {
+    let name = default_name(kind, language)?;
     if text.len() > 128 * 1024 {
         return Err("请将方法段落缩短到 128 KiB 以内。".into());
     }
     let mut labels = Vec::new();
     let mut modules = None;
-    let trim = |c: char| c.is_whitespace() || ",，:：.".contains(c);
+    let trim = |c: char| c.is_whitespace() || ",，、:：.".contains(c);
     let mut start = 0;
     for (end, ch) in text.char_indices().chain([(text.len(), '\n')]) {
         if !"\n。;；!?！？".contains(ch)
@@ -648,6 +700,24 @@ pub fn outline(text: &str, kind: &str) -> Result<String, String> {
 mod tests {
     use super::*;
 
+    fn generate(source: &str, kind: &str) -> Result<Value, String> {
+        super::generate(source, kind, Language("zh-CN"))
+    }
+
+    fn outline(source: &str, kind: &str) -> Result<String, String> {
+        super::outline(source, kind, Language("zh-CN"))
+    }
+
+    #[test]
+    fn generated_names_follow_the_ui_unless_the_source_supplies_a_title() {
+        let language = Language("fr");
+        let page = super::generate("收集 → Test", "flow", language).unwrap();
+        assert_eq!(page["pages"][0]["name"], language.tr("研究流程图"));
+        let input = json!({"name":"流程图","nodes":[{"id":"a","label":"Analyse"}],"edges":[]});
+        let page = super::generate(&input.to_string(), "flow", language).unwrap();
+        assert_eq!(page["pages"][0]["name"], "流程图");
+    }
+
     #[test]
     fn offline_outline_keeps_only_explicit_steps() {
         for (source, expected) in [
@@ -660,6 +730,37 @@ mod tests {
                 vec!["去噪", "CNN", "验证"],
             ),
             ("步骤一：初筛。步骤二：重测。", vec!["初筛", "重测"]),
+            ("步驟一：初篩。步驟二：重測。", vec!["初篩", "重測"]),
+            (
+                "首先，輸入，然後處理，最後輸出。",
+                vec!["輸入", "處理", "輸出"],
+            ),
+            (
+                "まず、採取。次に、分析。最後に、確認。",
+                vec!["採取", "分析", "確認"],
+            ),
+            ("手順1：標本。手順2：分析。", vec!["標本", "分析"]),
+            (
+                "Étape 1 : Trier. Étape 2 : Mesurer.",
+                vec!["Trier", "Mesurer"],
+            ),
+            (
+                "D’abord, trier. Ensuite, compter. Enfin, tester.",
+                vec!["trier", "compter", "tester"],
+            ),
+            (
+                "Schritt 1: Prüfen. Schritt 2: Auswerten.",
+                vec!["Prüfen", "Auswerten"],
+            ),
+            ("Zuerst messen, dann prüfen.", vec!["messen", "prüfen"]),
+            (
+                "Paso 1: Tomar datos. Paso 2: Analizar.",
+                vec!["Tomar datos", "Analizar"],
+            ),
+            (
+                "Primero medir, después analizar.",
+                vec!["medir", "analizar"],
+            ),
             (
                 "First, select data from 2024. Then train, and finally test.",
                 vec!["select data from 2024", "train", "test"],
@@ -701,6 +802,7 @@ mod tests {
             ("模型由 A、B 和 C 依次组成。", 2),
             ("网络依次由 A、B 和 C 组成。", 2),
             ("模型由 A、B 和 C 组成。", 0),
+            ("網路依次由 A、B 與 C 組成。", 2),
         ] {
             let value = outline(text, "model").unwrap();
             let page = content(&value, "model");

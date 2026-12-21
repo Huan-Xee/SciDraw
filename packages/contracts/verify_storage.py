@@ -141,7 +141,7 @@ if __name__ == "__main__":
         (["nodes", 0, "type"], "core.unknown"), (["nodes", 0, "overrides", "ink"], "url(x)"),
     ])
     invalid(plugin, manifest, [
-        (["minAppVersion"], "1.4.1"), (["minAppVersion"], "1.5.0"),
+        (["minAppVersion"], "1.5.1"), (["minAppVersion"], "1.6.0"),
         (["minAppVersion"], "1.04.0"), (["minAppVersion"], "2.0.0"),
         (["id"], "core.injected"), (["version"], "1.1"), (["apiVersion"], 2),
         (["permissions"], ["network"]), (["contributes", 0, "src"], "../file.svg"),
@@ -171,7 +171,7 @@ if __name__ == "__main__":
     check(snapshot, snap)
     desktop_version = load(ROOT / "apps/desktop/src-tauri/tauri.conf.json")["version"]
     for minimum in ("0.8.0", "0.8.1", "0.9.0", "1.0.0", "1.0.1", "1.1.0",
-                    "1.2.0", "1.3.999999999", desktop_version):
+                    "1.2.0", "1.3.999999999", "1.4.0", "1.4.999999999", desktop_version):
         check(plugin, {**manifest, "minAppVersion": minimum})
     fragment = {
         "format": "scidraw.fragment", "category": "我的模板", "boardMm": [75, 6],
@@ -204,6 +204,19 @@ if __name__ == "__main__":
         return {**fragment, "boardMm": [156, 110], "nodes": [{**node, "boardId": "b1"}],
                 "order": [node["id"]], "snapshots": {}}
     check(template, as_fragment(chart))
+    # Caption language belongs to the built-in sampling strip. A plug-in
+    # defining its own strip still uses the original two-field parameter set.
+    native = deepcopy(doc)
+    band = native["nodes"][0]
+    band["type"] = "core.strip"
+    del band["snapshotRef"]
+    for code in ("zh-CN", "zh-Hant", "en", "fr", "ja", "de", "es"):
+        band["params"]["labelLocale"] = code
+        check(document, native)
+        check(template, as_fragment(band))
+    invalid(document, native, [(["nodes", 0, "params", "labelLocale"], "xx")])
+    invalid(template, as_fragment(band), [(["nodes", 0, "params", "labelLocale"], None)])
+    invalid(document, doc, [(["nodes", 0, "params", "labelLocale"], "en")])
     if template.is_valid(as_fragment(photo)):
         raise AssertionError("Embedded photos do not belong in plug-in templates")
     results["rejected"] += 1

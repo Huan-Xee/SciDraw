@@ -1,3 +1,5 @@
+import { languages, locale, tr } from './i18n.ts';
+import { gridSteps } from './preferences';
 import { useWorkbench, type View } from './store';
 
 function Glyph({ name, size = 17 }: { name: string; size?: number }) {
@@ -44,7 +46,7 @@ function Tool({ action, title, icon = action, active, disabled }: ToolProps) {
 
 function Brand() {
   return (
-    <button className="brand" title="文件菜单" data-action="file">
+    <button className="brand" title={tr('文件菜单')} data-action="file">
       <svg viewBox="0 0 32 32" aria-hidden="true">
         <path fill="#244DB4" d="M1 20L16 12L31 20L16 29Z" />
         <path fill="#659BFF" stroke="white" d="M1 15L16 7L31 15L16 24Z" />
@@ -57,17 +59,19 @@ function Brand() {
 }
 
 function SnapSwitch({ grid = false, enabled }: { grid?: boolean; enabled: boolean }) {
-  const title = grid ? '网格对齐' : '智能对齐';
+  const title = grid ? tr('网格对齐') : tr('智能对齐');
   const shortcut = grid ? "⌥⌘'" : '⌘;';
   return (
     <button
       className="snap-toggle"
       role="switch"
       aria-checked={enabled}
+      aria-label={title}
       data-action={grid ? 'gridSnap' : 'snap'}
-      title={title + '  ' + shortcut + '  ·  按住 Option 暂停吸附'}
+      title={title + '  ' + shortcut + tr('  ·  按住 Option 暂停吸附')}
     >
-      {title}
+      <Glyph name={grid ? 'grid' : 'smartGuide'} size={16} />
+      <span>{title}</span>
       <i aria-hidden="true" />
     </button>
   );
@@ -83,28 +87,36 @@ function Toolbar({ view }: { view: View }) {
           <span className="ellipsis">{view.title}</span>
           <Glyph name="down" size={13} />
         </button>
-        <Tool action="save" title="保存工程  ⌘S" />
+        <Tool action="save" title={tr('保存工程  ⌘S')} />
         <i className="divider" />
-        <Tool action="undo" title={view.undo ? '撤销  ⌘Z' : '暂无可撤销的修改'} disabled={!view.undo} />
-        <Tool action="redo" title={view.redo ? '重做  ⇧⌘Z' : '暂无可重做的修改'} disabled={!view.redo} />
+        <Tool
+          action="undo"
+          title={view.undo ? tr('撤销  ⌘Z') : tr('暂无可撤销的修改')}
+          disabled={!view.undo}
+        />
+        <Tool
+          action="redo"
+          title={view.redo ? tr('重做  ⇧⌘Z') : tr('暂无可重做的修改')}
+          disabled={!view.redo}
+        />
       </div>
       <div className="tools">
-        <Tool action="pointer" title="选择  V" active={view.tool === 'pointer'} />
-        <Tool action="hand" title="平移画布  H" active={view.tool === 'hand'} />
+        <Tool action="pointer" title={tr('选择  V')} active={view.tool === 'pointer'} />
+        <Tool action="hand" title={tr('平移画布  H')} active={view.tool === 'hand'} />
         <i className="divider" />
-        <Tool action="shape" title="插入矩形  R" />
-        <Tool action="text" title="插入文字  T" />
-        <Tool action="math" title="插入公式  F" />
-        <Tool action="connect" title="连接两个端口  L" active={view.tool === 'connect'} />
-        <Tool action="arrange" title="编组与智能排版" />
+        <Tool action="shape" title={tr('插入矩形  R')} />
+        <Tool action="text" title={tr('插入文字  T')} />
+        <Tool action="math" title={tr('插入公式  F')} />
+        <Tool action="connect" title={tr('连接两个端口  L')} active={view.tool === 'connect'} />
+        <Tool action="arrange" title={tr('编组与智能排版')} />
         <i className="divider" />
         <SnapSwitch enabled={view.smart} />
         <SnapSwitch grid enabled={view.grid} />
         <button
           data-action="gridSettings"
           className="icon"
-          title="标尺与网格设置"
-          aria-label="标尺与网格设置"
+          title={tr('标尺与网格设置')}
+          aria-label={tr('标尺与网格设置')}
           aria-controls="grid-popover"
           aria-expanded={false}
         >
@@ -113,20 +125,25 @@ function Toolbar({ view }: { view: View }) {
         </button>
       </div>
       <div className="header">
-        <button className="padded" data-action="workshop" title="科研工具" aria-label="科研工具">
+        <button className="padded" data-action="workshop" title={tr('科研工具')} aria-label={tr('科研工具')}>
           <Glyph name="workshop" />
-          <span>科研</span>
+          <span>{tr('科研')}</span>
         </button>
-        <Tool action="agent" title="外部 Agent" active={view.agent} />
-        <Tool action="plugins" title="插件管理" icon="plugin" />
+        <Tool action="agent" title={tr('外部 Agent')} active={view.agent} />
+        <Tool action="plugins" title={tr('插件管理')} icon="plugin" />
         <i className="divider" />
-        <button data-action="check" className="padded" title="检查">
+        <button data-action="check" className="padded" title={tr('检查')} aria-label={tr('检查')}>
           <Glyph name="check" />
-          <span>检查</span>
+          <span>{tr('检查')}</span>
         </button>
-        <button data-action="export" className="primary" title="导出图稿  ⇧⌘E">
+        <button
+          data-action="export"
+          className="primary"
+          title={tr('导出图稿  ⇧⌘E')}
+          aria-label={tr('导出图稿')}
+        >
           <Glyph name="export" />
-          <span>导出</span>
+          <span>{tr('导出')}</span>
         </button>
       </div>
     </>
@@ -135,22 +152,23 @@ function Toolbar({ view }: { view: View }) {
 
 function AgentStatus({ view }: { view: View }) {
   const waiting = view.pending + view.proposals;
-  const label = waiting
-    ? '待确认 ' + waiting + ' 项'
-    : view.valid
-      ? '已授权 ' + view.valid + ' · 仅限选区'
-      : view.agent
-        ? '等待配对'
-        : '未连接';
+  let label = view.agent ? tr('等待配对') : tr('未连接');
+  if (view.canWriteFiles) label = tr('已授权 {0} · 可写文件', view.valid);
+  else if (view.canCreateProjects) label = tr('已授权 {0} · 可新建工程', view.valid);
+  else if (view.valid) label = tr('已授权 {0} · 仅限选区', view.valid);
+  if (waiting) {
+    const prompt = tr('待确认 {0} 项', waiting);
+    label = view.canWriteFiles || view.canCreateProjects ? prompt + ' · ' + label : prompt;
+  }
   return (
     <>
-      <button data-action="agent">
+      <button data-action="agent" title={`Agent ${label}`}>
         <i className={'statusDot ' + (waiting ? 'pending' : view.valid ? 'active' : '')} />
-        Agent {label}
+        Agent <span className="ellipsis">{label}</span>
       </button>
       {view.agent && (
-        <button data-action="off" className="danger" title="断开全部连接">
-          断开
+        <button data-action="off" className="danger" title={tr('断开全部连接')}>
+          {tr('断开')}
         </button>
       )}
     </>
@@ -160,19 +178,44 @@ function AgentStatus({ view }: { view: View }) {
 function Scale() {
   const zoom = useWorkbench((s) => s.zoom);
   return (
-    <button data-action="actual" id="scale" title="还原实际尺寸">
+    <button data-action="actual" id="scale" title={tr('还原实际尺寸')}>
       {zoom}%
     </button>
+  );
+}
+
+function LanguagePicker() {
+  const label = tr('界面语言');
+  return (
+    <label className="language-picker" title={label + ' · ' + languages[locale()]}>
+      <Glyph name="globe" size={16} />
+      <span aria-hidden="true">
+        {locale() === 'zh-CN' ? '简' : locale() === 'zh-Hant' ? '繁' : locale().toUpperCase()}
+      </span>
+      <Glyph name="down" size={12} />
+      <select
+        id="ui-language"
+        aria-label={label}
+        value={locale()}
+        onChange={(event) => window.scidrawCanvas.command('language.' + event.currentTarget.value)}
+      >
+        {Object.entries(languages).map(([id, name]) => (
+          <option key={id} lang={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
 function Status({ view }: { view: View }) {
   return (
     <>
-      <Tool action="left" title="显示或隐藏组件栏" />
-      <button className="pages-open" data-action="pages" title="管理画板">
+      <Tool action="left" title={tr('显示或隐藏组件栏')} />
+      <button className="pages-open" data-action="pages" title={tr('管理画板')}>
         <Glyph name="pages" size={15} />
-        画板{' '}
+        <span>{tr('画板')}</span>{' '}
         {Math.max(
           0,
           view.pages.findIndex((p) => p.id === view.activePage),
@@ -180,26 +223,31 @@ function Status({ view }: { view: View }) {
         / {view.pages.length || 1}
         <Glyph name="down" size={12} />
       </button>
-      <Tool action="pageAdd" title="新建画板" icon="plus" />
+      <Tool action="pageAdd" title={tr('新建画板')} icon="plus" />
       <i className="divider" />
-      <span>选中 {view.selection} 项</span>
-      <span className="wide"> · 修订 {view.revision}</span>
+      <span>{tr('选中 {0} 项', view.selection)}</span>
+      <span className="wide">
+        {' '}
+        {tr('· 修订')} {view.revision}
+      </span>
       <i className="divider" />
       <button data-action="save" title={view.filename}>
-        {view.dirty ? '● 未保存' : view.filename ? '已保存' : '未存盘'}
+        {view.dirty ? tr('● 未保存') : view.filename ? tr('已保存') : tr('未存盘')}
       </button>
       <div className="grow" />
       <AgentStatus view={view} />
       <i className="divider" />
-      <Tool action="minus" title="缩小" />
+      <Tool action="minus" title={tr('缩小')} />
       <Scale />
-      <Tool action="plus" title="放大" />
-      <button data-action="fit" title="适合窗口  ⌘0">
+      <Tool action="plus" title={tr('放大')} />
+      <button data-action="fit" title={tr('适合窗口  ⌘0')} aria-label={tr('适合窗口')}>
         <Glyph name="fit" />
-        适合窗口
+        <span>{tr('适合窗口')}</span>
       </button>
-      <Tool action="right" title="显示或隐藏属性栏" />
-      <Tool action="help" title="入门与快捷键" />
+      <Tool action="right" title={tr('显示或隐藏属性栏')} />
+      <LanguagePicker />
+      <Tool action="settings" title={tr('设置') + '  ⌘,'} />
+      <Tool action="help" title={tr('入门与快捷键')} />
     </>
   );
 }
@@ -227,19 +275,20 @@ function FileItem({
 function FileMenu() {
   return (
     <div id="menu" hidden>
-      <FileItem action="new" label="新建图稿" shortcut="⌘N" />
-      <FileItem action="open" label="打开工程" shortcut="⌘O" />
-      <FileItem action="save" label="保存工程" shortcut="⌘S" />
-      <FileItem action="saveAs" label="另存为" shortcut="⇧⌘S" icon="save" />
-      <FileItem action="fork" label="保存独立副本" icon="save" />
+      <FileItem action="new" label={tr('新建图稿')} shortcut="⌘N" />
+      <FileItem action="open" label={tr('打开工程')} shortcut="⌘O" />
+      <FileItem action="save" label={tr('保存工程')} shortcut="⌘S" />
+      <FileItem action="saveAs" label={tr('另存为')} shortcut="⇧⌘S" icon="save" />
+      <FileItem action="fork" label={tr('保存独立副本')} icon="save" />
       <hr />
-      <FileItem action="rename" label="修改名称" icon="edit" />
-      <FileItem action="pages" label="管理画板" />
-      <FileItem action="workshop" label="科研工具" />
-      <FileItem action="importFigure" label="导入 SVG / draw.io" icon="open" />
-      <FileItem action="export" label="导出图稿" shortcut="⇧⌘E" />
+      <FileItem action="rename" label={tr('修改名称')} icon="edit" />
+      <FileItem action="pages" label={tr('管理画板')} />
+      <FileItem action="workshop" label={tr('科研工具')} />
+      <FileItem action="importFigure" label={tr('导入 SVG / draw.io')} icon="open" />
+      <FileItem action="export" label={tr('导出图稿')} shortcut="⇧⌘E" />
       <hr />
-      <FileItem action="help" label="快捷键和入门" />
+      <FileItem action="settings" label={tr('设置…')} shortcut="⌘," />
+      <FileItem action="help" label={tr('快捷键和入门')} />
     </div>
   );
 }
@@ -248,27 +297,29 @@ function GridPreferences() {
   // GridView.controls restores these inputs from the native preference event.
   return (
     <div id="grid-popover" role="group" aria-labelledby="grid-title" hidden>
-      <strong id="grid-title">标尺、参考线与网格</strong>
+      <strong id="grid-title">{tr('标尺、参考线与网格')}</strong>
       <label>
         <input id="rulers-visible" type="checkbox" />
-        显示标尺<kbd>⌘R</kbd>
+        {tr('显示标尺')}
+        <kbd>⌘R</kbd>
       </label>
       <label>
         <input id="guides-visible" type="checkbox" defaultChecked />
-        显示参考线
+        {tr('显示参考线')}
       </label>
       <div className="guide-actions">
-        <button data-action="guideAdd">添加参考线</button>
-        <button data-action="guideClear">清空参考线</button>
+        <button data-action="guideAdd">{tr('添加参考线')}</button>
+        <button data-action="guideClear">{tr('清空参考线')}</button>
       </div>
       <label>
         <input id="grid-visible" type="checkbox" />
-        显示网格<kbd>⌘'</kbd>
+        {tr('显示网格')}
+        <kbd>⌘'</kbd>
       </label>
       <label>
-        网格间距
+        {tr('网格间距')}
         <select id="grid-step">
-          {[0.5, 1, 2, 2.5, 5, 10, 20].map((step) => (
+          {gridSteps.map((step) => (
             <option key={step} value={step}>
               {step} mm
             </option>
@@ -276,11 +327,11 @@ function GridPreferences() {
         </select>
       </label>
       <p>
-        从标尺拖出参考线，双击改位置，拖出画板删除。
+        {tr('从标尺拖出参考线，双击改位置，拖出画板删除。')}
         <br />
-        智能对齐可吸附参考线，网格对齐以选区左上角为准。
+        {tr('智能对齐可吸附参考线，网格对齐以选区左上角为准。')}
         <br />
-        按住 Option 可临时自由拖动。
+        {tr('按住 Option 可临时自由拖动。')}
       </p>
     </div>
   );
@@ -288,12 +339,12 @@ function GridPreferences() {
 
 function Desk() {
   return (
-    <div id="desk" tabIndex={0} aria-label="科研绘图画布">
+    <div id="desk" tabIndex={0} aria-label={tr('科研绘图画布')}>
       <div id="board">
         <div id="caption" />
         <div id="paper-grid" aria-hidden="true" hidden />
         <div id="reference-lines" />
-        <svg xmlns="http://www.w3.org/2000/svg" id="canvas" aria-label="画板 01" />
+        <svg xmlns="http://www.w3.org/2000/svg" id="canvas" aria-label={tr('画板 01')} />
       </div>
       {['x', 'y'].map((axis) => (
         <div
@@ -301,7 +352,7 @@ function Desk() {
           id={'ruler-' + axis}
           className="ruler"
           aria-hidden="true"
-          title={axis === 'x' ? '向下拖出水平参考线' : '向右拖出垂直参考线'}
+          title={axis === 'x' ? tr('向下拖出水平参考线') : tr('向右拖出垂直参考线')}
           hidden
         >
           <svg />
@@ -309,7 +360,7 @@ function Desk() {
           <b hidden />
         </div>
       ))}
-      <button id="ruler-corner" data-action="gridCorner" title="标尺与网格设置" hidden>
+      <button id="ruler-corner" data-action="gridCorner" title={tr('标尺与网格设置')} hidden>
         mm
       </button>
       <div id="hint" hidden />
@@ -320,7 +371,7 @@ function Desk() {
 function PageTabs({ view }: { view: View }) {
   if (view.pages.length <= 1) return null;
   return (
-    <div className="page-tabs" role="group" aria-label="画板切换">
+    <div className="page-tabs" role="group" aria-label={tr('画板切换')}>
       <div className="page-list">
         {view.pages.map((page) => (
           <button
@@ -334,8 +385,8 @@ function PageTabs({ view }: { view: View }) {
           </button>
         ))}
       </div>
-      <Tool action="pageAdd" title="新建画板" icon="plus" />
-      <Tool action="pages" title="管理画板" icon="more" />
+      <Tool action="pageAdd" title={tr('新建画板')} icon="plus" />
+      <Tool action="pages" title={tr('管理画板')} icon="more" />
     </div>
   );
 }
@@ -346,14 +397,14 @@ function Startup() {
     <div className="startup" role={failure ? 'alert' : 'status'}>
       {failure ? (
         <>
-          <h2>无法启动绘图工作台</h2>
+          <h2>{tr('无法启动绘图工作台')}</h2>
           <p>{failure}</p>
           <button className="primary" onClick={() => location.reload()}>
-            重新加载
+            {tr('重新加载')}
           </button>
         </>
       ) : (
-        <strong>正在打开 SciDraw…</strong>
+        <strong>{tr('正在打开 SciDraw…')}</strong>
       )}
     </div>
   );
@@ -368,14 +419,14 @@ export function Workbench() {
       <header id="bar">{view && <Toolbar view={view} />}</header>
       <main>
         <aside id="left">
-          <nav aria-label="组件与图层">
+          <nav aria-label={tr('组件与图层')}>
             <button data-action="library" className={view?.slot === 'library' ? 'tab' : ''}>
-              组件库
+              {tr('组件库')}
             </button>
             <button data-action="layers" className={view?.slot === 'layers' ? 'tab' : ''}>
-              图层
+              {tr('图层')}
             </button>
-            <Tool action="left" title="收起组件栏" />
+            <Tool action="left" title={tr('收起组件栏')} />
           </nav>
           <section />
           <div className="resize" />
@@ -385,14 +436,15 @@ export function Workbench() {
           {view && <PageTabs view={view} />}
         </div>
         <aside id="right">
-          <nav aria-label="属性与变更">
+          <nav aria-label={tr('属性与变更')}>
             <button data-action="props" className={view?.panel === 'props' ? 'tab' : ''}>
-              属性
+              {tr('属性')}
             </button>
             <button data-action="history" className={view?.panel === 'history' ? 'tab' : ''}>
-              变更{view?.proposals ? ' · ' + view.proposals : ''}
+              {tr('变更')}
+              {view?.proposals ? ' · ' + view.proposals : ''}
             </button>
-            <Tool action="right" title="收起属性栏" />
+            <Tool action="right" title={tr('收起属性栏')} />
           </nav>
           <section />
           <div className="resize" />

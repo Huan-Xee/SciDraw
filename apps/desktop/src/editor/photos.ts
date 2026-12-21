@@ -1,3 +1,4 @@
+import { tr, th } from '../i18n.ts';
 import { $, $$, dlg, esc, fmt, icon } from './elements';
 import { mediaForm, sourcePanel, type Area } from './media';
 import { field, number, panel, val, type PhotoInfo, type PhotoRequest } from './panel';
@@ -13,12 +14,6 @@ interface Settings {
   inset?: { crop: Area; zoom: number; corner: string } | null;
   marks: Mark[];
 }
-const corners = [
-  ['tl', '左上'],
-  ['tr', '右上'],
-  ['bl', '左下'],
-  ['br', '右下'],
-];
 const input = (key: string) => $<HTMLInputElement>('#photo-' + key);
 const read = (key: string) => val('photo-' + key);
 const check = (key: string) => input(key).checked;
@@ -29,8 +24,14 @@ const toggle = (key: string, label: string, enabled = false) =>
 const name = (pair: [number, number]) => pair.join(' × ');
 
 export function photos(target?: Shape) {
+  const corners = [
+    ['tl', tr('左上')],
+    ['tr', tr('右上')],
+    ['bl', tr('左下')],
+    ['br', tr('右下')],
+  ];
   if (target?.locks.params) {
-    tip('请先解锁照片参数。', true);
+    tip(tr('请先解锁照片参数。'), true);
     return;
   }
   const old = target?.params as Settings | undefined,
@@ -38,7 +39,7 @@ export function photos(target?: Shape) {
     inset = old?.inset;
   const p = panel(
     'photo',
-    target ? '编辑照片与标注' : '实验照片与显微图',
+    target ? tr('编辑照片与标注') : tr('实验照片与显微图'),
     `<div class="media-columns photo-grid">
       <div class="media-stack">
         ${mediaForm(true)}
@@ -48,55 +49,55 @@ export function photos(target?: Shape) {
             ? ''
             : select(
                 'limit',
-                '嵌入图像 · 长边上限',
+                tr('嵌入图像 · 长边上限'),
                 [4096, 3072, 2048, 1536, 1024, 768].map((v) => [String(v), v + ' px']),
                 '4096',
               )
         }
         ${select(
           'tone',
-          '标注样式',
+          tr('标注样式'),
           [
-            ['light', '白字深底'],
-            ['dark', '黑字浅底'],
+            ['light', tr('白字深底')],
+            ['dark', tr('黑字浅底')],
           ],
           old?.tone ?? 'light',
         )}
         </div>
-        <p id="photo-size">工程保存单帧 sRGB PNG 副本，每张上限 6 MiB。保留原文件用于定量分析。</p>
-        <div id="photo-resize" hidden>${toggle('accept', '同意按上述尺寸缩小工程副本')}</div>
-        <div class="photo-annotations"><div class="spread"><b>箭头标注</b><button id="photo-mark" class="secondary" disabled>${icon('plus', 14)}添加标注</button></div>
-        <p id="photo-pick">添加后可点击原图定位箭头，也可填写百分比。</p>
+        <p id="photo-size">${th('工程保存单帧 sRGB PNG 副本，每张上限 6 MiB。保留原文件用于定量分析。')}</p>
+        <div id="photo-resize" hidden>${toggle('accept', tr('同意按上述尺寸缩小工程副本'))}</div>
+        <div class="photo-annotations"><div class="spread"><b>${th('箭头标注')}</b><button id="photo-mark" class="secondary" disabled>${th('{0}添加标注', icon('plus', 14))}</button></div>
+        <p id="photo-pick">${th('添加后可点击原图定位箭头，也可填写百分比。')}</p>
         <div id="photo-marks"></div></div>
       </div>
       <div class="media-stack photo-options">
-        <div id="photo-result"><div class="media-placeholder">选择照片后预览比例尺和局部放大</div></div>
+        <div id="photo-result"><div class="media-placeholder">${th('选择照片后预览比例尺和局部放大')}</div></div>
         <p id="photo-info"></p>
-        <div class="photo-setting">${toggle('scale', '显示比例尺', !!scale)}
+        <div class="photo-setting">${toggle('scale', tr('显示比例尺'), !!scale)}
           <div id="photo-calibration" hidden>
             <div class="photo-controls">
-              <label>原图每像素长度<input id="photo-per" type="number" step="any" min="0" value="${scale?.perPixel ?? ''}" placeholder="须按实验标定"></label>
+              <label>${th('原图每像素长度')}<input id="photo-per" type="number" step="any" min="0" value="${scale?.perPixel ?? ''}" placeholder="${th('须按实验标定')}"></label>
               ${select(
                 'unit',
-                '长度单位',
+                tr('长度单位'),
                 ['nm', 'µm', 'mm', 'cm', 'm'].map((v) => [v, v]),
                 scale?.unit ?? 'µm',
               )}
-              <label>比例尺长度<input id="photo-length" type="number" step="any" min="0" value="${scale?.length ?? ''}" placeholder="实际长度"></label>
-              ${select('position', '比例尺位置', corners, scale?.corner ?? 'bl')}
+              <label>${th('比例尺长度')}<input id="photo-length" type="number" step="any" min="0" value="${scale?.length ?? ''}" placeholder="${th('实际长度')}"></label>
+              ${select('position', tr('比例尺位置'), corners, scale?.corner ?? 'bl')}
             </div>
-            <p id="photo-calculation">请使用仪器提供的标定。原图为正方形像素，长度单位须一致。</p>
+            <p id="photo-calculation">${th('请使用仪器提供的标定。原图为正方形像素，长度单位须一致。')}</p>
           </div>
         </div>
-        <div class="photo-setting">${toggle('enlarge', '局部放大', !!inset)}
+        <div class="photo-setting">${toggle('enlarge', tr('局部放大'), !!inset)}
           <div id="photo-inset" hidden><div class="photo-controls">
-            ${field('photo-zoom', '放大倍数', inset?.zoom ?? 2, 1.1, 20)}
-            ${select('corner', '放大图位置', [['auto', '自动避让'], ...corners], inset?.corner ?? 'auto')}
-          </div><p>在原图上拖动框选，或展开“精确选区”填写百分比。</p></div>
+            ${field('photo-zoom', tr('放大倍数'), inset?.zoom ?? 2, 1.1, 20)}
+            ${select('corner', tr('放大图位置'), [['auto', tr('自动避让')], ...corners], inset?.corner ?? 'auto')}
+          </div><p>${th('在原图上拖动框选，或展开“精确选区”填写百分比。')}</p></div>
         </div>
-        ${target ? '' : toggle('current', '插入当前画板')}
+        ${target ? '' : toggle('current', tr('插入当前画板'))}
       </div></div>`,
-    target ? '应用修改' : '添加为新画板',
+    target ? tr('应用修改') : tr('添加为新画板'),
   );
   const result = $('#photo-result'),
     info = $('#photo-info'),
@@ -117,7 +118,8 @@ export function photos(target?: Shape) {
       return;
     }
     input('enlarge').checked = selected;
-    if (target && media.source()) $('#media-hint').textContent = '工程副本 ' + $('#media-hint').textContent;
+    if (target && media.source())
+      $('#media-hint').textContent = tr('工程副本 ') + $('#media-hint').textContent;
     const key = pageKey();
     if (key !== preparedPage && !target) {
       if (preparedPage) {
@@ -151,8 +153,8 @@ export function photos(target?: Shape) {
     );
     const active = i !== undefined;
     $('#photo-pick').textContent = active
-      ? `请在原图点击第 ${i + 1} 处箭头的目标。`
-      : '点击“定位”在原图选点，或填写距左边和上边的百分比。';
+      ? tr('请在原图点击第 {0} 处箭头的目标。', i + 1)
+      : tr('点击“定位”在原图选点，或填写距左边和上边的百分比。');
     $('#photo-pick').classList.toggle('active', active);
     for (const b of $$<HTMLButtonElement>('#photo-marks [data-pin]')) {
       b.setAttribute('aria-pressed', String(Number(b.dataset.pin) === i));
@@ -162,22 +164,22 @@ export function photos(target?: Shape) {
     markList.innerHTML = marks
       .map(
         (m, i) => `<div class="photo-mark-row" data-row="${i}">
-       <label>标注 ${i + 1}<input type="text" maxlength="32" id="mark-text-${i}" value="${esc(m.text)}"></label>
-       ${field('mark-x-' + i, '左 · %', Number((m.x * 100).toFixed(4)), 0, 100)}
-       ${field('mark-y-' + i, '上 · %', Number((m.y * 100).toFixed(4)), 0, 100)}
+       <label>${th('标注 {0}', i + 1)}<input type="text" maxlength="32" id="mark-text-${i}" value="${esc(m.text)}"></label>
+       ${field('mark-x-' + i, tr('左 · %'), Number((m.x * 100).toFixed(4)), 0, 100)}
+       ${field('mark-y-' + i, tr('上 · %'), Number((m.y * 100).toFixed(4)), 0, 100)}
        ${select(
          'side-' + i,
-         '标签位置',
+         tr('标签位置'),
          [
-           ['left', '左侧'],
-           ['right', '右侧'],
-           ['above', '上方'],
-           ['below', '下方'],
+           ['left', tr('左侧')],
+           ['right', tr('右侧')],
+           ['above', tr('上方')],
+           ['below', tr('下方')],
          ],
          m.side,
        )}
-       <button class="secondary" data-pin="${i}" title="在原图上点选标注位置">定位</button>
-       <button data-remove="${i}" aria-label="移除第 ${i + 1} 个标注">${icon('close', 14)}</button></div>`,
+       <button class="secondary" data-pin="${i}" title="${th('在原图上点选标注位置')}">${th('定位')}</button>
+       <button data-remove="${i}" aria-label="${th('移除第 {0} 个标注', i + 1)}">${icon('close', 14)}</button></div>`,
       )
       .join('');
     for (const b of $$<HTMLButtonElement>('#photo-marks [data-pin]'))
@@ -194,7 +196,7 @@ export function photos(target?: Shape) {
   add.onclick = () => {
     if (marks.length >= 12) return;
     const i = marks.length;
-    marks.push({ x: 0.5, y: 0.5, text: `标注 ${i + 1}`, side: 'right' });
+    marks.push({ x: 0.5, y: 0.5, text: tr('标注 {0}', i + 1), side: 'right' });
     drawMarks();
     pick(i);
     $<HTMLInputElement>('#mark-text-' + i).select();
@@ -212,14 +214,18 @@ export function photos(target?: Shape) {
   function showSettings() {
     $('#photo-calibration').hidden = !check('scale');
     $('#photo-inset').hidden = !check('enlarge');
-    if (!target) p.ok.textContent = check('current') ? '插入当前画板' : '添加为新画板';
+    if (!target) p.ok.textContent = check('current') ? tr('插入当前画板') : tr('添加为新画板');
     if (check('scale')) {
       const per = number('photo-per'),
         length = number('photo-length');
       $('#photo-calculation').textContent =
         per > 0 && length > 0 && prepared
-          ? `主图的比例尺对应原图 ${fmt(length / per)} px，约占宽度 ${fmt((100 * length) / per / prepared.original[0])}%。请核对仪器标定。`
-          : '填写标定数据，长度单位须一致。按原图水平方向的像素计算。';
+          ? tr(
+              '主图的比例尺对应原图 {0} px，约占宽度 {1}%。请核对仪器标定。',
+              fmt(length / per),
+              fmt((100 * length) / per / prepared.original[0]),
+            )
+          : tr('填写标定数据，长度单位须一致。按原图水平方向的像素计算。');
     }
   }
   function update() {
@@ -227,19 +233,24 @@ export function photos(target?: Shape) {
     showSettings();
     const page = media.source();
     if (!page || !prepared || !selectionValid) {
-      result.innerHTML = '<div class="media-placeholder">请选择有效的图片和区域</div>';
+      result.innerHTML = `<div class="media-placeholder">${th('请选择有效的图片和区域')}</div>`;
       return;
     }
     const scaled = prepared.pixels.some((n, i) => n !== prepared!.original[i]);
     $('#photo-resize').hidden = !!target || !scaled;
-    $('#photo-size').textContent =
-      `原图 ${name(prepared.original)} px · 嵌入 ${name(prepared.pixels)} px · PNG ${(prepared.bytes / 1048576).toFixed(2)} MiB${scaled ? ' · 按原图标定' : ''}`;
+    $('#photo-size').textContent = tr(
+      '原图 {0} px · 嵌入 {1} px · PNG {2} MiB{3}',
+      name(prepared.original),
+      name(prepared.pixels),
+      (prepared.bytes / 1048576).toFixed(2),
+      scaled ? tr(' · 按原图标定') : '',
+    );
     if (check('enlarge') && $('#media-mask')?.hidden) {
-      p.error('请先在原图上框选需要放大的区域。');
+      p.error(tr('请先在原图上框选需要放大的区域。'));
       return;
     }
     if (check('scale') && (!(number('photo-per') > 0) || !(number('photo-length') > 0))) {
-      p.error('显示比例尺前请填写原图每像素长度和比例尺长度。');
+      p.error(tr('显示比例尺前请填写原图每像素长度和比例尺长度。'));
       return;
     }
     const settings = {
@@ -272,9 +283,15 @@ export function photos(target?: Shape) {
         const html = candidate(r.board);
         result.innerHTML = html;
         for (const el of $$<SVGImageElement>('#photo-result image')) el.setAttribute('href', page.url);
-        info.textContent = `主图 ${Math.round(r.ppi)} ppi${r.zoomPpi ? ' · 放大图 ' + Math.round(r.zoomPpi) + ' ppi' : ''} · ${fmt(r.board.boards[0].widthMm)} × ${fmt(r.board.boards[0].heightMm)} mm`;
+        info.textContent = tr(
+          '主图 {0} ppi{1} · {2} × {3} mm',
+          Math.round(r.ppi),
+          r.zoomPpi ? tr(' · 放大图 ') + Math.round(r.zoomPpi) + ' ppi' : '',
+          fmt(r.board.boards[0].widthMm),
+          fmt(r.board.boards[0].heightMm),
+        );
         if (!target && scaled && !check('accept')) {
-          tip('请确认缩小后的嵌入尺寸。');
+          tip(tr('请确认缩小后的嵌入尺寸。'));
           return;
         }
         proposal = fields;
@@ -282,7 +299,7 @@ export function photos(target?: Shape) {
       } catch (e) {
         if (id === serial && p.alive()) {
           p.error(e);
-          result.innerHTML = '<div class="media-placeholder">请核对选区与标注参数</div>';
+          result.innerHTML = `<div class="media-placeholder">${th('请核对选区与标注参数')}</div>`;
         }
       }
     }, 100);
@@ -295,7 +312,7 @@ export function photos(target?: Shape) {
     input('accept').checked = false;
     $('#photo-resize').hidden = true;
     if (!media.source()) return;
-    $('#photo-size').textContent = '正在准备单帧 sRGB PNG 副本…';
+    $('#photo-size').textContent = tr('正在准备单帧 sRGB PNG 副本…');
     try {
       const data = await media.request<PhotoInfo>({ kind: 'preparePhoto', limit: Number(read('limit')) });
       if (!p.valid() || request !== token) return;
@@ -304,7 +321,7 @@ export function photos(target?: Shape) {
       update();
     } catch (e) {
       if (request === token && p.alive()) {
-        $('#photo-size').textContent = '可调整嵌入尺寸，原始文件保持不变。';
+        $('#photo-size').textContent = tr('可调整嵌入尺寸，原始文件保持不变。');
         p.error(e);
       }
     }

@@ -86,13 +86,6 @@ export interface EditorSnapshot extends Snapshot {
   photoDelta?: import('./graphics').PhotoDelta;
   events: { diff: Record<string, string[]>; label: string; revision: number; author: string }[];
   installed: { name: string; key: string; license: string }[];
-  access: {
-    client: string;
-    valid: boolean;
-    mode: 'read' | 'preview' | 'apply' | 'redraw';
-    ids: string[];
-    until: number;
-  }[];
   proposals: {
     client: string;
     requestId: string;

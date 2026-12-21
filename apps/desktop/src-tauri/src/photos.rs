@@ -1,6 +1,6 @@
 //! Prepare upright pixels off the main thread and keep their full contents
 //! on the host. UI edits and transactions carry only small annotation values.
-use crate::Res;
+use crate::{language::Language, Res};
 use scidraw_archive::{digest, photo};
 use scidraw_geometry as g;
 use scidraw_rendering::raster;
@@ -64,7 +64,13 @@ impl Photos {
         result["ticket"] = source.id.clone().into();
         Ok((source, result))
     }
-    pub fn draft(&self, doc: &Value, request: &Value, apply: bool) -> Res<Value> {
+    pub fn draft(
+        &self,
+        doc: &Value,
+        request: &Value,
+        apply: bool,
+        language: Language,
+    ) -> Res<Value> {
         let cache = self.0.lock().map_err(|_| "照片缓存不可用")?;
         let asset = cache
             .as_ref()
@@ -91,6 +97,8 @@ impl Photos {
             "photo",
         )
         .map_err(message)?;
+        let title = language.tr("实验照片");
+        node["name"] = title.into();
         let (w, h) = if asset.id.is_some() {
             let old = lookup(doc, &request["id"])?;
             node["overrides"] = old["overrides"].clone();
@@ -138,7 +146,7 @@ impl Photos {
         board["nodes"][0]["frameMm"]["y"] = 4.into();
         board["nodes"][0]["photoData"] = asset.data.clone().into();
         Ok(
-            json!({"action":"page","id":request["pageId"],"revision":revision,"kind":"import","sheets":[{"name":"实验照片","content":board}]}),
+            json!({"action":"page","id":request["pageId"],"revision":revision,"kind":"import","sheets":[{"name":title,"content":board}]}),
         )
     }
 }
@@ -215,9 +223,13 @@ mod tests {
            "settings":{"tone":"light","scale":{"perPixel":0.5,"length":100,"unit":"µm","corner":"bl"},
              "inset":{"crop":[0.,0.,0.18,0.2],"zoom":2.,"corner":"br"},
              "marks":[{"x":0.5,"y":0.4,"side":"right","text":"A"}]}});
-        let preview = src.photos.draft(work.active_document(), &r, false)?;
+        let preview = src
+            .photos
+            .draft(work.active_document(), &r, false, Language("zh-CN"))?;
         assert!(preview["board"]["nodes"][0].get("photoData").is_none());
-        let apply = src.photos.draft(work.active_document(), &r, true)?;
+        let apply = src
+            .photos
+            .draft(work.active_document(), &r, true, Language("zh-CN"))?;
         work.call(apply)?;
         let doc = work.doc();
         let node = &doc["nodes"][0];
@@ -301,7 +313,11 @@ mod tests {
         r["id"] = node["id"].clone();
         r["revision"] = work.revision().into();
         r["settings"]["scale"]["length"] = 80.into();
-        work.call(editor.photos.draft(work.active_document(), &r, true)?)?;
+        work.call(
+            editor
+                .photos
+                .draft(work.active_document(), &r, true, Language("zh-CN"))?,
+        )?;
         assert_eq!(work.doc()["nodes"][0]["params"]["scale"]["length"], 80);
         work.call(json!({"action":"undo"}))?;
         assert_eq!(work.doc()["nodes"][0], *node);
@@ -328,7 +344,9 @@ mod tests {
         r["id"] = Value::Null;
         r["revision"] = work.revision().into();
         r["current"] = true.into();
-        let command = src.photos.draft(work.active_document(), &r, true)?;
+        let command = src
+            .photos
+            .draft(work.active_document(), &r, true, Language("zh-CN"))?;
         work.call(command)?;
         assert_eq!(work.doc()["nodes"].as_array().unwrap().len(), 2);
         assert_eq!(work.doc()["nodes"][1]["photoData"], node["photoData"]);

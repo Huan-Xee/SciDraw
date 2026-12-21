@@ -22,7 +22,9 @@ use std::path::PathBuf;
 const INVALID: &str = "平台服务输入无效。";
 const EDITOR: &str = "local.scidraw.editor";
 const APP: &str = "SciDraw";
-const PREFERENCES: [(&str, &str); 4] = [
+const PREFERENCES: [(&str, &str); 6] = [
+    ("editor", "EditorDefaults"),
+    ("language", "InterfaceLanguage"),
     ("compact", "CompactWindow"),
     ("smart", "SmartAlignmentEnabled"),
     ("grid", "GridPreferences"),
@@ -164,6 +166,18 @@ fn file_panel(mtm: MainThreadMarker, request: &Value, open: bool) -> Res<Value> 
         };
         let _: () = msg_send![&*panel, setAllowedContentTypes: &*types];
     }
+    let lang = request["language"]
+        .as_str()
+        .and_then(crate::language::Language::parse)
+        .unwrap_or_else(crate::language::Language::system);
+    panel.setPrompt(Some(&NSString::from_str(lang.tr(if open {
+        "打开"
+    } else {
+        "保存"
+    }))));
+    if !open {
+        panel.setNameFieldLabel(Some(&NSString::from_str(lang.tr("另存为"))));
+    }
     if panel.runModal() == NSModalResponseOK {
         if let Some(path) = panel.URL().and_then(|url| url.path()) {
             return Ok(Value::String(path.to_string()));
@@ -220,6 +234,25 @@ pub fn invoke(op: &str, request: Value) -> Res<Value> {
                     alert.addButtonWithTitle(&NSString::from_str(label.as_str().ok_or(INVALID)?));
                 }
                 Ok(json!(alert.runModal() - NSAlertFirstButtonReturn))
+            }
+            "outputFolder" => {
+                let panel = NSOpenPanel::openPanel(mtm);
+                panel.setCanChooseDirectories(true);
+                panel.setCanChooseFiles(false);
+                panel.setAllowsMultipleSelection(false);
+                panel.setCanCreateDirectories(true);
+                panel.setPrompt(Some(&NSString::from_str(
+                    request["prompt"].as_str().ok_or(INVALID)?,
+                )));
+                panel.setMessage(Some(&NSString::from_str(
+                    request["message"].as_str().ok_or(INVALID)?,
+                )));
+                if panel.runModal() == NSModalResponseOK {
+                    if let Some(path) = panel.URL().and_then(|url| url.path()) {
+                        return Ok(json!(path.to_string()));
+                    }
+                }
+                Ok(Value::Null)
             }
             "choose" | "destination" => file_panel(mtm, &request, op == "choose"),
             "clipboard" => clipboard(
@@ -281,7 +314,7 @@ mod tests {
             let defaults = defaults_for(&suite).unwrap();
             let old = defaults_for(&previous).unwrap();
             let prefs = json!({
-                "smart":false,
+                "smart":false,"language":"fr",
                 "grid":{"rulers":true,"visible":false,"snap":true,"step":2.5},
                 "shapes":{"favorites":["岩层/砂岩","core.lib-box"],"recent":["core.shape"]}
             });
@@ -292,10 +325,32 @@ mod tests {
             defaults.removeObjectForKey(&NSString::from_str("SciDraw.GridPreferences"));
             let read = import_preferences(&defaults, &previous).unwrap();
             assert_eq!(read["smart"], true);
+            assert_eq!(read["language"], "fr");
             assert_eq!(read["grid"], prefs["grid"]);
             assert_eq!(read["shapes"], prefs["shapes"]);
             assert_eq!(preferences(&old, legacy::NAME, None).unwrap(), prefs);
+            preferences(&defaults, APP, Some(&json!({"language":"zh-Hant"}))).unwrap();
+            let mut expected = read;
+            let opts = crate::preferences::EditorDefaults::default().patched(
+                &json!({"theme":"dark","startup":"blank","pngPpi":300,"exportFormat":"png","widthMm":85.5,"textPort":8711,"visionModel":"vision-2"})
+            ).unwrap();
+            preferences(&defaults, APP, Some(&json!({"editor":opts}))).unwrap();
+            let reopened = defaults_for(&suite).unwrap();
+            let persisted = preferences(&reopened, APP, None).unwrap();
+            assert_eq!(
+                crate::preferences::EditorDefaults::load(&persisted["editor"]),
+                opts
+            );
+            expected["editor"] = persisted["editor"].clone();
+            expected["language"] = json!("zh-Hant");
+            assert_eq!(preferences(&defaults, APP, None).unwrap(), expected);
+            preferences(&defaults, APP, Some(&json!({"language":"system"}))).unwrap();
+            let automatic = import_preferences(&reopened, &previous).unwrap();
+            assert_eq!(automatic["language"], "system");
+            assert_eq!(automatic["editor"]["startup"], "blank");
             let keys = [
+                "SciDraw.InterfaceLanguage",
+                "SciDraw.EditorDefaults",
                 "SciDraw.SmartAlignmentEnabled",
                 "SciDraw.GridPreferences",
                 "SciDraw.ShapePreferences",

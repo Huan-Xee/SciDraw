@@ -1,3 +1,4 @@
+import { tr, th } from '../i18n.ts';
 import { $, dlg, esc, fmt } from './elements';
 import { cancel, current, edit, show, state, tip } from './session';
 import type { Op, Diagram } from './model';
@@ -170,7 +171,7 @@ export const field = (
 ) =>
   `<label>${name}<input required type="number" step="${step}" min="${min}" max="${max}" value="${n}" id="${id}"></label>`;
 export const image = (p: Preview) =>
-  `<figure class="sci-preview"><img alt="当前方案矢量预览" src="data:image/svg+xml;charset=utf-8,${esc(encodeURIComponent(p.svg))}"><figcaption>${fmt(p.width)} × ${fmt(p.height)} mm</figcaption></figure>`;
+  `<figure class="sci-preview"><img alt="${th('当前方案矢量预览')}" src="data:image/svg+xml;charset=utf-8,${esc(encodeURIComponent(p.svg))}"><figcaption>${fmt(p.width)} × ${fmt(p.height)} mm</figcaption></figure>`;
 export function panel(name: string, title: string, html: string, apply: string, extra = '') {
   const token = {
     revision: current().revision,
@@ -194,7 +195,7 @@ export function panel(name: string, title: string, html: string, apply: string, 
       token.documentId === current().documentId
     )
       return true;
-    tip('图稿已变化，请关闭面板后重新操作。', true);
+    tip(tr('图稿已变化，请关闭面板后重新操作。'), true);
     ok.disabled = true;
     return false;
   };
@@ -223,13 +224,13 @@ export function live<R extends PreviewRequest>(
     p.ok.disabled = true;
     pending = null;
     clearTimeout(timer);
-    $('#sci-result').innerHTML = '<p>正在生成预览…</p>';
+    $('#sci-result').innerHTML = `<p>${th('正在生成预览…')}</p>`;
     tip('');
     timer = window.setTimeout(
       async () => {
         if (!p.valid()) return;
         try {
-          if (p.root.querySelector(':invalid')) throw Error('请填写范围内的数值。');
+          if (p.root.querySelector(':invalid')) throw Error(tr('请填写范围内的数值。'));
           const req = read(),
             result = await p.request(req);
           if (!result || ticket !== seq) return;

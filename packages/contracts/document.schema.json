@@ -91,6 +91,14 @@
         "weight": {"enum": [400, 500, 600, 700]}
       }
     },
+    "coreStrip": {
+      "type": "object", "additionalProperties": false, "required": ["count", "highlight"],
+      "properties": {
+        "count": {"$ref": "#/$defs/strip/properties/count"},
+        "highlight": {"$ref": "#/$defs/strip/properties/highlight"},
+        "labelLocale": {"enum": ["zh-CN", "zh-Hant", "en", "fr", "ja", "de", "es"]}
+      }
+    },
     "strip": {
       "type": "object", "additionalProperties": false, "required": ["count", "highlight"],
       "properties": {
@@ -224,7 +232,7 @@
               "fill":{"type":"boolean"},"stroke":{"type":"boolean"}
             }
           }}},
-          {"properties": {"type": {"const": "core.strip"}, "params": {"$ref": "#/$defs/strip"}}},
+          {"properties": {"type": {"const": "core.strip"}, "params": {"$ref": "#/$defs/coreStrip"}}},
           {"properties": {"type": {"pattern": "^core\\.lib-[a-z0-9_-]{1,64}$"}, "params": {
             "type": "object", "additionalProperties": false, "required": ["title"],
             "properties": {"title": {"type": "string", "maxLength": 160, "pattern": "^[^\\u0000-\\u001f]*$"}}

@@ -18,6 +18,8 @@ const sync = (delta) => call('ShapeLibrary.sync', delta);
 
 test('精简索引逐项保留图库检索字段，画板只保留本次需要的矢量路径', () => {
   assert.equal(sources.length, 12751);
+  const common = JSON.parse(fs.readFileSync(path.join(__dirname, '../packages/shapes/common.json'), 'utf8'));
+  assert.deepEqual(call('ShapeLibrary.commonLabels'), common.map((row) => row[1]));
   assert.equal(sync({ reset: true }), 0);
   for (let i = 0; i < sources.length;) {
     const page = call('ShapeLibrary.labels', i);

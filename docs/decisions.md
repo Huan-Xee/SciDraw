@@ -1,4 +1,22 @@
-# SciDraw 1.4.0 · 桌面应用架构
+# SciDraw 1.5.0 · 桌面应用架构
+
+### 构建 20 的本机设置
+
+- [设置页](../apps/desktop/src/editor/settings.tsx)在现有对话框内打开。齿轮、文件菜单、系统菜单和 ⌘, 使用同一入口。切换语言保留当前分页，关闭时释放 React 组件。
+- [Rust 设置模型](../apps/desktop/src-tauri/src/preferences.rs)按字段校验启动选项、主题、画板尺寸、导出及本机模型参数。一次更新中的字段全部有效才接受。读取已有偏好时只对损坏的字段使用默认值。智能对齐、网格、紧凑窗口和语言沿用原有 macOS 偏好键。
+- [工作区初始化](../apps/desktop/src-tauri/src/workspace.rs)可以直接创建空白图稿。启动时独立处理恢复记录与待打开文件。变更本机设置不会增加图稿修订，也不会写入工程、MCP 权限或撤销栈。
+- [实窗验收](../Tests/tauri-settings.js)使用隔离窗口、合成图稿和私有剪贴板，覆盖界面设置与原生菜单、工作台、导出、论文绘图及识图面板之间的同步。
+
+### 构建 19 的工具和权限
+
+- [CLI 和 MCP](../apps/cli/src/main.rs)共用[参数规则](../crates/bridge/src/contract.rs)。13 个工具均使用同一套消息字段。命令行从编辑器词典生成离线语言资源，翻译工具说明、内置组件名称和错误信息。原始文件名、标识和用户数据始终按输入传递。
+- [文档服务](../crates/document/src/agent.rs)负责核对授权、修订、选区与请求编号。打开新草稿前先完成校验和恢复记录写入。渲染预览前仅保留授权图元。MCP 的 PNG 图像放入独立内容块。
+- [桌面授权](../apps/desktop/src-tauri/src/agent.rs)为每次配对记录独立权限。真实文件夹只在桌面持有，工具拿到临时句柄。[输出模块](../crates/storage/src/output.rs)基于已打开的目录创建临时文件，新文件使用排他重命名，更新绑定文件前核对原件。
+
+### 构建 18 的语言和安装界面
+
+- [界面语言](../apps/desktop/src/i18n.ts)与[原生菜单](../apps/desktop/src-tauri/src/language.rs)使用一致的语言代码。已有图稿内容保持原样。采样带的标注语言通过工程参数单独保存。
+- [打包脚本](../Scripts/package-macos.sh)把示例和说明放入独立 ZIP。[镜像核验](../Scripts/dmg/verify.py)读取 Finder 布局和七种本地化资源。
 
 ### 构建 17 的图表与照片
 
@@ -89,7 +107,7 @@
 | [crates/document](../crates/document) | GUI、CLI、MCP 共用一个 Rust Engine。管理文档、选区、历史、版本、授权、预览、审阅和幂等回执。提交前先写恢复副本，失败时保留原版本。 |
 | `crates/document/geometry.js` | JavaScriptCore 只执行随包脚本。复用旧版的参数校验、候选图稿构造、布局、路由、几何与图形库。输入以 JSON 传递，返回一次计算结果。旧版 Web/document.js 仅用于回归对照。 |
 | [crates/storage](../crates/storage)、[archive](../crates/archive)、[packages](../crates/packages) | Rust 实现工程快照与锁文件、ZIP32、完整性验证、原子写入、插件清单与模板校验。安装目录中的有效包充当索引。 |
-| [crates/bridge](../crates/bridge)、[apps/cli](../apps/cli) | Rust 实现本地 Unix 域套接字、进程核验、CLI 和 MCP stdio。客户端沿用原版的 9 个 MCP 工具。授权由文档服务决定。 |
+| [crates/bridge](../crates/bridge)、[apps/cli](../apps/cli) | Rust 实现本地 Unix 域套接字、进程核验、CLI 和 MCP stdio。当前提供 13 个 MCP 工具，兼容原有 9 个工具的调用名称。授权由文档服务决定。 |
 | `apps/desktop/src-tauri/Native.swift` | 由 build.rs 静态链接，负责 macOS 面板、剪贴板、偏好、JavaScriptCore 桥接、受限 SVG 解析和 Core Text、Core Graphics 输出。新版无需启动旧版进程。 |
 
 当时的 `Scripts/build.sh` 构建前端，调用 Cargo 编译 Tauri、Rust CLI 和本机适配层，放入同一应用包后临时签名。当时还保留了独立的 SwiftPM 工程和实窗用例。两版沿用已安装的插件和偏好键，使用独立的应用标识和恢复副本。桥接通道同一时间由一个版本使用。

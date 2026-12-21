@@ -1,0 +1,162 @@
+//! Local editor defaults. They never enter a project, an export or a bridge grant.
+use crate::Res;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Appearance {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+impl Appearance {
+    pub fn native(self) -> Option<tauri::Theme> {
+        match self {
+            Self::System => None,
+            Self::Light => Some(tauri::Theme::Light),
+            Self::Dark => Some(tauri::Theme::Dark),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Startup {
+    Sample,
+    Blank,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Format {
+    Pdf,
+    Svg,
+    Png,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EditorDefaults {
+    pub theme: Appearance,
+    startup: Startup,
+    width_mm: f64,
+    height_mm: f64,
+    export_format: Format,
+    png_ppi: u16,
+    text_model: String,
+    text_port: u16,
+    vision_model: String,
+    vision_port: u16,
+}
+
+impl Default for EditorDefaults {
+    fn default() -> Self {
+        Self {
+            theme: Appearance::System,
+            startup: Startup::Sample,
+            width_mm: 156.,
+            height_mm: 96.,
+            export_format: Format::Pdf,
+            png_ppi: 600,
+            text_model: "qwen3:8b".into(),
+            text_port: 11434,
+            vision_model: String::new(),
+            vision_port: 11434,
+        }
+    }
+}
+impl EditorDefaults {
+    pub fn startup_size(&self) -> Option<[f64; 2]> {
+        (self.startup == Startup::Blank).then_some([self.width_mm, self.height_mm])
+    }
+
+    // Recover good fields independently, even if one stored value is corrupt.
+    pub fn load(value: &Value) -> Self {
+        let mut result = Self::default();
+        if let Some(map) = value.as_object() {
+            for (key, v) in map {
+                if let Ok(next) = result.patched(&json!({key:v})) {
+                    result = next
+                }
+            }
+        }
+        result
+    }
+
+    // Validate a complete patch before changing the in-memory or persistent values.
+    pub fn patched(&self, patch: &Value) -> Res<Self> {
+        let invalid = "设置无效，已保留原值。";
+        let mut merged = json!(self);
+        let fields = patch.as_object().filter(|v| !v.is_empty()).ok_or(invalid)?;
+        for (key, value) in fields {
+            merged[key] = value.clone();
+        }
+        let mut result: Self = serde_json::from_value(merged).map_err(|_| invalid)?;
+        if [result.width_mm, result.height_mm].iter().any(|mm| {
+            !(10.0..=1000.0).contains(mm) || (mm * 10.0 - (mm * 10.0).round()).abs() > 1e-8
+        }) || !matches!(result.png_ppi, 300 | 600)
+            || result.text_port == 0
+            || result.vision_port == 0
+        {
+            return Err(invalid.into());
+        }
+        for name in [&mut result.text_model, &mut result.vision_model] {
+            if name.len() > 180
+                || name.encode_utf16().count() > 120
+                || name.chars().any(char::is_control)
+            {
+                return Err(invalid.into());
+            }
+            *name = name.trim().into();
+        }
+        Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn editor_defaults_validate_the_whole_patch_and_recover_individual_fields() {
+        let before = EditorDefaults::default();
+        let mut next = before
+            .patched(
+                &json!({"theme":"dark","startup":"blank","widthMm":85.5,"heightMm":110,
+            "pngPpi":300,"exportFormat":"svg","textModel":"  model/charts:7b  ",
+            "visionModel":"视觉模型","textPort":1,"visionPort":65535}),
+            )
+            .unwrap();
+        assert_eq!(next.text_model, "model/charts:7b");
+        assert_eq!(next.theme, Appearance::Dark);
+        assert_eq!(before.startup_size(), None);
+        assert_eq!(next.startup_size(), Some([85.5, 110.]));
+        assert_eq!(EditorDefaults::load(&json!(next)), next);
+        for wrong in [
+            json!({}),
+            json!(null),
+            json!({"theme":"blue"}),
+            json!({"startup":"reopen"}),
+            json!({"enabled":true}),
+            json!({"widthMm":9.9}),
+            json!({"heightMm":1000.1}),
+            json!({"heightMm":60.01}),
+            json!({"pngPpi":72}),
+            json!({"textPort":0}),
+            json!({"visionPort":65536}),
+            json!({"textModel":"line\nbreak"}),
+            json!({"visionModel":"太".repeat(61)}),
+            json!({"theme":"light","exportFormat":"eps"}),
+            json!({"pngPpi":"300"}),
+        ] {
+            assert!(next.patched(&wrong).is_err(), "{wrong}");
+        }
+        let mut damaged = json!(next);
+        damaged["pngPpi"] = (-1).into();
+        damaged["unknown"] = true.into();
+        next.png_ppi = 600;
+        assert_eq!(EditorDefaults::load(&damaged), next);
+        assert_eq!(EditorDefaults::load(&Value::Null), before);
+    }
+}

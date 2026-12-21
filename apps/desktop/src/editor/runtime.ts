@@ -1,3 +1,4 @@
+import { tr } from '../i18n.ts';
 // The same synchronous ABI is used by the browser and the differential tests.
 interface CanvasExports {
   memory: WebAssembly.Memory;
@@ -12,7 +13,7 @@ export function bindCanvas(instance: WebAssembly.Instance) {
   return (action: string, ...args: unknown[]): unknown => {
     const bytes = encoder.encode(JSON.stringify([action, args]));
     const at = wasm.prepare(bytes.length);
-    if (!at) throw new Error('画布请求过大');
+    if (!at) throw new Error(tr('画布请求过大'));
     new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes);
     const size = wasm.compute();
     // compute can grow the WebAssembly memory and detach the previous view.

@@ -131,6 +131,8 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
           return send('snapSetting', message.enabled);
         case 'gridPrefs':
           return send('gridSetting', { ...window.snapshot.gridPrefs, ...message });
+        case 'language':
+          return send('languageSetting', message.language);
         case 'save':
           await delay(20);
           commands.push('save-completed');
@@ -243,4 +245,28 @@ test('mounted desktop listens before ready, keeps controls in sync and serialize
   category.dispatchEvent(new window.Event('change', { bubbles: true }));
   assert.ok(q('#tiles [data-tile="custom.test"]'));
   assert.equal(q('#tiles [data-tile]').getAttribute('aria-label'), '用户组件');
+
+  // Drive the built chunks through the same IPC handshake used by the native menus.
+  const picker = q('#ui-language');
+  const artwork = window.snapshot.doc;
+  assert.equal(picker.options.length, 7);
+  for (const [lang, label] of Object.entries({
+    en: 'Smart guides',
+    fr: 'Repères actifs',
+    ja: 'スマートガイド',
+    de: 'Intelligente Hilfslinien',
+    es: 'Guías inteligentes',
+    'zh-Hant': '智慧對齊',
+    'zh-CN': '智能对齐',
+  })) {
+    picker.value = lang;
+    picker.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await until(() => document.documentElement.lang === lang && picker.value === lang);
+    assert.equal(q('[data-action="snap"]').textContent, label);
+    assert.equal(q('[data-action="gridSnap"]').getAttribute('aria-checked'), 'false');
+    assert.equal(q('#tiles [data-tile="custom.test"]').getAttribute('aria-label'), '用户组件');
+    assert.equal(q('.filename').textContent, artwork.title);
+    assert.equal(q('#canvas'), canvas);
+    assert.equal(window.snapshot.doc, artwork);
+  }
 });

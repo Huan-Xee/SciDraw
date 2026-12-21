@@ -17,6 +17,12 @@ install -m644 resources/Info.plist "$contents/"
 install -m644 resources/mathjax/LICENSE "$contents/Resources/MathJax-LICENSE.txt"
 install -m644 resources/SciDraw.icns resources/GeometryNotices.txt resources/ShapeNotices.txt "$contents/Resources/"
 install -m644 resources/examples/{geology,paper-demo}.scidrawpack "$contents/Resources/"
+for source in resources/localizations/*.lproj; do
+  dest="$contents/Resources/${source##*/}"
+  mkdir -p "$dest"
+  plutil -lint "$source/InfoPlist.strings"
+  install -m644 "$source/InfoPlist.strings" "$dest/"
+done
 plist="$contents/Info.plist"
 config=apps/desktop/src-tauri/tauri.conf.json
 plutil -replace CFBundleIdentifier -string "$(plutil -extract identifier raw "$config")" "$plist"

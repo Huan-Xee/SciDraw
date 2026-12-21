@@ -1,4 +1,6 @@
-use crate::{legacy, platform::MacServices, storage, Res};
+#[path = "agent.rs"]
+mod agent;
+use crate::{language::Language, legacy, platform::MacServices, storage, Res};
 use scidraw_document::Engine;
 use serde_json::{json, Value};
 use std::{
@@ -23,6 +25,8 @@ pub fn is_pack(path: &Path) -> bool {
 
 pub struct Workspace {
     engine: Engine<MacServices>,
+    grants: std::collections::HashMap<String, agent::Grant>,
+    language: Language,
     pub dirty: bool,
     pub history_warning: Option<String>,
     pub location: Option<PathBuf>,
@@ -34,7 +38,16 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    #[cfg(test)]
     pub fn new(root: &Path) -> Res<Self> {
+        Self::localized(root, Language("zh-CN"), None)
+    }
+    pub fn set_language(&mut self, language: Language) {
+        self.language = language;
+        self.engine
+            .set_default_labels(language.0, language.labels());
+    }
+    pub fn localized(root: &Path, language: Language, blank_size: Option<[f64; 2]>) -> Res<Self> {
         // Independent lock and journal for each generation. 0.3 can remain
         // open for side-by-side comparison without overwriting either draft.
         let session = root.join("Rust");
@@ -48,7 +61,9 @@ impl Workspace {
             eprintln!("SciDraw 未能完整导入旧插件：{error}");
         }
         let mut work = Self {
+            grants: Default::default(),
             _lease: lease,
+            language,
             engine: Engine::new(MacServices::new(recovery.clone())?),
             dirty: false,
             history_warning: None,
@@ -58,17 +73,33 @@ impl Workspace {
             packs_dir,
             packs: vec![],
         };
-        work.refresh("init")?;
+        work.set_language(language);
+        // Pick the initial document before the first projection. Do not use
+        // blank() here: replacing an open document discards its recovery file.
+        let mut init = json!({"action":"init"});
+        if let Some([width, height]) = blank_size {
+            init["blank"] = json!({"width":width,"height":height});
+        }
+        work.refresh(init)?;
         Ok(work)
     }
 
     pub fn call(&mut self, input: Value) -> Res<Value> {
         let action = input["action"].as_str().unwrap_or_default();
+        if action == "remote" {
+            return Ok(self.route_agent(input));
+        }
         let edit = matches!(action, "edit" | "undo" | "redo" | "restoreVersion");
-        let remote = action == "remote";
-        let before = matches!(action, "remote" | "decide" | "page").then(|| self.revision());
+        let before = matches!(action, "decide" | "page").then(|| self.revision());
+        let prune = matches!(
+            action,
+            "bridge" | "deny" | "new" | "open" | "page" | "restoreVersion" | "undo" | "redo"
+        );
         let result = self.engine.call(input);
-        if !remote && result["status"] == "rejected" {
+        if prune {
+            self.prune_grants();
+        }
+        if result["status"] == "rejected" {
             return Err(result["message"]
                 .as_str()
                 .unwrap_or("无法完成操作。")
@@ -88,6 +119,9 @@ impl Workspace {
     pub fn active_document(&self) -> &Value {
         self.engine.active_document()
     }
+    pub fn awaiting_pairing(&self, client: &str) -> bool {
+        self.engine.awaiting_pairing(client)
+    }
     pub fn revision(&self) -> u64 {
         self.engine.revision()
     }
@@ -95,13 +129,20 @@ impl Workspace {
         self.engine.active_page_id()
     }
     pub fn selection_delta(&mut self) -> Value {
-        self.engine.selection_delta()
+        let mut state = self.engine.selection_delta();
+        self.describe_grants(&mut state);
+        state
     }
     pub fn expire_access(&mut self) -> bool {
-        self.engine.expire_access()
+        let changed = self.engine.expire_access();
+        if changed {
+            self.prune_grants();
+        }
+        changed
     }
     pub fn state(&mut self) -> Res<Value> {
         let mut state = self.call(json!({"action":"state"}))?;
+        self.describe_grants(&mut state);
         state["filename"] = json!(self.location.as_deref().map(filename).unwrap_or_default());
         state["dirty"] = json!(self.dirty);
         state["cli"] = json!(scidraw_bridge::cli_path()?);
@@ -139,9 +180,9 @@ impl Workspace {
                         if let Ok(valid) = self.validate_version(doc) {
                             return Ok((
                                 Some(valid),
-                                Some(format!(
-                                    "最近的增量损坏，已保留在 {}。可恢复至最近的完整检查点。",
-                                    log.display()
+                                Some(self.language.format(
+                                    "最近的增量损坏，已保留在 {0}。可恢复至最近的完整检查点。",
+                                    &[&log.to_string_lossy()],
                                 )),
                             ));
                         }
@@ -150,9 +191,13 @@ impl Workspace {
                 let file = self
                     .recovery
                     .with_file_name(format!("Recovery-damaged-{}.json", Uuid::new_v4()));
-                fs::rename(&self.recovery, &file)
-                    .map_err(|_| format!("恢复文件无法读取或另存。请保留原文件。{problem}"))?;
-                Ok((None,Some(format!("恢复记录无法使用，原始数据已保留在 {}。可继续打开工程或查看历史版本。\n{problem}",file.display()))))
+                fs::rename(&self.recovery, &file).map_err(|_| {
+                    self.language.format(
+                        "恢复文件无法读取或另存。请保留原文件。{0}",
+                        &[self.language.tr(&problem)],
+                    )
+                })?;
+                Ok((None,Some(self.language.format("恢复记录无法使用，原始数据已保留在 {0}。可继续打开工程或查看历史版本。\n{1}", &[&file.to_string_lossy(), self.language.tr(&problem)]))))
             }
         }
     }
@@ -228,14 +273,17 @@ impl Workspace {
             }
         }
         storage::save(path, &data, expected.as_deref())?;
-        if let Err(e) = self.save_history(&doc, &data) {
+        self.saved(path, &doc, &data);
+        Ok(())
+    }
+    fn saved(&mut self, path: &Path, doc: &Value, data: &[u8]) {
+        if let Err(e) = self.save_history(doc, data) {
             self.history_warning = Some(e);
         }
-        self.digest = Some(storage::digest(&data));
+        self.digest = Some(storage::digest(data));
         self.location = Some(path.into());
         self.dirty = false;
         self.clear_recovery();
-        Ok(())
     }
     pub fn export(&mut self, path: &Path, format: &str, ppi: u64, revision: u64) -> Res<()> {
         if self.revision() != revision {
@@ -253,7 +301,7 @@ impl Workspace {
     pub fn inspect(data: &[u8]) -> Res<Value> {
         scidraw_packages::inspect(data, scidraw_rendering::parse_svg)
     }
-    fn refresh(&mut self, action: &str) -> Res<()> {
+    fn refresh(&mut self, mut request: Value) -> Res<()> {
         let mut files = fs::read_dir(&self.packs_dir)
             .map_err(|e| e.to_string())?
             .flatten()
@@ -268,7 +316,8 @@ impl Workspace {
                 (item["key"].as_str() == path.file_stem()?.to_str()).then_some(item)
             })
             .collect();
-        self.call(json!({"action":action,"packs":packs}))?;
+        request["packs"] = json!(packs);
+        self.call(request)?;
         self.packs = packs;
         Ok(())
     }
@@ -284,7 +333,7 @@ impl Workspace {
         } else {
             storage::save(&path, data, None)?
         }
-        self.refresh("plugins")
+        self.refresh(json!({"action":"plugins"}))
     }
     pub fn remove(&mut self, key: &str) -> Res<()> {
         let item = self
@@ -297,7 +346,7 @@ impl Workspace {
             return Err("插件已变化，未卸载。".into());
         }
         fs::remove_file(path).map_err(|e| e.to_string())?;
-        self.refresh("plugins")
+        self.refresh(json!({"action":"plugins"}))
     }
 }
 pub fn filename(path: &Path) -> String {
@@ -321,6 +370,91 @@ mod tests {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
+    #[test]
+    fn blank_start_uses_saved_size_and_preserves_unopened_recovery() -> Res<()> {
+        let dir = Scratch::new();
+        let mut sample = Workspace::new(&dir.0)?;
+        let original = sample.doc();
+        storage::checkpoint(&sample.recovery, &original)?;
+        let bytes = fs::read(&sample.recovery).unwrap();
+        drop(sample);
+
+        let language = Language("fr");
+        let mut work = Workspace::localized(&dir.0, language, Some([85.5, 110.]))?;
+        let doc = work.doc();
+        assert_eq!(doc["title"], language.tr("未命名图稿"));
+        assert_eq!(doc["nodes"], json!([]));
+        assert_eq!(doc["boards"][0]["widthMm"], 85.5);
+        assert_eq!(doc["boards"][0]["heightMm"], 110);
+        assert_eq!(work.revision(), 0);
+        assert!(!work.dirty && work.location.is_none());
+        let (draft, warning) = work.startup_draft()?;
+        assert_eq!(warning, None);
+        assert_eq!(fs::read(&work.recovery).unwrap(), bytes);
+        work.recover(draft.unwrap())?;
+        assert!(work.dirty);
+        let recovered = work.doc();
+        assert_ne!(recovered["documentId"], original["documentId"]);
+        assert_eq!(recovered["nodes"], original["nodes"]);
+        assert_eq!(recovered["boards"], original["boards"]);
+        Ok(())
+    }
+
+    #[test]
+    fn new_defaults_follow_language_but_artwork_and_exports_keep_their_text() -> Res<()> {
+        for (code, _) in crate::language::LANGUAGES {
+            let dir = Scratch::new();
+            let lang = Language::parse(code).unwrap();
+            let mut work = Workspace::localized(&dir.0, lang, None)?;
+            let initial = work.doc();
+            assert_eq!(initial["title"], lang.tr("多起点预测 · 采样区间"));
+            assert_eq!(
+                initial["nodes"][0]["params"]["text"],
+                lang.tr("多起点预测的共享区间")
+            );
+            let strip = &initial["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|n| n["type"] == "core.strip")
+                .unwrap()["params"];
+            if code == "zh-CN" {
+                assert_eq!(strip, &json!({"count":25,"highlight":12}));
+            } else {
+                assert_eq!(strip["labelLocale"], code);
+            }
+            let scene = work.call(json!({"action":"scene"}))?;
+            let dest = dir.0.join("localized.scidraw");
+            work.save(&dest)?;
+            work.set_language(Language("fr"));
+            assert_eq!(work.doc(), initial);
+            work.open(&dest)?;
+            assert_eq!(work.doc(), initial);
+            assert_eq!(work.call(json!({"action":"scene"}))?, scene);
+            work.blank(json!({"action":"new","title":"未命名图稿"}))?;
+            work.call(
+                json!({"action":"edit","label":"original","revision":0,"ops":[
+                    {"op":"node.create","type":"core.text","params":{"text":"双击编辑文字"}},
+                    {"op":"node.create","type":"core.text"},
+                    {"op":"node.create","type":"core.lib-diamond"},
+                    {"op":"node.create","type":"core.strip"},
+                    {"op":"node.create","type":"core.strip","params":strip}
+                ]}),
+            )?;
+            let changed = work.doc();
+            assert_eq!(changed["title"], "未命名图稿");
+            assert_eq!(changed["nodes"][0]["params"]["text"], "双击编辑文字");
+            assert_eq!(
+                changed["nodes"][1]["params"]["text"],
+                "Double-cliquez pour modifier le texte"
+            );
+            assert_eq!(changed["nodes"][2]["name"], "Losange");
+            assert_eq!(changed["nodes"][3]["params"]["labelLocale"], "fr");
+            assert_eq!(&changed["nodes"][4]["params"], strip);
+        }
+        Ok(())
+    }
+
     #[test]
     fn independent_copy_keeps_all_pages_and_leaves_dirty_original_and_history_alone() -> Res<()> {
         let dir = Scratch::new();
@@ -840,3 +974,7 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "agent_tests.rs"]
+mod agent_tests;

@@ -13,7 +13,15 @@ npm run tauri -- dev
 
 `npm run dev` 只启动 127.0.0.1 上的 Vite 服务，端口为 1420。完整工作台依赖 Tauri 注入的 IPC。运行 `npm run build` 会生成 `dist/`，原生构建由 `src-tauri/tauri.conf.json` 使用该目录。应用打包、CLI 和桥接安装请参阅[中文项目说明](../../README.zh-CN.md)。
 
-从项目根目录执行 `./Scripts/test.sh` 会依次启动六轮隔离实窗测试。第五轮调试命令 `target/debug/scidraw-desktop --qa-production` 调用 [Tests/tauri-production.js](../../Tests/tauri-production.js)，覆盖格式刷、布尔运算、多图组合、历史版本和恢复，再验证保存重开及导出。第六轮 `--qa-figures` 调用 [Tests/tauri-figures.js](../../Tests/tauri-figures.js)，从合成 PDF 识图，逐次审批重绘，导入 Excel，编辑四种图表和照片，检查最小窗口、刊印提示以及列映射。
+从项目根目录执行 `./Scripts/test.sh` 会依次启动九轮隔离实窗测试。第四轮 `--qa-languages` 用 [Tests/tauri-languages.js](../../Tests/tauri-languages.js) 验证原生菜单与右下角选择器、七种语言的组件搜索、窗口布局、离线提取与识图、标注、图稿回读和最小窗口下的授权说明。第五轮 `--qa-settings` 用 [设置页实窗脚本](../../Tests/tauri-settings.js) 验证四个分页、系统菜单联动、七种语言、输入校验、初始值、恢复默认值及未保存图稿的撤销历史。第六轮 `--qa-agent` 用 [外部进程](../../Tests/agent-client.cjs) 与 [实窗操作](../../Tests/tauri-agent.js) 核对全部 13 个工具。第七轮验收论文导出。第八轮调试命令 `target/debug/scidraw-desktop --qa-production` 调用 [Tests/tauri-production.js](../../Tests/tauri-production.js)，覆盖格式刷、布尔运算、多图组合、历史版本和恢复，再验证保存重开及导出。第九轮 `--qa-figures` 调用 [Tests/tauri-figures.js](../../Tests/tauri-figures.js)，从合成 PDF 识图，逐次审批重绘，导入 Excel，编辑四种图表和照片，检查最小窗口、刊印提示以及列映射。
+
+可选的官方 SDK 对照测试在项目根目录执行下列命令，先运行一次完整测试以构建调试版。依赖仅安装在临时文件夹中，应用运行时无需 Node.js 或 SDK。测试只操作本机合成图稿，不调用模型。
+
+~~~sh
+sdk_root="$(mktemp -d)"
+npm install --prefix "$sdk_root" --no-save --ignore-scripts --no-fund --no-audit @modelcontextprotocol/sdk@1.30.0
+SCIDRAW_QA_SDK="$sdk_root" target/debug/scidraw-desktop --qa-agent
+~~~
 
 ## 代码分工
 

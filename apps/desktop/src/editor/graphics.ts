@@ -28,8 +28,10 @@ interface Results {
   'ShapeLibrary.groups': [string, string, number][];
   'ShapeLibrary.cards': Card[];
   'ShapeLibrary.get': Card | null;
+  'ShapeLibrary.commonLabels': string[];
   'ShapeLibrary.ranks': number[];
   'ShapeLibrary.sync': void;
+  'art.labels': void;
   'art.thumb': string;
   'art.candidate': string;
   'art.compare': { left: string; right: string; focus: string; full: string };

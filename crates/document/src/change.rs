@@ -261,14 +261,13 @@ impl<S: Services> Engine<S> {
             }
             error
         });
-        let grant = self
-            .sessions
-            .get_mut(client)
-            .expect("grant held through planning");
-        grant.requests.push_back(Receipt {
-            request: a.clone(),
-            result: result.clone(),
-        });
+        self.remember(client, a.clone(), result.clone());
+        Ok(result)
+    }
+
+    pub(super) fn remember(&mut self, client: &str, request: Value, result: Value) {
+        let grant = self.sessions.get_mut(client).expect("live grant");
+        grant.requests.push_back(Receipt { request, result });
         // A pending proposal must keep its receipt even after 500 newer requests.
         let keep_recent = grant.requests.len().saturating_sub(500);
         for i in (0..keep_recent).rev() {
@@ -281,7 +280,6 @@ impl<S: Services> Engine<S> {
                 grant.requests.remove(i);
             }
         }
-        Ok(result)
     }
 
     fn prepare(&mut self, client: &str, a: &Value) -> Reply {

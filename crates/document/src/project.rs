@@ -26,19 +26,24 @@ fn blank(width: &Value, height: &Value, title: &Value) -> Value {
     })
 }
 
-pub(super) fn new_document(catalog: &Value, args: &Value) -> Reply {
+pub(super) fn new_document(catalog: &Value, args: &Value, labels: DefaultLabels) -> Reply {
     if args["demo"] == true {
-        return demo(catalog);
+        return demo(catalog, labels);
     }
     Ok(blank(
         args.get("width").unwrap_or(&json!(156)),
         args.get("height").unwrap_or(&json!(96)),
-        args.get("title").unwrap_or(&json!("未命名图稿")),
+        args.get("title")
+            .unwrap_or(&json!(labels.get("未命名图稿"))),
     ))
 }
 
-pub(super) fn demo(catalog: &Value) -> Reply {
-    let mut doc = blank(&json!(156), &json!(96), &json!("多起点预测 · 采样区间"));
+pub(super) fn demo(catalog: &Value, labels: DefaultLabels) -> Reply {
+    let mut doc = blank(
+        &json!(156),
+        &json!(96),
+        &json!(labels.get("多起点预测 · 采样区间")),
+    );
     let mut nodes = vec![];
     let mut order = vec![];
     let mut node =
@@ -49,9 +54,13 @@ pub(super) fn demo(catalog: &Value) -> Reply {
             n["frameMm"]["w"] = w.into();
             n["frameMm"]["h"] = h.into();
             n["overrides"] = overrides;
-            if !name.is_empty() {
-                n["name"] = name.into();
-            }
+            n["name"] = labels
+                .get(if name.is_empty() {
+                    text(&def["label"])
+                } else {
+                    name
+                })
+                .into();
             nodes.push(n);
             order.push(key.clone());
             Ok(key.into())
@@ -59,7 +68,7 @@ pub(super) fn demo(catalog: &Value) -> Reply {
     node(
         "core.text",
         [8., 8., 58., 7.],
-        json!({"text":"多起点预测的共享区间"}),
+        json!({"text":labels.get("多起点预测的共享区间")}),
         json!({"size":13,"weight":600}),
         "图题",
     )?;
@@ -87,15 +96,23 @@ pub(super) fn demo(catalog: &Value) -> Reply {
     node(
         "core.text",
         [7., 58., 29., 6.],
-        json!({"text":"输入序列"}),
+        json!({"text":labels.get("输入序列")}),
         json!({"size":8}),
         "输入标注",
     )?;
-    let strip = node("core.strip", [45., 42.5, 98., 9.], json!({}), json!({}), "")?;
+    let mut strip_params = json!({});
+    labels.strip(&mut strip_params);
+    let strip = node(
+        "core.strip",
+        [45., 42.5, 98., 9.],
+        strip_params,
+        json!({}),
+        "",
+    )?;
     node(
         "core.text",
         [11., 81., 49., 6.],
-        json!({"text":"两项均以目标段长为分母"}),
+        json!({"text":labels.get("两项均以目标段长为分母")}),
         json!({"size":7.5,"ink":"#687D98"}),
         "图注",
     )?;
@@ -177,6 +194,7 @@ fn portable(node: &Value) -> Reply<()> {
         .ok_or_else(|| invalid("快照参数无效"))?;
     if !params.is_empty() {
         // Detached v1 strips retain the same numeric limits even when no pack is installed.
+        keys(&node["params"], "count highlight")?;
         g::validate_params(&json!({"type":"core.strip","params":params}), None)?;
     }
     Ok(())

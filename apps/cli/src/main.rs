@@ -1,7 +1,9 @@
 //! One executable for the command line and the long-lived MCP stdio adapter.
+mod locale;
 mod mcp;
+use locale::Locale;
 
-use scidraw_bridge::contract::{parse, reject, schema, tools, LIMIT, PROTOCOL_VERSION};
+use scidraw_bridge::contract::{parse, reject, schema, LIMIT, PROTOCOL_VERSION};
 use serde_json::{json, Value};
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
@@ -28,20 +30,26 @@ fn exit_code(reply: &Value) -> u8 {
         "REVISION_CONFLICT" | "SELECTION_CHANGED" | "REQUEST_ID_REUSED" | "RESYNC_REQUIRED"
         | "DOCUMENT_CHANGED" | "OBJECT_BUSY" | "STALE_PREVIEW" => 4,
         "APP_UNAVAILABLE" | "BRIDGE_UNAVAILABLE" => 6,
-        "EXPORT_EXISTS" | "SAVE_FAILED" | "EXPORT_FAILED" | "IO_ERROR" | "FILE_ERROR" => 7,
+        "FILE_CONFLICT" | "EXPORT_EXISTS" | "SAVE_FAILED" | "EXPORT_FAILED" | "IO_ERROR"
+        | "FILE_ERROR" => 7,
         _ => 5,
     }
 }
 
-fn help() -> Value {
-    json!({
+fn help(lang: &Locale) -> Value {
+    let mut out = json!({
+        "version":env!("CARGO_PKG_VERSION"),"language":lang.code,"languages":locale::IDS,
         "apiVersion":1, "protocolVersion":PROTOCOL_VERSION,
-        "usage":"scidraw <command> [--stdin | --key value ...] --json",
+        "usage":"scidraw <command> [--lang en] [--stdin | --key value ...] --json",
         "local":["help","schema <command>","doctor","mcp --stdio"],
-        "tools":tools(),
+        "tools":lang.tools(),
         "examples":{
             "context":"scidraw context --json",
-            "catalog":"scidraw catalog --query 采样 --json",
+            "catalog":lang.tr("scidraw catalog --query 采样 --json"),
+            "create":"scidraw create --stdin --json < draft.json",
+            "preview":"scidraw preview --document doc-7 --revision 41 --selection-version 2 --format png --json",
+            "save":"scidraw save --document doc-7 --revision 41 --selection-version 2 --request-id save-1 --json",
+            "export":"scidraw export --stdin --json < export.json",
             "change":"scidraw change --stdin --json < change.json",
             "changes":"scidraw changes --document doc-7 --since 41 --json",
             "result":"scidraw result --request-id req-041-a --json",
@@ -49,8 +57,13 @@ fn help() -> Value {
         },
         "exitCodes":{"0":"成功","2":"输入错误","3":"需要授权或等待确认","4":"版本冲突","5":"校验失败","6":"服务不可用","7":"文件失败"},
         "errors":["INVALID_REQUEST","APP_UNAVAILABLE","SCOPE_DENIED","SELECTION_CHANGED","REVISION_CONFLICT",
-                  "PARAM_RANGE","LAYOUT_BLOCKED","PLUGIN_MISSING","RESYNC_REQUIRED","REQUEST_ID_REUSED","OBJECT_BUSY"]
-    })
+                  "PARAM_RANGE","LAYOUT_BLOCKED","PLUGIN_MISSING","RESYNC_REQUIRED","REQUEST_ID_REUSED","OBJECT_BUSY","UNSAVED_CHANGES",
+                  "STALE_PREVIEW","PREVIEW_LIMIT","PREVIEW_FAILED","FILE_CONFLICT","SAVE_FAILED","EXPORT_EXISTS","EXPORT_FAILED"]
+    });
+    for value in out["exitCodes"].as_object_mut().unwrap().values_mut() {
+        *value = lang.tr(value.as_str().unwrap()).into();
+    }
+    out
 }
 
 fn invalid() -> Value {
@@ -70,6 +83,15 @@ fn flags(tokens: &[&str]) -> Option<Value> {
         let key = match pair[0] {
             "--document" => "documentId",
             "--query" => "query",
+            "--file-name" => "fileName",
+            "--directory-handle" => "directoryHandle",
+            "--format" => "format",
+            "--title" => "title",
+            "--width-mm" => "widthMm",
+            "--height-mm" => "heightMm",
+            "--template-type" => "templateType",
+            "--proposal-id" => "proposalId",
+            "--ppi" => "ppi",
             "--since" => "since",
             "--revision" => "revision",
             "--profile" => "profile",
@@ -86,9 +108,11 @@ fn flags(tokens: &[&str]) -> Option<Value> {
             return None;
         }
         args[key] = match key {
-            "since" | "revision" | "baseRevision" | "selectionVersion" | "offset" | "limit" => {
-                pair[1].parse::<u64>().ok()?.into()
+            "widthMm" | "heightMm" => {
+                serde_json::Number::from_f64(pair[1].parse::<f64>().ok()?)?.into()
             }
+            "ppi" | "since" | "revision" | "baseRevision" | "selectionVersion" | "offset"
+            | "limit" => pair[1].parse::<u64>().ok()?.into(),
             "ids" => json!(pair[1].split(',').collect::<Vec<_>>()),
             _ => pair[1].into(),
         }
@@ -96,14 +120,28 @@ fn flags(tokens: &[&str]) -> Option<Value> {
     Some(args)
 }
 
-fn run(argv: &[String], input: impl Read) -> Value {
+fn invoke(lang: &Locale, tool: &str, args: Value, mcp: bool) -> Value {
+    let fallback = (tool == "catalog")
+        .then(|| lang.fallback_query(&args))
+        .flatten();
+    let mut result = scidraw_bridge::call(tool, args, mcp);
+    if let Some(more) = fallback.filter(|_| result["items"].as_array().is_some_and(Vec::is_empty)) {
+        result = scidraw_bridge::call(tool, more, mcp);
+    }
+    if mcp {
+        lang.result(&mut result);
+    }
+    result
+}
+
+fn run(lang: &Locale, argv: &[String], input: impl Read) -> Value {
     let tokens: Vec<_> = argv
         .iter()
         .map(String::as_str)
         .filter(|s| *s != "--json")
         .collect();
     let (tool, rest) = match tokens.as_slice() {
-        [] | ["help" | "--help" | "-h", ..] => return help(),
+        [] | ["help" | "--help" | "-h", ..] => return help(lang),
         ["schema", name] => return schema(name).cloned().unwrap_or_else(invalid),
         [tool, rest @ ..] if schema(tool).is_some() => (*tool, rest),
         _ => return invalid(),
@@ -133,7 +171,7 @@ fn run(argv: &[String], input: impl Read) -> Value {
         };
         args
     };
-    let mut reply = scidraw_bridge::call(tool, args, false);
+    let mut reply = invoke(lang, tool, args, false);
     if tool == "doctor" {
         reply["executable"] = std::env::current_exe()
             .unwrap_or_default()
@@ -154,16 +192,43 @@ fn main() -> io::Result<ExitCode> {
         .collect();
     let mut out = io::stdout().lock();
     let mut pretty = false;
-    let reply = if let Ok(args) = args {
+    let mut language = locale::from_environment();
+    let mut args = args.ok();
+    if let Some(tokens) = &mut args {
+        if let Some(at) = tokens.iter().position(|s| s == "--lang") {
+            let Some(code) = tokens
+                .get(at + 1)
+                .and_then(|x| locale::detect(x))
+                .filter(|_| tokens.iter().filter(|s| *s == "--lang").count() == 1)
+            else {
+                let msg = Locale::new(language);
+                writeln!(
+                    out,
+                    "{}",
+                    reject(
+                        "INVALID_REQUEST",
+                        msg.tr("未知的语言选项。请使用 zh-CN、zh-Hant、en、fr、ja、de 或 es。")
+                    )
+                )?;
+                return Ok(ExitCode::from(2));
+            };
+            language = code;
+            tokens.drain(at..at + 2);
+        }
+    }
+    let lang = Locale::new(language);
+    let mut reply = if let Some(args) = args {
         if args == ["mcp", "--stdio"] {
-            mcp::serve(io::stdin().lock(), out)?;
+            mcp::serve(io::stdin().lock(), out, &lang)?;
             return Ok(ExitCode::SUCCESS);
         }
         pretty = args.first().is_some_and(|arg| arg == "schema");
-        run(&args, io::stdin().lock())
+        run(&lang, &args, io::stdin().lock())
     } else {
         invalid()
     };
+    // Include local syntax errors. Never translate an already localized response twice.
+    lang.result(&mut reply);
     if pretty {
         writeln!(out, "{reply:#}")?;
     } else {

@@ -166,9 +166,24 @@ impl<S: Services> Engine<S> {
     }
 
     fn access_summary(&self) -> Vec<Value> {
-        self.sessions.iter().map(|(client,s)| json!({
-            "client":client,"mode":s.mode,"ids":s.ids,"until":s.until,"valid":s.version == self.selection_version,
-        })).collect()
+        if self.sessions.is_empty() {
+            return Vec::new();
+        }
+        // Keep history IDs in the session to filter changes and handle redo,
+        // but report only artwork that still exists on the current board.
+        let live: HashSet<_> = all(&self.doc).map(id).collect();
+        self.sessions
+            .iter()
+            .map(|(client, s)| {
+                let ids: Vec<_> = s
+                    .ids
+                    .iter()
+                    .filter(|key| live.contains(key.as_str()))
+                    .collect();
+                json!({"client":client,"mode":s.mode,"ids":ids,"until":s.until,
+                "valid":s.version == self.selection_version})
+            })
+            .collect()
     }
 
     /// No artwork, history, catalog or proposed documents on selection-only updates.
@@ -263,6 +278,26 @@ impl<S: Services> Engine<S> {
         Ok(json!({"errors":errors,"warnings":warnings}))
     }
 
+    pub fn awaiting_pairing(&self, client: &str) -> bool {
+        self.pending.iter().any(|id| id == client)
+    }
+
+    pub(super) fn require_pairing(&mut self, client: &str) -> Reply<()> {
+        if client.is_empty() || !self.enabled {
+            return Err(denied("请在工作台启用外部连接"));
+        }
+        if !self.sessions.contains_key(client) {
+            if self.pending.len() < 8 && !self.pending.iter().any(|k| k == client) {
+                self.pending.push(client.to_owned());
+            }
+            return Err(reject(
+                "PAIRING_REQUIRED",
+                "请在工作台的外部 Agent 面板允许此次连接",
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) fn remote(&mut self, client: &str, tool: &str, a: &Value) -> Reply {
         self.expire(false);
         if client.is_empty() || !a.is_object() {
@@ -279,15 +314,8 @@ impl<S: Services> Engine<S> {
         if !self.enabled {
             return Err(denied("请在工作台启用外部连接"));
         }
-        let Some(s) = grant else {
-            if self.pending.len() < 8 && !self.pending.iter().any(|k| k == client) {
-                self.pending.push(client.to_owned());
-            }
-            return Err(reject(
-                "PAIRING_REQUIRED",
-                "请在工作台的外部 Agent 面板允许此次连接",
-            ));
-        };
+        self.require_pairing(client)?;
+        let s = &self.sessions[client];
         if a.get("documentId")
             .is_some_and(|doc| *doc != self.doc["documentId"])
         {

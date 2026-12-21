@@ -25,7 +25,7 @@ fn contracts_match_manual_and_bundled_examples() {
         assert_eq!(parse(bytes).unwrap(), request);
         assert_eq!(invalid("change", &request), None);
     }
-    assert_eq!(tools().len(), 9);
+    assert_eq!(tools().len(), 13);
     for t in tools() {
         let name = t["name"]
             .as_str()
@@ -35,7 +35,10 @@ fn contracts_match_manual_and_bundled_examples() {
         assert_eq!(schema(name), Some(&t["inputSchema"]));
         assert_eq!(
             t["annotations"]["readOnlyHint"],
-            !matches!(name, "change" | "undo" | "cancel")
+            !matches!(
+                name,
+                "change" | "undo" | "cancel" | "create" | "save" | "export"
+            )
         );
     }
     assert_eq!(

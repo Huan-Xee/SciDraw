@@ -50,14 +50,14 @@ impl Desktop {
             Some("export") if !self.testing => {
                 let name = m["spec"]["name"]
                     .as_str()
-                    .unwrap_or("模板")
+                    .unwrap_or_else(|| self.prefs.language.tr("模板"))
                     .chars()
                     .take(56)
                     .collect::<String>()
                     .replace(['/', ':'], "-");
                 if let Some(p) = invoke(
                     "destination",
-                    json!({"ext":"scidrawpack","name":format!("{name}.scidrawpack")}),
+                    json!({"language":self.prefs.language,"ext":"scidrawpack","name":format!("{name}.scidrawpack")}),
                 )?
                 .as_str()
                 {
@@ -95,7 +95,7 @@ impl Desktop {
             .filter(|s| s.id == r["ticket"])
             .ok_or("照片已变化，请重新预览。")?
             .photos
-            .draft(self.work.active_document(), r, apply)
+            .draft(self.work.active_document(), r, apply, self.prefs.language)
     }
     pub fn workshop(&mut self, mut r: Value) -> Res<Value> {
         self.ensure_context(&r)?;
@@ -115,7 +115,7 @@ impl Desktop {
                         return Err("未启用测试数据".into());
                     }
                 } else {
-                    let Some(path) = choose("table")? else {
+                    let Some(path) = self.choose("table")? else {
                         return Ok(Value::Null);
                     };
                     let ext = path
@@ -138,7 +138,7 @@ impl Desktop {
                     0,
                 )
             }
-            "chart" => crate::charts::draft(self.work.active_document(), &r)?,
+            "chart" => crate::charts::draft(self.work.active_document(), &r, self.prefs.language)?,
             "photoExisting" => {
                 let (source, reply) =
                     crate::photos::Photos::existing(self.work.active_document(), &r)?;
@@ -153,7 +153,12 @@ impl Desktop {
                         if r["photo"] == true {
                             crate::photos::example()?
                         } else {
-                            crate::vision::example("pdf")?
+                            let language = if crate::qa::languages() {
+                                self.prefs.language
+                            } else {
+                                Language("en")
+                            };
+                            crate::vision::example("pdf", language)?
                         }
                     }
                     #[cfg(not(debug_assertions))]
@@ -161,7 +166,7 @@ impl Desktop {
                         return Err("未启用测试数据".into());
                     }
                 } else {
-                    let Some(path) = choose(if r["photo"] == true {
+                    let Some(path) = self.choose(if r["photo"] == true {
                         "photo"
                     } else {
                         "figure"
@@ -214,7 +219,7 @@ impl Desktop {
                 )
             }
             "paper" if !self.testing => {
-                let Some(path) = choose("pdf")? else {
+                let Some(path) = self.choose("pdf")? else {
                     return Ok(Value::Null);
                 };
                 return crate::paper::extract(&storage::read(&path)?);
@@ -224,7 +229,7 @@ impl Desktop {
                 if let Some(source) = r["source"].as_str() {
                     scidraw_interop::import(source.as_bytes(), format)?
                 } else if !self.testing && matches!(format, "svg" | "drawio" | "xml") {
-                    let Some(path) = choose(format)? else {
+                    let Some(path) = self.choose(format)? else {
                         return Ok(Value::Null);
                     };
                     scidraw_interop::import(&storage::read(&path)?, format)?
@@ -236,12 +241,14 @@ impl Desktop {
                 return crate::diagram::outline(
                     r["text"].as_str().unwrap_or_default(),
                     r["mode"].as_str().unwrap_or("flow"),
+                    self.prefs.language,
                 )
                 .map(Value::String)
             }
             "diagram" => crate::diagram::generate(
                 r["source"].as_str().unwrap_or_default(),
                 r["mode"].as_str().unwrap_or("flow"),
+                self.prefs.language,
             )?,
             _ => return Err("无效的科研工具操作。".into()),
         };
