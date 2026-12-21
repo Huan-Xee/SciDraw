@@ -8,6 +8,7 @@ mod media;
 mod menu;
 mod paper;
 mod photos;
+#[cfg_attr(windows, path = "windows/platform.rs")]
 mod platform;
 mod preferences;
 #[cfg(debug_assertions)]
@@ -19,7 +20,8 @@ mod workspace;
 use desktop::Desktop;
 use scidraw_storage as storage;
 use serde_json::{json, Value};
-use std::{path::PathBuf, sync::Mutex, time::Duration};
+use std::time::Duration;
+use std::{path::PathBuf, sync::Mutex};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
 type Res<T> = Result<T, String>;
 type Host = Mutex<Desktop>;
@@ -95,6 +97,15 @@ async fn media(app: AppHandle, window: tauri::WebviewWindow, request: Value) -> 
     let mut input = None;
     with_host(&app, |host| {
         host.ensure_context(&request)?;
+        #[cfg(windows)]
+        if host
+            .media
+            .as_ref()
+            .is_some_and(|s| s.is_paper() && s.id == request["ticket"])
+        {
+            input = host.media.take();
+            return Ok(());
+        }
         input = host
             .media
             .as_ref()
@@ -140,6 +151,11 @@ fn start() -> Res<()> {
         eprintln!("SciDraw QA {}", folder.display());
         folder
     } else {
+        #[cfg(windows)]
+        {
+            platform::root()?
+        }
+        #[cfg(target_os = "macos")]
         PathBuf::from(std::env::var_os("HOME").ok_or("无法定位用户主目录")?)
             .join("Library/Application Support/SciDraw")
     };
@@ -168,6 +184,7 @@ fn start() -> Res<()> {
             if testing {
                 // Synthetic pointer events do not need the user's keyboard.
                 // Keep the independent QA workspace behind normal windows.
+                #[cfg(target_os = "macos")]
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
                 config.focus = false;
                 config.focusable = false;
@@ -188,13 +205,20 @@ fn start() -> Res<()> {
                     json!(theme)
                 ))
                 .on_navigation(|url| {
-                    let bundled = url.scheme() == "tauri" && url.host_str() == Some("localhost");
+                    #[cfg(target_os = "macos")]
+                    let bundled = url.scheme() == "tauri"
+                        && url.host_str() == Some("localhost")
+                        && url.port().is_none();
+                    #[cfg(windows)]
+                    let bundled = url.origin().ascii_serialization() == "http://tauri.localhost";
                     let dev = cfg!(not(feature = "custom-protocol"))
                         && url.origin().ascii_serialization() == "http://127.0.0.1:1420";
                     (bundled || dev) && matches!(url.path(), "" | "/" | "/index.html")
                 })
                 .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
                 .build()?;
+            #[cfg(windows)]
+            platform::set_owner(&window)?;
             window.show()?;
             if !testing {
                 window.set_focus()?;
@@ -232,6 +256,11 @@ fn start() -> Res<()> {
         ])
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
+            #[cfg(windows)]
+            if id == "exitSciDraw" {
+                app.exit(0);
+                return;
+            }
             report(app, with_host(app, |host| host.menu(app, id)));
         })
         .on_window_event(|window, event| {
@@ -245,13 +274,20 @@ fn start() -> Res<()> {
     // Finder can deliver the first open event before setup registers Host.
     // The one-window editor keeps the last requested project just as it does
     // while the WebView is loading. Desktop::ready handles recovery first.
+    #[cfg(target_os = "macos")]
     let mut launch_file = None;
+    #[cfg(windows)]
+    let mut launch_file = std::env::args_os()
+        .skip(1)
+        .map(PathBuf::from)
+        .find(|p| p.is_absolute() && (workspace::is_project(p) || workspace::is_pack(p)));
     app.run(move |app, event| match event {
         RunEvent::Ready => {
             if let Some(path) = launch_file.take() {
                 open_file(app, path)
             }
         }
+        #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {
             for path in urls.into_iter().filter_map(|url| url.to_file_path().ok()) {
                 if app.try_state::<Host>().is_some() {

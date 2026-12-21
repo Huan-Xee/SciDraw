@@ -1,4 +1,4 @@
-// Real WebKit controls, disposable workspace, no access to the user's documents.
+// Real webview controls, disposable workspace, no access to the user's documents.
 (async () => {
   const q = (s) => document.querySelector(s);
   const state = () => window.snapshot;
@@ -112,6 +112,14 @@
   check(state().activePage === initial && state().pages.length === 1, '撤销导入');
 
   open('aiDraw');
+  if (navigator.userAgent.includes('Windows')) {
+    const before = doc().revision;
+    click('#sci-pdf');
+    await wait(() => q('#sci-paper').value.includes('Multi-origin forecasting'), '读取 PDF 文字层');
+    check(q('#sci-paper').value.includes('多起点预测'), '论文文字层保留中文');
+    check(doc().revision === before, '读取论文不修改画稿');
+    await capture('capture-paper');
+  }
   input('#sci-paper', '首先，读取数据，然后去噪，随后训练，最后验证。');
   click('#sci-outline');
   await ready();

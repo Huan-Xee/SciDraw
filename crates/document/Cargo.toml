@@ -13,5 +13,5 @@ uuid = { version = "1", features = ["v4"] }
 [dev-dependencies]
 scidraw-storage = { path = "../storage" }
 
-[target.'cfg(target_os = "macos")'.dev-dependencies]
+[target.'cfg(any(target_os = "macos", windows))'.dev-dependencies]
 scidraw-rendering = { path = "../rendering" }

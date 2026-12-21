@@ -1,10 +1,10 @@
-// Real macOS controls and WebKit. No preferences, grants or models outside the private QA host.
+// Run in the native desktop WebView with isolated preferences, grants and documents.
 (async () => {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const q = (selector) => document.querySelector(selector);
   const state = () => window.snapshot;
   const doc = () => state().doc;
-  const signal = (stage, code) => window.post('__qa', { stage, code });
+  const signal = (stage, code) => window.post('__qa', { stage, code, dpr: window.devicePixelRatio });
   const cmd = (action) => window.scidrawCanvas.command(action);
   const check = (ok, name) => {
     if (!ok)
@@ -48,6 +48,10 @@
     check(doc().revision === old + 1, 'one history event ' + name);
   };
   function screen(x, y) {
+    if (navigator.platform.startsWith('Win')) {
+      const p = new DOMPoint(x, y).matrixTransform(q('#canvas').getScreenCTM());
+      return { clientX: p.x, clientY: p.y };
+    }
     const r = q('#canvas').getBoundingClientRect(),
       b = doc().boards[0];
     return { clientX: r.left + (r.width * x) / b.widthMm, clientY: r.top + (r.height * y) / b.heightMm };
@@ -139,6 +143,9 @@
   trace('shape', [18, 19], [61, 45]);
   await changed('create rectangle', () => release([61, 45]));
   const box = active().frameMm;
+  if (navigator.platform.startsWith('Win')) {
+    check(box.x === 18 && box.y === 19 && box.w === 43 && box.h === 26, 'exact mm ' + JSON.stringify(box));
+  }
   check(
     Math.abs(box.w - 43) < 0.3 && Math.abs(box.h - 26) < 0.3 && !q('[data-aspect-lock]').checked,
     'free rectangle ' + JSON.stringify(box),
@@ -194,7 +201,13 @@
     const b = hit.getBoundingClientRect();
     const x = b.left + b.width / 2,
       y = b.top + b.height / 2;
-    const p = { clientX: x + dx, clientY: y + dy };
+    // A fractional CSS height can make the SVG a fraction of a pixel
+    // narrower than its box. Drag through the same fraction of the drawing.
+    const drawing = q('#canvas');
+    const ratio = navigator.platform.startsWith('Win')
+      ? (drawing.getScreenCTM().a * doc().boards[0].widthMm) / drawing.getBoundingClientRect().width
+      : 1;
+    const p = { clientX: x + dx * ratio, clientY: y + dy * ratio };
     point(hit, 'down', { clientX: x, clientY: y }, opts);
     point(window, 'move', p, opts);
     if (hit.hasAttribute('data-rotate') || hit.hasAttribute('data-skew'))
@@ -323,6 +336,10 @@
   check(active().flipX && active().skewDeg === 10, 'flip skew');
   trace('shape', [66, 60], [124, 82]);
   await changed('another rectangle', () => release([124, 82]));
+  if (navigator.platform.startsWith('Win')) {
+    const rect = active().frameMm;
+    check(rect.x === 66 && rect.y === 60 && rect.w === 58 && rect.h === 22, 'exact second rectangle');
+  }
   cmd('appearance');
   await until(() => q('#style-fill'), 'open paint tab');
   style('style-fill', '#ebf8f2');
@@ -398,7 +415,15 @@
   check(q('#dialog[open]') && choose().textContent === 'I', 'cancel recording');
   choose().click();
   await until(() => choose().getAttribute('aria-pressed') === 'true', 'recording shortcut');
-  key('s', { metaKey: true, code: 'KeyS' });
+  const windows = navigator.platform.startsWith('Win');
+  const primary = windows ? {ctrlKey: true} : {metaKey: true};
+  if (windows) {
+    check(q('[data-bind=copyStyle]').textContent === 'Ctrl+Alt+C', 'Windows format key');
+    check(q('[data-bind=ungroup]').textContent === 'Ctrl+Shift+G', 'Windows group key');
+    key('y', { ctrlKey: true, code: 'KeyY' });
+    await until(() => q('.key-warning')?.textContent.includes('系统'), 'reserved Windows redo');
+  }
+  key('s', { ...primary, code: 'KeyS' });
   await until(() => q('.key-warning'), 'reserved command');
   key('u', { code: 'KeyU' });
   await until(
@@ -426,6 +451,24 @@
   key('Escape');
   await settings('keys');
   check(choose().textContent === 'U', 'saved shortcut');
+  if (windows) {
+    choose().click();
+    await until(() => choose().getAttribute('aria-pressed') === 'true', 'recording Windows Ctrl');
+    key('U', { ctrlKey: true, shiftKey: true, code: 'KeyU' });
+    await until(
+      () => state().appPrefs.shortcuts.sampler === 'Cmd+Shift+U' && choose().textContent === 'Ctrl+Shift+U',
+      'display Windows modifier',
+    );
+    await done();
+    key('u', { code: 'KeyU' });
+    await wait(70);
+    check(!q('#desk.sampling'), 'replaced sampler chord');
+    key('U', { ctrlKey: true, shiftKey: true, code: 'KeyU' });
+    await until(() => q('#color-target:not([hidden]) [data-role=fill]'), 'invoke Windows Ctrl shortcut');
+    key('Escape');
+    await settings('keys');
+    check(choose().textContent === 'Ctrl+Shift+U', 'reopen Windows binding');
+  }
   choose().click();
   await until(() => choose().getAttribute('aria-pressed') === 'true', 'recording shortcut');
   key('Backspace');
@@ -442,5 +485,10 @@
   await done();
   await until(bar, 'restore quickbar');
   check(doc().revision === currentRevision, 'settings do not change artwork');
-  signal('design-ok');
+  window.post('__qa', {
+    stage: 'design-ok',
+    dpr: window.devicePixelRatio,
+    width: window.innerWidth,
+    canvasWidth: q('#canvas').getBoundingClientRect().width,
+  });
 })().catch((e) => window.post('__qa', { stage: 'failed', error: String(e) + ' ' + e.stack }));

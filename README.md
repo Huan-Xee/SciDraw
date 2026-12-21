@@ -3,7 +3,7 @@
 <h1 align="center">SciDraw</h1>
 
 <p align="center"><strong>Draw a scientific figure. Select what you want AI to change.</strong><br>
-A lightweight, offline editor for Apple Silicon Macs, built with Rust and Tauri 2.</p>
+An offline editor for Apple Silicon Macs and Windows x64, built with Rust and Tauri 2.</p>
 
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="docs/i18n/zh-Hant.md">繁體中文</a> · <a href="docs/i18n/fr.md">Français</a> · <a href="docs/i18n/ja.md">日本語</a> · <a href="docs/i18n/de.md">Deutsch</a> · <a href="docs/i18n/es.md">Español</a>
@@ -16,9 +16,11 @@ A lightweight, offline editor for Apple Silicon Macs, built with Rust and Tauri 
   <a href="#build-from-source">Build from source</a>
 </p>
 
-SciDraw helps you turn a method, a table or a micrograph into an editable figure for a paper. Arrange the panels by hand, then ask an AI assistant through **MCP or the CLI** to revise a selected branch of your diagram. Compare the proposed change with your original, approve it and keep editing the same objects. One **⌘Z** undoes the whole change.
+SciDraw helps you turn a method, a table or a micrograph into an editable figure for a paper. Arrange the panels by hand, then ask an AI assistant through **MCP or the CLI** to revise a selected branch of your diagram. Compare the proposed change with your original, approve it and keep editing the same objects. Press **⌘Z** on Mac or **Ctrl+Z** on Windows to undo the whole change.
 
-**SciDraw 1.6.0** · 24.71 MB including the CLI · 12,759 library entries · 13 MCP tools · Apple Silicon, macOS 13 or later
+**SciDraw 1.6.0 for Mac** · 24.71 MB including the CLI · 12,759 library entries · 13 MCP tools · Apple Silicon, macOS 13 or later
+
+**Windows 11 x64** · [Build the unsigned test package from main](#build-from-source). The v1.6.0 release includes the Mac app and examples.
 
 ![SciDraw in English with a 25-cell sampling band selected and the component settings open.](docs/verification/build20/en.png)
 
@@ -74,9 +76,11 @@ For structural changes, select the affected nodes and connections and grant **Pa
 
 ## Build from source
 
-For a quick local preview and focused tests, see the [desktop development guide](apps/desktop/README.md). From v1.7 onward, new features target Simplified Chinese and English. Existing projects retain their original text.
+Both platforms use `main`. For a quick local preview and focused tests, see the [desktop development guide](apps/desktop/README.md). From v1.7 onward, new features target Simplified Chinese and English. Existing projects retain their original text.
 
-Use an Apple Silicon Mac with Xcode and the macOS SDK, stable Rust via rustup, Node.js 22.13 or newer and npm. The first build downloads dependencies.
+**Windows 11 x64** · Follow the [Windows setup and test plan](WINDOWS_PORTING.md). From PowerShell 7, run `./Scripts/build-windows.ps1 -Package` to create a local test ZIP. See the [project handoff](PROJECT_CONTEXT.md) for verified features and remaining hardware checks.
+
+**macOS** · Use an Apple Silicon Mac with Xcode and the macOS SDK, stable Rust via rustup, Node.js 22.13 or newer and npm. The first build downloads dependencies.
 
 ~~~sh
 git clone https://github.com/Huan-Xee/SciDraw.git

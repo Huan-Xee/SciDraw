@@ -1,10 +1,15 @@
 //! Compiled out of the distributed app. Isolated defaults, pasteboard,
 //! application support, bridge endpoint, process identities and test files.
 use crate::{Desktop, Host, Res};
+#[cfg(target_os = "macos")]
 use block2::RcBlock;
+#[cfg(target_os = "macos")]
 use objc2::MainThreadMarker;
+#[cfg(target_os = "macos")]
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+#[cfg(target_os = "macos")]
 use objc2_foundation::{NSDictionary, NSError, NSNumber, NSString};
+#[cfg(target_os = "macos")]
 use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
 use serde_json::Value;
 use std::{
@@ -16,6 +21,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager, WebviewWindow};
+#[cfg(target_os = "macos")]
 fn capture(win: WebviewWindow, path: PathBuf) -> Res<()> {
     let reply = win.clone();
     win.with_webview(move |wv| {
@@ -60,6 +66,11 @@ fn capture(win: WebviewWindow, path: PathBuf) -> Res<()> {
     .map_err(|e| e.to_string())
 }
 
+#[cfg(windows)]
+#[path = "windows/capture.rs"]
+mod webview;
+#[cfg(windows)]
+use webview::capture;
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 fn handoff() -> bool {
     std::env::args().nth(1).as_deref() == Some("--qa-handoff")
@@ -111,6 +122,10 @@ pub fn watch(app: &AppHandle) {
     let folder = std::env::temp_dir().join(format!("scidraw-client-{}", uuid::Uuid::new_v4()));
     crate::storage::directory(&folder).unwrap();
     eprintln!("QA client {}", folder.display());
+    #[cfg(windows)]
+    if languages() || figures() {
+        eprintln!("QA installed OCR {:?}", crate::vision::installed_ocr());
+    }
     DIR.set(folder).unwrap();
     let window = app.get_webview_window("main").unwrap();
     thread::spawn(move || {
@@ -282,6 +297,7 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
         | "capture-tex"
         | "capture-journal"
         | "capture-studio"
+        | "capture-paper"
         | "capture-pack"
         | "capture-diagram"
         | "capture-colors"
@@ -298,12 +314,13 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             capture(app.get_webview_window("main").unwrap(), path)?;
         }
         "view-min" | "view-small" | "view-mid" | "view-normal" | "view-compact" | "view-tight"
-        | "view-labels" | "view-wide" | "view-expanded" => {
+        | "view-labels" | "view-wide" | "view-expanded" | "view-boundary" => {
             let (w, h) = match stage {
                 "view-min" => (830., 560.),
                 "view-small" => (900., 620.),
                 "view-compact" => (981., 640.),
                 "view-tight" => (1101., 720.),
+                "view-boundary" => (1120., 720.),
                 "view-mid" => (1121., 720.),
                 "view-labels" => (1291., 800.),
                 "view-wide" => (1401., 800.),
@@ -311,6 +328,19 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
                 _ => (1280., 800.),
             };
             let win = app.get_webview_window("main").unwrap();
+            // A simulated WebView2 scale changes CSS pixels independently
+            // of the monitor's native DPI. Keep the logical test width fixed.
+            #[cfg(windows)]
+            let (w, h) =
+                if let Some(scale) = message["dpr"].as_f64().filter(|s| (0.5..=4.).contains(s)) {
+                    let monitor = win.scale_factor().map_err(|e| e.to_string())?;
+                    eprintln!("QA webview scale {scale} monitor {monitor} target {w}");
+                    // WebView2 rounds fractional viewport extents up to CSS
+                    // pixels. Use the lower physical pixel for fractional DPI.
+                    ((w * scale).floor() / monitor, (h * scale).floor() / monitor)
+                } else {
+                    (w, h)
+                };
             win.set_size(tauri::LogicalSize::new(w, h))
                 .map_err(|e| e.to_string())?;
             win.center().map_err(|e| e.to_string())?;
@@ -335,7 +365,8 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
             });
         }
         "start-client" if handoff() && host.driver.is_none() => {
-            let process = Command::new("python3")
+            let process = Command::new(if cfg!(windows) { "python" } else { "python3" })
+                .env("PYTHONUTF8", "1")
                 .arg(concat!(
                     env!("CARGO_MANIFEST_DIR"),
                     "/../../../Tests/client.py"
@@ -354,6 +385,13 @@ pub fn step(host: &mut Desktop, app: &AppHandle, message: &Value) -> Res<()> {
         | "handoff-ok" | "workspace-ok" | "publication-ok" | "production-ok" => {
             let path = dir().join("roundtrip.scidraw");
             let expected = host.work.doc();
+            #[cfg(windows)]
+            if matches!(stage, "workspace-ok" | "design-ok") {
+                eprintln!(
+                    "QA scale {} viewport {} canvas {}",
+                    message["dpr"], message["width"], message["canvasWidth"]
+                );
+            }
             if stage == "agent-ok" {
                 let folder = host.work.root().join("Agent Output");
                 if crate::storage::decode(&crate::storage::read(&folder.join("Trial.scidraw"))?)?

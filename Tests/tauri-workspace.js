@@ -1,9 +1,9 @@
-// Real WebKit controls, disposable workspace, no access to the user's documents.
+// Real webview controls, disposable workspace, no access to the user's documents.
 (async () => {
   const q = (s) => document.querySelector(s);
   const state = () => window.snapshot;
   const doc = () => state().doc;
-  const signal = (stage) => window.post('__qa', { stage });
+  const signal = (stage) => window.post('__qa', { stage, dpr: window.devicePixelRatio });
   const delay = (n) => new Promise((resolve) => setTimeout(resolve, n));
   const check = (value, message) => {
     if (!value) throw new Error(message);
@@ -15,7 +15,7 @@
     }
     throw new Error(
       name +
-        ' / ' +
+      ' / viewport ' + innerWidth + ' DPR ' + devicePixelRatio + ' / ' +
         state()?.doc.revision +
         ' / ' +
         (q('#problem')?.textContent || q('#toast')?.textContent || ''),
@@ -76,7 +76,7 @@
   const first = state().activePage;
   const original = JSON.stringify(doc().nodes);
   signal('view-normal');
-  await wait(() => innerWidth === 1280, '正常窗口');
+  await wait(() => innerWidth === 1280, '正常窗口 ' + devicePixelRatio);
   act('pageAdd', 'footer');
   q('#sheet-name').value = '实验结果';
   q('#sheet-w').value = 180;
@@ -108,6 +108,23 @@
   check(doc().guides.length === 1, '删除参考线');
   await undo();
   check(doc().guides[1].mm === 42, '参考线撤销');
+  if (navigator.userAgent.includes('Windows')) {
+    const key = (target, options = {}) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'y', ctrlKey: true, bubbles: true, cancelable: true, ...options,
+      }));
+    const before = doc().revision;
+    check(key(q('#query')), '输入框不应接管画布重做');
+    check(key(q('#desk'), { isComposing: true }), '输入法组合不应触发重做');
+    check(key(q('#desk'), { altKey: true }), 'AltGr 不应触发重做');
+    await delay(80);
+    check(doc().revision === before && doc().guides.length === 2, '输入时画稿已变化');
+    q('#desk').focus();
+    await changed('Ctrl+Y 重做', () => check(!key(q('#desk')), '未接管画布重做'));
+    check(doc().guides.length === 1, '重做参考线删除');
+    await undo();
+    check(doc().guides[1].mm === 42, '撤销重做后参考线不变');
+  }
   act('gridSettings', '#bar');
   click('#guides-visible');
   check(q('#reference-lines').hidden, '隐藏参考线');
@@ -215,12 +232,17 @@
   await undo();
   for (const [event, w] of [
     ['view-min', 830],
+    ['view-boundary', 1120],
     ['view-mid', 1121],
     ['view-normal', 1280],
   ]) {
     signal(event);
-    await wait(() => innerWidth === w, '工作台宽度 ' + w);
+    // The 1121 CSS-pixel target is 1401.25 device pixels at 125%. WebView2
+    // may round twice. Always verify the actual media query on both sides.
+    const fractional = navigator.userAgent.includes('Windows') && w === 1121 && devicePixelRatio === 1.25;
+    await wait(() => innerWidth === w || (fractional && innerWidth === 1122), '工作台宽度 ' + w);
     await delay(180);
+    check(matchMedia('(min-width: 1121px)').matches === (w >= 1121), '响应式分界 ' + w);
     for (const sel of ['#bar', 'footer', '#stage']) {
       const el = q(sel);
       check(
@@ -236,5 +258,10 @@
     );
     check(frame().width > 100, '多画板画布尺寸异常');
   }
-  signal('workspace-ok');
+  window.post('__qa', {
+    stage: 'workspace-ok',
+    dpr: window.devicePixelRatio,
+    width: window.innerWidth,
+    canvasWidth: frame().width,
+  });
 })().catch((e) => window.post('__qa', { stage: 'failed', error: String(e) + ' ' + e.stack }));

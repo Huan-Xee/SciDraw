@@ -260,21 +260,25 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
             "settings",
             tr("设置…"),
             true,
-            Some("Cmd+Comma"),
+            Some("CmdOrCtrl+Comma"),
         )?)
         .item(&languages)
-        .separator()
+        .separator();
+    #[cfg(target_os = "macos")]
+    let about = about
         .hide_with_text(tr("隐藏 SciDraw"))
-        .quit_with_text(tr("退出 SciDraw"))
-        .build()?;
+        .quit_with_text(tr("退出 SciDraw"));
+    #[cfg(windows)]
+    let about = about.text("exitSciDraw", tr("退出 SciDraw"));
+    let about = about.build()?;
     let file = group("文件")?;
     for (id, title, key) in [
-        ("new", "新建…", "Cmd+N"),
-        ("open", "打开…", "Cmd+O"),
-        ("save", "保存", "Cmd+S"),
-        ("saveAs", "另存为…", "Cmd+Shift+S"),
+        ("new", "新建…", "CmdOrCtrl+N"),
+        ("open", "打开…", "CmdOrCtrl+O"),
+        ("save", "保存", "CmdOrCtrl+S"),
+        ("saveAs", "另存为…", "CmdOrCtrl+Shift+S"),
         ("fork", "保存独立副本…", ""),
-        ("export", "导出…", "Cmd+Shift+E"),
+        ("export", "导出…", "CmdOrCtrl+Shift+E"),
         ("versions", "历史版本…", ""),
     ] {
         command(&file, id, title, key)?;
@@ -289,14 +293,14 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
             "undo",
             tr("撤销"),
             true,
-            Some("Cmd+Z"),
+            Some("CmdOrCtrl+Z"),
         )?)
         .item(&MenuItem::with_id(
             app,
             "redo",
             tr("重做"),
             true,
-            Some("Cmd+Shift+Z"),
+            Some("CmdOrCtrl+Shift+Z"),
         )?)
         .separator()
         .cut_with_text(tr("剪切"))
@@ -304,10 +308,10 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
         .paste_with_text(tr("粘贴"))
         .select_all_with_text(tr("全选"))
         .build()?;
-    command(&edit, "duplicate", "复制对象", "Cmd+D")?;
+    command(&edit, "duplicate", "复制对象", "CmdOrCtrl+D")?;
     command(&edit, "brush", "格式刷", "")?;
-    command(&edit, "copyStyle", "复制格式", "Cmd+Alt+C")?;
-    command(&edit, "pasteStyle", "粘贴格式", "Cmd+Alt+V")?;
+    command(&edit, "copyStyle", "复制格式", "CmdOrCtrl+Alt+C")?;
+    command(&edit, "pasteStyle", "粘贴格式", "CmdOrCtrl+Alt+V")?;
     command(&edit, "appearance", "设置外观…", "")?;
     for (id, label) in [
         ("repeat", "重复上一次操作"),
@@ -321,8 +325,8 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     let layout = group("排列")?;
     for (id, title, key) in [
         ("arrange", "智能排版…", ""),
-        ("group", "编组", "Cmd+G"),
-        ("ungroup", "取消编组", "Cmd+Shift+G"),
+        ("group", "编组", "CmdOrCtrl+G"),
+        ("ungroup", "取消编组", "CmdOrCtrl+Shift+G"),
         ("autoLayout", "自动布局", ""),
         ("boolean", "图形布尔运算…", ""),
     ] {
@@ -332,11 +336,11 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     for (id, title, key) in [
         ("pages", "管理画板…", ""),
         ("panels", "多图组合…", ""),
-        ("pageAdd", "新建画板…", "Cmd+Shift+N"),
+        ("pageAdd", "新建画板…", "CmdOrCtrl+Shift+N"),
         ("pageDuplicate", "复制当前画板", ""),
         ("pageRename", "重命名当前画板…", ""),
-        ("pagePrevious", "上一画板", "Cmd+Shift+Left"),
-        ("pageNext", "下一画板", "Cmd+Shift+Right"),
+        ("pagePrevious", "上一画板", "CmdOrCtrl+Shift+Left"),
+        ("pageNext", "下一画板", "CmdOrCtrl+Shift+Right"),
         ("pageRemove", "删除当前画板…", ""),
     ] {
         command(&pages, id, title, key)?;
@@ -351,19 +355,19 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
         .build()?;
     let view = group("视图")?;
     for (id, title, key) in [
-        ("fit", "适合窗口", "Cmd+0"),
-        ("plus", "放大", "Cmd+Equal"),
-        ("minus", "缩小", "Cmd+Minus"),
+        ("fit", "适合窗口", "CmdOrCtrl+0"),
+        ("plus", "放大", "CmdOrCtrl+Equal"),
+        ("minus", "缩小", "CmdOrCtrl+Minus"),
     ] {
         command(&view, id, title, key)?
     }
     view.append(&PredefinedMenuItem::separator(app)?)?;
     let mut check = Checks(vec![], choices);
     for (id, title, key) in [
-        ("smart", "智能对齐", "Cmd+Semicolon"),
-        ("rulers", "显示标尺", "Cmd+R"),
-        ("visible", "显示网格", "Cmd+Quote"),
-        ("snap", "网格对齐", "Cmd+Alt+Quote"),
+        ("smart", "智能对齐", "CmdOrCtrl+Semicolon"),
+        ("rulers", "显示标尺", "CmdOrCtrl+R"),
+        ("visible", "显示网格", "CmdOrCtrl+Quote"),
+        ("snap", "网格对齐", "CmdOrCtrl+Alt+Quote"),
     ] {
         let item = CheckMenuItem::with_id(app, id, tr(title), true, false, Some(key))?;
         view.append(&item)?;
@@ -375,7 +379,7 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
         tr("紧凑窗口"),
         true,
         false,
-        Some("Cmd+Alt+0"),
+        Some("CmdOrCtrl+Alt+0"),
     )?;
     check.0.push(compact.clone());
     let space = group("网格间距")?;
@@ -398,7 +402,7 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     command(&view, "guideClear", "清空当前画板参考线", "")?;
     view.append(&PredefinedMenuItem::separator(app)?)?;
     view.append(&compact)?;
-    command(&view, "find", "查找组件", "Cmd+K")?;
+    command(&view, "find", "查找组件", "CmdOrCtrl+K")?;
     command(&view, "check", "检查图稿", "")?;
     let science = SubmenuBuilder::new(app, tr("科研"))
         .text("workshop", tr("科研工具…"))
@@ -430,6 +434,7 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
             &about, &file, &edit, &insert, &layout, &pages, &view, &science, &packs, &win, &help,
         ],
     )?)?;
+    #[cfg(target_os = "macos")]
     win.set_as_windows_menu_for_nsapp()?;
     Ok(check)
 }

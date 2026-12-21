@@ -32,3 +32,14 @@ test('drawing keys follow remaps and ignore composition and dead keys', () => {
   assert.equal(titleWithKey(map, 'duplicate', 'Copy'), 'Copy');
   assert.equal(titleWithKey(map, 'sampler', 'Pick'), 'Pick  ⇧U');
 });
+test('Windows uses Ctrl for the primary modifier and leaves AltGr text alone', () => {
+  const key = { key: 'c', code: 'KeyC', ctrlKey: true, altKey: true };
+  assert.equal(chordOf(key, true), defaults.copyStyle);
+  assert.equal(displayKey(defaults.copyStyle, true), 'Ctrl+Alt+C');
+  assert.equal(chordOf({ key: 'g', ctrlKey: true, shiftKey: true }, true), defaults.ungroup);
+  assert.equal(displayKey(defaults.ungroup, true), 'Ctrl+Shift+G');
+  assert.equal(chordOf({ ...key, getModifierState: (name) => name === 'AltGraph' }, true), '');
+  assert.equal(chordOf({ ...key, key: '€', code: 'KeyE' }, true), '');
+  assert.equal(chordOf({ ...key, metaKey: true }, true), '');
+  assert.equal(chordOf({ ...key, isComposing: true }, true), '');
+});

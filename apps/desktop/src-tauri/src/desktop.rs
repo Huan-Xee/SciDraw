@@ -80,11 +80,21 @@ impl Desktop {
         s["snapEnabled"] = json!(self.prefs.smart);
         s["gridPrefs"] = json!(self.prefs.grid);
         s["shapePrefs"] = json!(self.prefs.shapes);
+        #[cfg(windows)]
+        {
+            s["ocrLanguages"] = json!(crate::vision::installed_ocr());
+        }
         if let Some(win) = app.get_webview_window("main") {
             let title = s["doc"]["title"]
                 .as_str()
                 .unwrap_or(self.prefs.language.tr("未命名图稿"));
-            let _ = win.set_title(&format!("{title}  —  SciDraw"));
+            let marker = if cfg!(windows) && self.work.dirty {
+                "*"
+            } else {
+                ""
+            };
+            let _ = win.set_title(&format!("{marker}{title}  —  SciDraw"));
+            #[cfg(target_os = "macos")]
             let _ = invoke(
                 "edited",
                 json!({"dirty":self.work.dirty,"path":self.work.location}),

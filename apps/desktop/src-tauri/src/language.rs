@@ -45,6 +45,11 @@ impl Language {
     }
 
     pub fn system() -> Self {
+        #[cfg(windows)]
+        {
+            Self::preferred(&crate::platform::locale())
+        }
+        #[cfg(target_os = "macos")]
         objc2::rc::autoreleasepool(|_| {
             objc2_foundation::NSLocale::preferredLanguages()
                 .firstObject()

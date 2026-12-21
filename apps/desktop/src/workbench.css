@@ -425,6 +425,17 @@ html:not(:lang(zh)) .named .tile > span {
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
+/* WebView2's fonts can need a third line for full scientific names. */
+html[data-platform='windows']:not(:lang(zh)) .named .tile {
+  min-height: 77px;
+  height: 100%;
+  padding-block: 6px;
+}
+html[data-platform='windows']:not(:lang(zh)) .named .tile > span {
+  display: block;
+  -webkit-line-clamp: unset;
+  flex-shrink: 0;
+}
 html:not(:lang(zh)) .catalog-links {
   gap: 4px;
 }

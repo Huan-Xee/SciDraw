@@ -1,5 +1,7 @@
 # SciDraw 桌面工作台
 
+Mac 和 Windows 共用 `main`。WKWebView 与 WebView2 加载同一前端，文档操作共用 Rust 实现，原生服务按平台编译。两端从同一提交验证功能。
+
 ## 日常开发与快速测试
 
 从 v1.7 起优先让用户尽早试到完整功能。新增界面、工具提示和用户说明只维护简体中文与英文。保留已有译本、图稿中的语言标记和用户原文。每次只运行与本轮改动相关的检查，发布前再跑完整矩阵。
@@ -22,7 +24,9 @@ v1.6 的翻译测试和构建脚本仍按七种语言校验。首次新增中英
 
 ## 首次准备和完整回归
 
-开发环境需要 Node.js、npm、Rust 和 macOS 命令行工具。本地资源来自 `resources/` 和 `packages/shapes/`。首次准备环境时，从本目录 `apps/desktop/` 执行以下命令。依赖已就绪且锁文件没变时复用缓存。
+**Windows 11 x64**　按 [Windows 环境与构建步骤](../../WINDOWS_PORTING.md#从源码构建)准备 PowerShell 7、WebView2 和工具链。从仓库根目录运行 `pwsh -NoProfile -File Scripts/test-windows.ps1 -NoGui` 构建并检查非图形部分。已有最新调试版时用 `pwsh -NoProfile -File Scripts/test-windows.ps1 -GuiOnly -Scenario design` 单测设计窗口。正式回归去掉筛选参数。见[便携包使用说明](../../docs/windows/START.zh-CN.md)。
+
+**macOS**　开发环境需要 Node.js、npm、Rust 和 macOS 命令行工具。本地资源来自 `resources/` 和 `packages/shapes/`。首次准备环境时，从本目录 `apps/desktop/` 执行以下命令。依赖已就绪且锁文件没变时复用缓存。
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -34,7 +38,7 @@ npm run tauri -- dev
 
 `npm run dev` 只启动 127.0.0.1 上的 Vite 服务，端口为 1420。完整工作台依赖 Tauri 注入的 IPC。运行 `npm run build` 会生成 `dist/`，原生构建由 `src-tauri/tauri.conf.json` 使用该目录。应用打包、CLI 和桥接安装请参阅[中文项目说明](../../README.zh-CN.md)。
 
-正式发布前，从仓库根目录执行 `./Scripts/test.sh`，先核对独立图库工具的锁文件，再运行前端、Rust 和十轮隔离实窗测试。每轮均验证原生工程保存重开和 PDF、SVG、PNG 导出。
+Mac 正式发布前，从仓库根目录执行 `./Scripts/test.sh`，先核对独立图库工具的锁文件，再运行前端、Rust 和十轮隔离实窗测试。每轮均验证原生工程保存重开和 PDF、SVG、PNG 导出。
 
 | 轮次 | 调试参数 | 验收内容 |
 | --- | --- | --- |
@@ -47,7 +51,7 @@ npm run tauri -- dev
 | 9 | `--qa-production` | [格式刷、布尔运算、组合图、历史版本和恢复](../../Tests/tauri-production.js) |
 | 10 | `--qa-figures` | [合成 PDF 识图、逐次审批重绘、Excel 和图表、照片、最小窗口及刊印提示](../../Tests/tauri-figures.js) |
 
-可选的官方 SDK 对照测试在项目根目录执行下列命令，先运行一次完整测试以构建调试版。依赖仅安装在临时文件夹中，应用运行时无需 Node.js 或 SDK。测试只操作本机合成图稿，不调用模型。
+Mac 可选的官方 SDK 对照测试在项目根目录执行下列命令，先运行一次完整测试以构建调试版。依赖仅安装在临时文件夹中，应用运行时无需 Node.js 或 SDK。测试只操作本机合成图稿，不调用模型。
 
 ~~~sh
 sdk_root="$(mktemp -d)"

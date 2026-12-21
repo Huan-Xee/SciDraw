@@ -249,6 +249,29 @@ impl Desktop {
                         .call(json!({"action":"draft","ops":r["ops"].take()}))?,
                 )
             }
+            #[cfg(windows)]
+            "paper" => {
+                let bytes = if self.testing {
+                    #[cfg(debug_assertions)]
+                    {
+                        include_bytes!("../../../../docs/verification/rust/handoff.pdf").to_vec()
+                    }
+                    #[cfg(not(debug_assertions))]
+                    {
+                        return Err("未启用测试数据".into());
+                    }
+                } else {
+                    let Some(path) = self.choose("pdf")? else {
+                        return Ok(Value::Null);
+                    };
+                    storage::read(&path)?
+                };
+                let source = crate::media::Source::paper(bytes);
+                let reply = json!({"ticket":source.id});
+                self.media = Some(source);
+                return Ok(reply);
+            }
+            #[cfg(target_os = "macos")]
             "paper" if !self.testing => {
                 let Some(path) = self.choose("pdf")? else {
                     return Ok(Value::Null);

@@ -13,6 +13,8 @@ pub struct Source {
     pub(super) bytes: Arc<Vec<u8>>,
     pub photos: crate::photos::Photos,
     pub format: Option<String>,
+    #[cfg(windows)]
+    paper: bool,
 }
 impl Source {
     pub fn new(bytes: Vec<u8>) -> Self {
@@ -21,7 +23,20 @@ impl Source {
             bytes: Arc::new(bytes),
             format: None,
             photos: Default::default(),
+            #[cfg(windows)]
+            paper: false,
         }
+    }
+    #[cfg(windows)]
+    pub fn paper(bytes: Vec<u8>) -> Self {
+        Self {
+            paper: true,
+            ..Self::new(bytes)
+        }
+    }
+    #[cfg(windows)]
+    pub fn is_paper(&self) -> bool {
+        self.paper
     }
     fn image(&self, request: &Value, limit: usize) -> Res<Raster> {
         if request["ticket"] != self.id {
@@ -39,6 +54,14 @@ impl Source {
         raster::read(&self.bytes, page as usize, crop, limit)
     }
     pub fn read(&self, request: &Value) -> Res<Value> {
+        #[cfg(windows)]
+        if self.paper {
+            // This one-shot PDF cannot be reused as an OCR, photo or model input.
+            if request["ticket"] != self.id || request["kind"] != "paper" {
+                return Err("无法读取 PDF。".into());
+            }
+            return paper::extract(&self.bytes);
+        }
         if let Some(format) = &self.format {
             if request["kind"] != "table" || request["ticket"] != self.id {
                 return Err("请重新打开表格。".into());
@@ -119,6 +142,25 @@ pub async fn run(source: Source, mut request: Value) -> Res<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    fn paper_ticket_only_reads_text() {
+        let input = include_bytes!("../../../../docs/verification/rust/handoff.pdf");
+        let src = Source::paper(input.to_vec());
+        for kind in ["preview", "ocr", "model", "preparePhoto", "table"] {
+            assert!(src
+                .read(&json!({"kind":kind,"ticket":src.id,"page":1}))
+                .is_err());
+        }
+        assert!(src.read(&json!({"kind":"paper","ticket":"stale"})).is_err());
+        let text = src.read(&json!({"kind":"paper","ticket":src.id})).unwrap();
+        assert_eq!(text["pages"], 1);
+        assert_eq!(text["truncated"], false);
+        assert!(text["text"]
+            .as_str()
+            .unwrap()
+            .contains("Multi-origin forecasting"));
+    }
     #[test]
     fn local_model_gets_only_the_selected_pixels() {
         let src = Source::new(vision::example("png", crate::language::Language("en")).unwrap());

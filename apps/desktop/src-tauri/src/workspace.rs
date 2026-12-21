@@ -1,7 +1,7 @@
 #[path = "agent.rs"]
 mod agent;
-use crate::{language::Language, legacy, platform::MacServices, storage, Res};
-use scidraw_document::Engine;
+use crate::{language::Language, legacy, storage, Res};
+use scidraw_document::{Engine, Services};
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -23,8 +23,30 @@ pub fn is_pack(path: &Path) -> bool {
     has_extension(path, "scidrawpack") || has_extension(path, legacy::PACK)
 }
 
+pub struct DocumentServices {
+    recovery: storage::Recovery,
+}
+impl DocumentServices {
+    pub fn new(recovery: PathBuf) -> Res<Self> {
+        Ok(Self {
+            recovery: storage::Recovery::new(recovery),
+        })
+    }
+}
+impl Services for DocumentServices {
+    fn journal(&self, doc: &Value) -> bool {
+        self.recovery.commit(None, doc).is_ok()
+    }
+    fn try_journal(&self, previous: Option<&Value>, doc: &Value) -> Res<()> {
+        self.recovery.commit(previous, doc)
+    }
+    fn check(&self, scene: &Value) -> Value {
+        scidraw_rendering::check(scene)
+    }
+}
+
 pub struct Workspace {
-    engine: Engine<MacServices>,
+    engine: Engine<DocumentServices>,
     grants: std::collections::HashMap<String, agent::Grant>,
     language: Language,
     pub dirty: bool,
@@ -64,7 +86,7 @@ impl Workspace {
             grants: Default::default(),
             _lease: lease,
             language,
-            engine: Engine::new(MacServices::new(recovery.clone())?),
+            engine: Engine::new(DocumentServices::new(recovery.clone())?),
             dirty: false,
             history_warning: None,
             location: None,

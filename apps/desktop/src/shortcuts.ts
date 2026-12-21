@@ -1,9 +1,9 @@
-import { tr } from './i18n.ts';
+import { isWindows, tr } from './i18n.ts';
 import table from './shortcuts.json' with { type: 'json' };
 
 export type KeyMap = Record<string, string>;
 export const defaults: KeyMap = table.defaults;
-export const reserved = new Set(table.reserved);
+export const reserved = new Set([...table.reserved, ...(isWindows ? table.windowsReserved : [])]);
 export const names = (): KeyMap => ({
   pointer: tr('选择'),
   hand: tr('平移画布'),
@@ -37,7 +37,8 @@ export const names = (): KeyMap => ({
   workshop: tr('科研工具'),
 });
 export const shortcut = (map: KeyMap, action: string) => map?.[action] ?? defaults[action] ?? '';
-export function displayKey(chord: string) {
+export function displayKey(chord: string, windows = isWindows) {
+  if (windows) return chord.replace(/^Cmd\+/, 'Ctrl+');
   const key = chord.split('+').at(-1) ?? '';
   return (
     (chord.includes('Ctrl+') ? '⌃' : '') +
@@ -52,8 +53,12 @@ export function titleWithKey(map: KeyMap, action: string, name: string) {
   return hint ? name + '  ' + hint : name;
 }
 
-export function chordOf(e: KeyboardEvent) {
+export function chordOf(e: KeyboardEvent, windows = isWindows) {
   if (e.isComposing || e.keyCode === 229 || e.key === 'Dead' || e.key === 'Process') return '';
+  // The shared table uses Cmd for the primary modifier. Windows Ctrl maps
+  // to it, while OS shortcuts and AltGr text must stay with the system.
+  if (windows && (e.metaKey || e.getModifierState?.('AltGraph') ||
+      (e.ctrlKey && e.altKey && e.key.length === 1 && !/^[a-z0-9]$/i.test(e.key)))) return '';
   // Option can replace the printed letter with a symbol. The physical key
   // still identifies the configured command on those keyboards.
   const raw =
@@ -62,8 +67,8 @@ export function chordOf(e: KeyboardEvent) {
       : e.code?.replace(/^(?:Key|Digit)/, '') || e.key;
   if (!/^(?:[A-Z0-9]|F(?:[1-9]|1[0-9]))$/.test(raw)) return '';
   return (
-    (e.metaKey ? 'Cmd+' : '') +
-    (e.ctrlKey ? 'Ctrl+' : '') +
+    ((windows ? e.ctrlKey : e.metaKey) ? 'Cmd+' : '') +
+    (!windows && e.ctrlKey ? 'Ctrl+' : '') +
     (e.altKey ? 'Alt+' : '') +
     (e.shiftKey ? 'Shift+' : '') +
     raw

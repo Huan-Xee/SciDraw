@@ -160,9 +160,11 @@ impl Workspace {
         if name.is_empty()
             || name.chars().count() > 28
             || name.len() > 112
-            || name
-                .chars()
-                .any(|c| c.is_control() || matches!(c, '/' | ':'))
+            || name.chars().any(|c| {
+                c.is_control()
+                    || matches!(c, '/' | ':')
+                    || (cfg!(windows) && matches!(c, '\\' | '<' | '>' | '"' | '|' | '?' | '*'))
+            })
         {
             return Err("请填写版本名称，最多 28 个字符，不能含斜杠或冒号。".into());
         }

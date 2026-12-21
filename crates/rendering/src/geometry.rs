@@ -1,12 +1,19 @@
-//! Normalize path syntax once. PDF, PNG and preflight use the same measured
-//! Quartz path; SVG uses a freshly emitted command stream, never the input.
-use crate::{coord, ffi::*, number, svg::num, text::Label, Budget, Failure, Result, LIMIT};
+//! Parse and validate geometry once. Each backend supplies only path
+//! construction, exact bounds and its native color representation.
+use crate::{
+    bounds::*,
+    coord, number,
+    path::{Color, NativePath},
+    svg::num,
+    text::Label,
+    Budget, Failure, Result, LIMIT,
+};
 use serde_json::Value;
-use std::{fmt::Write, ptr::null};
+use std::fmt::Write;
 
 pub struct Ink {
     pub name: String,
-    pub color: Option<Owned>,
+    pub color: Option<Color>,
 }
 impl Ink {
     fn parse(value: Option<&Value>) -> Result<Self> {
@@ -25,10 +32,7 @@ impl Ink {
                     && s.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
             })
             .ok_or_else(error)?;
-        let rgb = u32::from_str_radix(&s[1..], 16).map_err(|_| error())?;
-        let c = |shift: u32| ((rgb >> shift) & 255) as f64 / 255.;
-        // SAFETY: component values are bounded to [0, 1]; Create returns +1.
-        let color = unsafe { Owned::take(CGColorCreateSRGB(c(16), c(8), c(0), 1.))? };
+        let color = crate::path::color(s)?;
         Ok(Self {
             name: s.to_owned(),
             color: Some(color),
@@ -38,13 +42,14 @@ impl Ink {
 pub enum Shape {
     Image(crate::photo::Photo),
     Label(Label),
-    Path { raw: Owned, svg: String },
+    Path { raw: NativePath, svg: String },
 }
 pub struct Gradient {
     pub start: Point,
     pub end: Point,
     pub color: String,
-    pub raw: Owned,
+    #[cfg(target_os = "macos")]
+    pub raw: Color,
 }
 impl Gradient {
     fn parse(value: &Value, first: &Ink) -> Result<Self> {
@@ -68,27 +73,13 @@ impl Gradient {
         if (end.x - start.x).hypot(end.y - start.y) < 1e-7 {
             return Err(Failure::invalid("渐变方向无效"));
         }
-        let rgb = |ink: &Ink| {
-            [1, 3, 5].map(|i| u8::from_str_radix(&ink.name[i..i + 2], 16).unwrap() as f64 / 255.)
-        };
-        let [r, g, b] = rgb(first);
-        let [u, v, w] = rgb(&second);
-        let components = [r, g, b, 1., u, v, w, 1.];
-        // SAFETY: two sRGB+alpha stops are passed by value. Core Graphics
-        // copies all eight components. Null locations mean equal spacing.
-        let raw = unsafe {
-            let space = Owned::take(CGColorSpaceCreateWithName(kCGColorSpaceSRGB))?;
-            Owned::take(CGGradientCreateWithColorComponents(
-                space.ptr(),
-                components.as_ptr(),
-                null(),
-                2,
-            ))?
-        };
+        #[cfg(target_os = "macos")]
+        let raw = crate::path::gradient(&first.name, &second.name)?;
         Ok(Self {
             start,
             end,
             color: second.name,
+            #[cfg(target_os = "macos")]
             raw,
         })
     }
@@ -110,7 +101,7 @@ fn transform(input: &Value) -> Result<Transform> {
     }
     Ok(m)
 }
-fn transformed_bounds(m: Transform, rect: Rect) -> Rect {
+pub(super) fn transformed_bounds(m: Transform, rect: Rect) -> Rect {
     let (cx, cy) = (rect.origin.x + rect.w / 2., rect.origin.y + rect.h / 2.);
     let (w, h) = (
         rect.w * m.a.abs() + rect.h * m.c.abs(),
@@ -171,9 +162,8 @@ impl Part {
                 let w = number(&fields["w"], "w", 1e-6, LIMIT)?;
                 let h = number(&fields["h"], "h", 1e-6, LIMIT)?;
                 let frame = Rect::new(x, y, w, h);
-                // SAFETY: positive, finite frame, clamped radii, no transform.
                 if kind == "ellipse" {
-                    let raw = unsafe { Owned::take(CGPathCreateWithEllipseInRect(frame, null()))? };
+                    let raw = NativePath::ellipse(frame)?;
                     let svg = format!(
                         r#"ellipse cx="{}" cy="{}" rx="{}" ry="{}""#,
                         num(x + w / 2.),
@@ -190,13 +180,7 @@ impl Part {
                         .unwrap_or(0.);
                     let rx = r.min(w / 2.);
                     let ry = r.min(h / 2.);
-                    let raw = unsafe {
-                        Owned::take(if r == 0. {
-                            CGPathCreateWithRect(frame, null())
-                        } else {
-                            CGPathCreateWithRoundedRect(frame, rx, ry, null())
-                        })?
-                    };
+                    let raw = NativePath::rect(frame, rx, ry)?;
                     let svg = format!(
                         r#"rect x="{}" y="{}" width="{}" height="{}" rx="{}" ry="{}""#,
                         num(x),
@@ -261,18 +245,15 @@ impl Part {
         let bounds = match &shape {
             Shape::Image(img) => transformed(img.frame),
             Shape::Label(line) => transformed(line.bounds),
-            // SAFETY: the affine transform and the path remain valid during
-            // the copy. Use the actual curve extrema for rotated paths.
-            Shape::Path { raw, .. } => unsafe {
+            Shape::Path { raw, .. } => {
                 if let Some(m) = matrix.as_deref() {
-                    let copy = Owned::take(CGPathCreateCopyByTransformingPath(raw.ptr(), m))?;
-                    let r = CGPathGetPathBoundingBox(copy.ptr());
+                    let r = raw.transformed_bounds(m)?;
                     let (x, y) = (m.a.hypot(m.c) * sw / 2., m.b.hypot(m.d) * sw / 2.);
                     Rect::new(r.origin.x - x, r.origin.y - y, r.w + 2. * x, r.h + 2. * y)
                 } else {
-                    CGPathGetPathBoundingBox(raw.ptr()).expand(sw / 2.)
+                    raw.bounds().expand(sw / 2.)
                 }
-            },
+            }
         };
         Ok(Self {
             id: String::new(),
@@ -362,7 +343,7 @@ impl Parser<'_> {
             y: self.number(true)?,
         })
     }
-    fn parse(&mut self, budget: &mut usize) -> Result<(Owned, String, f64)> {
+    fn parse(&mut self, budget: &mut usize) -> Result<(NativePath, String, f64)> {
         fn distance(a: Point, b: Point) -> f64 {
             (b.x - a.x).hypot(b.y - a.y)
         }
@@ -371,9 +352,7 @@ impl Parser<'_> {
         let mut has_segment = false;
         let mut length = 0.;
         let mut commands = 0;
-        // SAFETY: owned mutable path only exposed to Quartz in this scope.
-        let path = unsafe { Owned::take(CGPathCreateMutable())? };
-        let p = path.ptr();
+        let mut path = NativePath::new()?;
         self.spaces();
         while let Some(b) = self.peek() {
             let explicit = matches!(b, b'M' | b'L' | b'H' | b'V' | b'Q' | b'C' | b'Z');
@@ -399,26 +378,30 @@ impl Parser<'_> {
                 _ => Some(op),
             };
             output.push(op as char);
-            // SAFETY: p remains alive. Every argument is parsed and bounded
-            // before passing it to Quartz. No user-supplied transform exists.
-            unsafe {
-                let mut previous = CGPathGetCurrentPoint(p);
+            {
+                let mut previous = path.current();
                 match op {
                     b'M' | b'L' => {
                         let q = self.point(!explicit)?;
                         if op == b'M' {
-                            CGPathMoveToPoint(p, null(), q.x, q.y)
+                            path.move_to(q)
                         } else {
-                            CGPathAddLineToPoint(p, null(), q.x, q.y)
+                            path.line_to(q)
                         }
                         write!(output, "{} {}", num(q.x), num(q.y)).unwrap();
                     }
                     b'H' | b'V' => {
                         let v = self.number(!explicit)?;
                         if op == b'H' {
-                            CGPathAddLineToPoint(p, null(), v, previous.y)
+                            path.line_to(Point {
+                                x: v,
+                                y: previous.y,
+                            })
                         } else {
-                            CGPathAddLineToPoint(p, null(), previous.x, v)
+                            path.line_to(Point {
+                                x: previous.x,
+                                y: v,
+                            })
                         }
                         output.push_str(&num(v));
                     }
@@ -439,20 +422,20 @@ impl Parser<'_> {
                         )
                         .unwrap();
                         if op == b'Q' {
-                            CGPathAddQuadCurveToPoint(p, null(), a.x, a.y, b.x, b.y);
+                            path.quad_to(a, b);
                         } else {
                             let c = self.point(true)?;
                             length += distance(a, b);
                             previous = b;
-                            CGPathAddCurveToPoint(p, null(), a.x, a.y, b.x, b.y, c.x, c.y);
+                            path.curve_to(a, b, c);
                             write!(output, " {} {}", num(c.x), num(c.y)).unwrap();
                         }
                     }
-                    b'Z' => CGPathCloseSubpath(p),
+                    b'Z' => path.close(),
                     _ => return Err(self.error()),
                 }
                 if op != b'M' {
-                    length += distance(previous, CGPathGetCurrentPoint(p));
+                    length += distance(previous, path.current());
                 }
                 if !matches!(op, b'M' | b'Z') {
                     has_segment = true;

@@ -114,6 +114,7 @@ export interface EditorSnapshot extends Snapshot {
     summary: Record<string, { count: number; normal: number; highlight: number }>;
   }[];
   cli: string;
+  ocrLanguages?: string[];
 }
 
 interface Motion {

@@ -13,11 +13,22 @@ fn sidecar(path: &Path) -> PathBuf {
 }
 
 #[derive(PartialEq)]
-struct Stamp(u64, u64, u64, i64, i64);
+pub(super) struct Stamp(
+    pub(super) u64,
+    pub(super) u64,
+    pub(super) u64,
+    pub(super) i64,
+    pub(super) i64,
+);
+#[cfg(unix)]
 fn stamp(path: &Path) -> Option<Stamp> {
     let m = fs::symlink_metadata(path).ok()?;
     m.is_file()
         .then(|| Stamp(m.dev(), m.ino(), m.len(), m.mtime(), m.mtime_nsec()))
+}
+#[cfg(windows)]
+fn stamp(path: &Path) -> Option<Stamp> {
+    windows::stamp(&open(path).ok()?).ok()
 }
 
 struct Head {

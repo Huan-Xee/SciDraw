@@ -2,9 +2,10 @@
 use scidraw_archive::{object, pack, unpack};
 use scidraw_storage::{checkpoint, decode, digest, directory, encode, existing, lease, read, save};
 use serde_json::{json, Value};
+#[cfg(unix)]
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::{
     fs::{self, File},
-    os::unix::fs::{symlink, PermissionsExt},
     path::{Path, PathBuf},
 };
 use uuid::Uuid;
@@ -175,6 +176,7 @@ fn checkpoints_replace_complete_snapshots_in_a_private_directory() {
     let scratch = Scratch::create();
     let private = scratch.path("workspace");
     directory(&private).unwrap();
+    #[cfg(unix)]
     assert_eq!(
         fs::metadata(&private).unwrap().permissions().mode() & 0o077,
         0
@@ -187,6 +189,7 @@ fn checkpoints_replace_complete_snapshots_in_a_private_directory() {
         let restored: Value = serde_json::from_slice(&read(&path).unwrap()).unwrap();
         assert_eq!(restored, doc);
         assert_eq!(decode(&encode(&restored).unwrap()).unwrap(), doc);
+        #[cfg(unix)]
         assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o077, 0);
     }
     assert_eq!(fs::read_dir(private).unwrap().count(), 1);
@@ -253,6 +256,7 @@ fn stale_digest_busy_original_and_creation_race_preserve_the_file() {
     scratch.no_staging_files();
 }
 
+#[cfg(unix)]
 #[test]
 fn symlinks_are_never_followed_and_non_regular_files_are_refused() {
     let scratch = Scratch::create();
@@ -281,6 +285,56 @@ fn symlinks_are_never_followed_and_non_regular_files_are_refused() {
         .unwrap();
     assert!(read(&oversized).is_err());
     scratch.no_staging_files();
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_junctions_cannot_redirect_recovery_or_output_grants() {
+    use scidraw_storage::OutputDirectory;
+    use std::process::Command;
+
+    let scratch = Scratch::create();
+    let real = scratch.path("original");
+    let link = scratch.path("junction");
+    directory(&real.join("图稿")).unwrap();
+    // A junction needs no developer mode or symlink privilege. Only literal
+    // names inside this test's new directory are passed to PowerShell.
+    let status = Command::new("pwsh.exe")
+        .current_dir(&scratch.0)
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg("New-Item -ItemType Junction -Path junction -Target (Resolve-Path -LiteralPath original).Path -ErrorAction Stop | Out-Null")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(link.canonicalize().unwrap(), real.canonicalize().unwrap());
+    assert!(directory(&link).is_err());
+    assert!(lease(&link).is_err());
+    assert!(OutputDirectory::open(&link).is_err());
+    assert!(OutputDirectory::open(&link.join("图稿")).is_err());
+    assert!(OutputDirectory::open(&real.join("图稿")).is_ok());
+    assert!(!real.join(".workspace.lock").exists());
+    assert_eq!(fs::read_dir(real.join("图稿")).unwrap().count(), 0);
+    fs::remove_dir(link).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_unicode_paths_and_file_limits() {
+    let scratch = Scratch::create();
+    let root = scratch.path("论文 图件 · α");
+    directory(&root).unwrap();
+    let path = root.join("图 ①.scidraw");
+    save(&path, GEOLOGY, None).unwrap();
+    assert_eq!(read(&path).unwrap(), GEOLOGY);
+    assert!(save(&path, b"new", None).is_err());
+    assert_eq!(read(&path).unwrap(), GEOLOGY);
+    assert!(read(&root).is_err());
+    let oversized = scratch.path("oversized.scidraw");
+    File::create(&oversized)
+        .unwrap()
+        .set_len((32 << 20) + 1)
+        .unwrap();
+    assert!(read(&oversized).is_err());
 }
 
 #[test]

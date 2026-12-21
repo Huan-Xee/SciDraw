@@ -1,18 +1,22 @@
 //! The user chooses the paper and can edit extracted text before generation.
 //! The HTTP client cannot follow redirects or use a system proxy.
 use crate::Res;
+#[cfg(target_os = "macos")]
 use objc2::{
     class, msg_send,
     rc::{autoreleasepool, Allocated, Retained},
     runtime::AnyObject,
 };
+#[cfg(target_os = "macos")]
 use objc2_foundation::{NSData, NSString};
 use serde_json::{json, Value};
 use std::time::Duration;
 
+#[cfg(target_os = "macos")]
 #[link(name = "PDFKit", kind = "framework")]
 extern "C" {}
 
+#[cfg(target_os = "macos")]
 pub fn extract(bytes: &[u8]) -> Res<Value> {
     if bytes.len() > 32 * 1024 * 1024 || !bytes.starts_with(b"%PDF-") {
         return Err("请选择不超过 32 MiB 的 PDF 文件。".into());
@@ -59,6 +63,11 @@ pub fn extract(bytes: &[u8]) -> Res<Value> {
     })
 }
 
+#[cfg(windows)]
+#[path = "windows/pdf_text.rs"]
+mod pdf_text;
+#[cfg(windows)]
+pub use pdf_text::extract;
 pub async fn generate(port: u16, model: String, prompt: String) -> Res<String> {
     complete(port, &model, Value::String(prompt)).await
 }
@@ -161,6 +170,7 @@ mod tests {
         assert_eq!(answer, "输入 -> 结果");
     }
     #[test]
+    #[cfg(target_os = "macos")]
     fn exported_pdf_has_print_dimensions_and_selectable_multilingual_text() {
         // This check also runs without the optional Poppler comparison tools.
         let scene = json!({"width":156, "height":96, "parts":[

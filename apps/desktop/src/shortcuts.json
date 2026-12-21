@@ -31,6 +31,7 @@
     "recognize": "",
     "workshop": ""
   },
+  "windowsReserved": ["Cmd+Y", "Alt+F4"],
   "reserved": [
     "Cmd+A",
     "Cmd+C",

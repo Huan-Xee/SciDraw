@@ -67,10 +67,70 @@ fn vector_pdf_and_font_embedding() {
             let cols: Vec<_> = row.split_whitespace().collect();
             assert_eq!(cols[cols.len() - 5], "yes", "unembedded {row}");
         }
-        assert!(fonts.contains("PingFangSC"));
-        assert!(fonts.contains("HelveticaNeue"));
+        #[cfg(target_os = "macos")]
+        {
+            assert!(fonts.contains("PingFangSC"));
+            assert!(fonts.contains("HelveticaNeue"));
+        }
+        #[cfg(windows)]
+        {
+            assert!(fonts.contains("Arial"), "{fonts}");
+            assert!(fonts.contains("YaHei"), "{fonts}");
+        }
     }
 }
+#[cfg(windows)]
+#[test]
+fn windows_mixed_labels_preserve_weight_and_latin_face() {
+    let doc = scene(json!([
+        {"kind":"text","id":"normal","x":4,"y":12,"size":4,"fill":"#253653","text":"常规 N = 25"},
+        {"kind":"text","id":"bold","x":4,"y":24,"size":4,"fill":"#253653","weight":600,"text":"加粗 A & B < 10"}
+    ]));
+    let pdf = render(&doc, "pdf", 300).unwrap();
+    let names = String::from_utf8_lossy(&pdf);
+    let names = names
+        .lines()
+        .filter(|s| s.contains("/BaseFont "))
+        .collect::<Vec<_>>();
+    for face in [
+        "MicrosoftYaHei",
+        "MicrosoftYaHei-Bold",
+        "ArialMT",
+        "Arial-BoldMT",
+    ] {
+        assert!(
+            names.iter().any(|n| n.trim().ends_with(face)),
+            "{face} missing in {names:?}"
+        );
+    }
+    if let Some(text) = poppler("pdftotext", &["-", "-"], &pdf) {
+        assert_eq!(
+            text.split_whitespace().collect::<String>(),
+            "常规N=25加粗A&B<10"
+        );
+    }
+}
+#[cfg(windows)]
+#[test]
+fn windows_scientific_runs_and_long_mixed_labels() {
+    for label in [
+        "样品 Δα 25 µm，xᵢ² ≤ 10",
+        "Fig. 01 输入 ABC 输出 200 nm",
+        "p<0.05 与 α > β & γ",
+        &"甲A".repeat(12),
+        &"样本A".repeat(86),
+    ] {
+        let doc = scene(json!([{
+            "kind":"text","id":"run","x":1,"y":10,"size":0.5,"fill":"#253653","text":label
+        }]));
+        let pdf = render(&doc, "pdf", 300).unwrap_or_else(|e| panic!("{label}: {e}"));
+        if let Some(text) = poppler("pdftotext", &["-", "-"], &pdf) {
+            let compact = |s: &str| s.split_whitespace().collect::<String>();
+            assert_eq!(compact(&text), compact(label));
+        }
+    }
+}
+
 #[test]
 fn static_svg_size_escaping_and_ids() {
     let mut doc = drawing();
@@ -152,8 +212,22 @@ fn handoff_matches_archived_reference() {
         "Current vs archived handoff: {delta}/{} differing RGBA channels",
         rgba.len()
     );
-    // Font subpixel detail may differ across macOS versions.
+    // The original Apple-font threshold applies to Mac-to-Mac runs.
+    #[cfg(target_os = "macos")]
     assert!(delta < rgba.len() / 100);
+    #[cfg(windows)]
+    {
+        // Windows has different typefaces and antialiasing. Preserve the
+        // exact SVG check, and measure the magnitude of raster changes.
+        let error: u64 = rgba
+            .iter()
+            .zip(&old)
+            .map(|(a, b)| u64::from(a.abs_diff(*b)))
+            .sum();
+        let mean = error as f64 / (rgba.len() as f64 * 255.);
+        eprintln!("Normalized mean absolute channel difference: {mean}");
+        assert!(mean < 0.01);
+    }
     let pdf = render(&doc, "pdf", 300).unwrap();
     // The reference PDF has the original 26 words and coordinates, with
     // the updated PDF creator metadata.
@@ -161,16 +235,27 @@ fn handoff_matches_archived_reference() {
     if let Some(reference) = pdf_words(previous) {
         let words = pdf_words(&pdf).unwrap();
         assert!(!reference.is_empty());
-        assert_eq!(reference.len(), words.len());
-        let mut max_error = 0.0_f64;
-        for ((text1, coords1), (text2, coords2)) in reference.into_iter().zip(words) {
-            assert_eq!(text1, text2);
-            for (a, b) in coords1.into_iter().zip(coords2) {
-                max_error = max_error.max((a - b).abs() * 25.4 / 72.);
-            }
+        #[cfg(windows)]
+        {
+            // Different fonts can split a single run into several words.
+            let join = |items: &[(String, [f64; 4])]| {
+                items.iter().map(|p| p.0.as_str()).collect::<String>()
+            };
+            assert_eq!(join(&reference), join(&words));
         }
-        eprintln!("Current vs archived handoff: max PDF word coordinate error {max_error} mm");
-        assert!(max_error < 0.1);
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(reference.len(), words.len());
+            let mut max_error = 0.0_f64;
+            for ((text1, coords1), (text2, coords2)) in reference.into_iter().zip(words) {
+                assert_eq!(text1, text2);
+                for (a, b) in coords1.into_iter().zip(coords2) {
+                    max_error = max_error.max((a - b).abs() * 25.4 / 72.);
+                }
+            }
+            eprintln!("Current vs archived handoff: max PDF word coordinate error {max_error} mm");
+            assert!(max_error < 0.1);
+        }
     }
 }
 
@@ -411,4 +496,49 @@ fn local_sampler_ignores_canvas_chrome_and_composites_on_white() {
         Some("#808080" | "#7F7F7F")
     ));
     assert!(map.sample([-1., 0.]).is_none());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_preflight_measures_transformed_ink_in_document_mm() {
+    let board = scene(json!([
+        {"kind":"ellipse","x":1,"y":8,"w":4,"h":8,"fill":"#234567","stroke":"#000000",
+         "sw":0.6,"matrix":[1,0,1,1,-16,0]},
+        {"kind":"rect","x":1,"y":8,"w":4,"h":8,"r":1,"fill":"#234567","matrix":[1,0,1,1,-16,0]},
+        {"kind":"path","d":"M0 0 Q5 10 10 0","stroke":"#000000","sw":0.4,"matrix":[0,1,-1,0,0,0]},
+        {"kind":"text","x":5,"y":20,"text":"Label","size":4,"fill":"#234567","matrix":[1,0,0,1,-60,0]}
+    ]));
+    let warnings = check(&board);
+    assert_eq!(warnings.as_array().unwrap().len(), 4, "{warnings}");
+    let position = |i: usize, field: &str| {
+        assert_eq!(warnings[i]["code"], "OUT_OF_BOUNDS");
+        warnings[i]["position"][field].as_f64().unwrap()
+    };
+    let radius = 20_f64.sqrt() + 0.3 * 2_f64.sqrt();
+    assert!((position(0, "x") + 1. + radius).abs() < 1e-9);
+    assert!((position(0, "w") - 2. * radius).abs() < 1e-9);
+    assert!((position(1, "x") + 5. + 2_f64.sqrt()).abs() < 1e-9);
+    assert!((position(2, "x") + 5.2).abs() < 1e-9);
+    assert!((position(2, "w") - 5.4).abs() < 1e-9);
+    assert!((-56.0..-53.0).contains(&position(3, "x")));
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_sampler_handles_transparent_edges_and_invalid_points() {
+    let mut board = scene(json!([
+        {"kind":"rect","x":0,"y":0,"w":20,"h":20,"fill":"#000000","opacity":0.5},
+        {"kind":"rect","x":20,"y":20,"w":20,"h":20,"fill":"#BC2C3F","opacity":0}
+    ]));
+    board["transparent"] = true.into();
+    let colors = scidraw_rendering::Colors::render(&board).unwrap();
+    assert!(matches!(
+        colors.sample([3., 3.]).as_deref(),
+        Some("#808080" | "#7F7F7F")
+    ));
+    assert_eq!(colors.sample([27., 26.]).as_deref(), Some("#FFFFFF"));
+    assert_eq!(colors.sample([156., 96.]).as_deref(), Some("#FFFFFF"));
+    for pos in [[156.01, 96.], [f64::NAN, 0.], [1., f64::INFINITY]] {
+        assert!(colors.sample(pos).is_none());
+    }
 }

@@ -2,6 +2,8 @@
 
 [项目首页](README.md) · [中文介绍](README.zh-CN.md) · [English quick start](README.en.md) · [绘制与编辑](docs/design-1.6.md#简体中文) · [设置](#设置) · [第一次试画](#第一次试画) · [示例与对照](#示例与对照) · [AI 接入](docs/bridge.md) · [从源码构建](#在开发机重建)
 
+下文示例按 Mac 快捷键和菜单编写。Windows 的键位、文件位置和系统服务见 [Windows 试用说明](docs/windows/START.zh-CN.md)。
+
 ## 设置
 
 在 SciDraw 1.6.0（构建 21）中，按 **⌘,**、点工作台右下角的齿轮，或打开「SciDraw → 设置…」。
@@ -204,7 +206,7 @@ SciDraw 1.6 提供 13 个 MCP 工具。请在要使用的版本中重新「复�
 
 ## 在开发机重建
 
-日常改动可直接按[快速测试表](apps/desktop/README.md)选择对应命令，试用时运行开发版。下方完整测试和安装包流程用于发布前验证。
+日常改动可直接按[快速测试表](apps/desktop/README.md)选择对应命令，试用时运行开发版。两端从同一份 `main` 源码开发。Windows 按[构建和测试流程](WINDOWS_PORTING.md#从源码构建)执行，下方 Mac 完整测试和安装包流程用于发布前验证。
 
 请先安装稳定版 Rust、Cargo、rustfmt、Clippy 和 wasm32-unknown-unknown 编译目标。构建还需要含 macOS SDK 的 Xcode、Node.js 22.13 或更高版本和 npm。先进入仓库根目录。桌面应用可独立运行。开发用的 node_modules 和编译产物可以清理，构建与测试脚本会按锁文件恢复依赖。本机 npm 缓存完整时可离线恢复，新机器首次构建需要访问包源。
 
@@ -221,4 +223,4 @@ open dist/SciDraw.app
 
 ## 当前边界
 
-本版支持单窗口多画板。智能排版支持按连线分层和矩阵排版。完整多层时序网络库、任意 LaTeX 宏包、跨机字体替换和 Windows 版未交付。MCP 使用官方 TypeScript SDK 1.30.0 和独立 stdio 测试客户端验证，尚未逐一验证第三方 AI 产品。跨版本编辑前建议保留原始工程备份。调试窗口仅在调试构建中可用。
+本版支持单窗口多画板。智能排版支持按连线分层和矩阵排版。完整多层时序网络库、任意 LaTeX 宏包、跨机字体替换尚未交付。Windows x64 可从主线构建本机测试包，v1.6.0 正式附件保留 Mac 版和示例。MCP 使用官方 TypeScript SDK 1.30.0 和独立 stdio 测试客户端验证，尚未逐一验证第三方 AI 产品。跨版本编辑前建议保留原始工程备份。调试窗口仅在调试构建中可用。

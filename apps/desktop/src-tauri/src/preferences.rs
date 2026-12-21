@@ -79,15 +79,26 @@ impl Default for EditorDefaults {
 struct Bindings {
     defaults: BTreeMap<String, String>,
     reserved: HashSet<String>,
+    #[serde(rename = "windowsReserved")]
+    windows_reserved: HashSet<String>,
 }
 fn bindings() -> &'static Bindings {
     static KEYS: OnceLock<Bindings> = OnceLock::new();
     KEYS.get_or_init(|| {
-        serde_json::from_str(include_str!("../../src/shortcuts.json"))
-            .expect("built-in shortcut table")
+        let mut keys: Bindings = serde_json::from_str(include_str!("../../src/shortcuts.json"))
+            .expect("built-in shortcut table");
+        if cfg!(windows) {
+            keys.reserved.extend(keys.windows_reserved.drain());
+        }
+        keys
     })
 }
 fn valid_chord(s: &str) -> bool {
+    // On Windows the UI records physical Ctrl as the primary Cmd modifier.
+    // Reject a second spelling that could bypass collisions or menu chords.
+    if cfg!(windows) && s.contains("Ctrl+") {
+        return false;
+    }
     let mut key = s;
     for prefix in ["Cmd+", "Ctrl+", "Alt+", "Shift+"] {
         key = key.strip_prefix(prefix).unwrap_or(key);
@@ -165,10 +176,32 @@ impl EditorDefaults {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    fn windows_primary_modifier_cannot_duplicate_reserved_commands() {
+        let start = EditorDefaults::default();
+        for key in ["Ctrl+S", "Ctrl+U", "Cmd+Ctrl+U", "Cmd+Y", "Alt+F4", "Cmd+G"] {
+            assert!(
+                start
+                    .patched(&json!({"shortcuts":{"sampler":key}}))
+                    .is_err(),
+                "{key}"
+            );
+        }
+        let saved = start
+            .patched(&json!({"shortcuts":{"sampler":"Cmd+Shift+U"}}))
+            .unwrap();
+        assert_eq!(EditorDefaults::load(&json!(saved)), saved);
+    }
     #[test]
     fn shortcuts_validate_against_native_commands_and_remaining_defaults() {
         let start = EditorDefaults::default();
-        let valid = json!({"sampler":"U","duplicate":"Ctrl+Shift+D","pointer":"","effects":"V"});
+        let duplicate = if cfg!(windows) {
+            "Cmd+Shift+D"
+        } else {
+            "Ctrl+Shift+D"
+        };
+        let valid = json!({"sampler":"U","duplicate":duplicate,"pointer":"","effects":"V"});
         let custom = start
             .patched(&json!({"quickbar":false,"shortcuts":valid}))
             .unwrap();

@@ -3,7 +3,7 @@
 <h1 align="center">SciDraw</h1>
 
 <p align="center"><strong>你在画布上选中，AI 在选区里改图。</strong><br>
-面向科研插图的轻量桌面编辑器 · Rust + Tauri 2 · macOS Apple Silicon</p>
+面向科研插图的轻量桌面编辑器 · Rust + Tauri 2 · macOS Apple Silicon 与 Windows x64</p>
 
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="docs/i18n/zh-Hant.md">繁體中文</a> · <a href="docs/i18n/fr.md">Français</a> · <a href="docs/i18n/ja.md">日本語</a> · <a href="docs/i18n/de.md">Deutsch</a> · <a href="docs/i18n/es.md">Español</a>
@@ -17,11 +17,13 @@
   <a href="#从源码运行">从源码运行</a>
 </p>
 
-SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合图。打开一份工程，手动调好布局，再让你常用的 AI 助手通过 **MCP 或命令行**修改其中几个对象。你可以先看预览，确认后继续拖动、改字、编辑公式，或按一次 ⌘Z 撤销这批修改。
+SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合图。打开一份工程，手动调好布局，再让你常用的 AI 助手通过 **MCP 或命令行**修改其中几个对象。你可以先看预览，确认后继续拖动、改字、编辑公式，或按一次 ⌘Z（Windows 用 Ctrl+Z）撤销这批修改。
 
-**SciDraw 1.6.0**　应用 24.71 MB，含命令行工具 · 12,759 个组件库条目 · 13 个 MCP 工具 · 支持离线编辑与导出
+**SciDraw 1.6.0**　Mac 应用 24.71 MB，含命令行工具 · 12,759 个组件库条目 · 13 个 MCP 工具 · 支持离线编辑与导出
 
-**安装**　需要搭载 Apple 芯片、运行 macOS 13 或更高版本的 Mac。打开 DMG，将 `SciDraw.app` 拖到「应用程序」，再推出镜像。应用采用本机临时签名，未经 Apple 公证，macOS 可能阻止启动。[下载校验文件](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg.sha256) · [单独下载示例工程和表格](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-Examples.zip)
+**Windows 11 x64**　从[主线源码构建](#从源码运行)未签名测试包。v1.6.0 发布页提供 Mac 应用和示例。
+
+**Mac 安装**　需要搭载 Apple 芯片、运行 macOS 13 或更高版本的 Mac。打开 DMG，将 `SciDraw.app` 拖到「应用程序」，再推出镜像。应用采用本机临时签名，未经 Apple 公证，macOS 可能阻止启动。[下载校验文件](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg.sha256) · [单独下载示例工程和表格](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-Examples.zip)
 
 ![SciDraw 简体中文工作台，选中 25 格采样带后可在右侧修改高亮格数。](docs/verification/build20/zh-CN.png)
 
@@ -91,7 +93,7 @@ SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合
 ## 轻量化是怎样实现的
 
 - **Rust 处理图形和文档。** 原生端负责对象、撤销、布线、文字排版和导出。拖动与吸附使用 Rust 编译的 WebAssembly，指针移动时只更新变化的图形和连线。
-- **桌面端复用系统 WebKit。** [Tauri 2 在 macOS 上使用 WKWebView](https://v2.tauri.app/reference/webview-versions/)。工作台和编辑器共用 React、严格 TypeScript 和同一条 Vite 构建流程。图库按需解码，离线公式引擎首次使用时加载。[架构说明](docs/decisions.md)
+- **桌面端复用系统浏览器组件。** Windows 使用 WebView2。 [Tauri 2 在 macOS 上使用 WKWebView](https://v2.tauri.app/reference/webview-versions/)。工作台和编辑器共用 React、严格 TypeScript 和同一条 Vite 构建流程。图库按需解码，离线公式引擎首次使用时加载。[架构说明](docs/decisions.md)
 - **保留已绘制的图形。** 选择和缩放时复用连线路径，文档恢复日志按改动追加。在 300 个图元、285 条连线的同图测试中，选中连线的更新计算中位数从完整重算的 0.975 ms 降到 0.017 ms。该计时不含 WebKit 排版与绘制。[实测与导出对照](docs/acceptance.md) · [基准日志](docs/verification/build17/benchmark.log)
 - **可选紧凑窗口。** 按 ⌥⌘0 切换。侧栏可随时展开，画板物理尺寸和输出精度不变。Apple Silicon 构建 21 实测应用 24.71 MB，含命令行工具。安装镜像 17.25 MB，示例单独下载。
 
@@ -108,6 +110,8 @@ SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合
 
 ## 从源码运行
 
+Mac 与 Windows 使用同一个 `main`。Windows 用户请按 [Windows 路线](WINDOWS_PORTING.md) 准备开发环境，在 PowerShell 7 执行 `./Scripts/build-windows.ps1 -Package` 生成本机测试包。查看 [试用说明](docs/windows/START.zh-CN.md) 和 [项目现场](PROJECT_CONTEXT.md) 了解已测功能和待跨机确认项。
+
 在 Apple Silicon Mac 上准备 Xcode 与 macOS SDK、稳定版 Rust 和 rustup、Node.js 22.13+ 及 npm。首次构建需要联网获取依赖。
 
 ~~~sh
@@ -118,7 +122,7 @@ rustup target add wasm32-unknown-unknown
 open dist/SciDraw.app
 ~~~
 
-仓库提供源码与示例。构建脚本生成本机临时签名的应用，不含 Apple Developer ID 签名或公证。当前已验证 macOS Apple Silicon。
+仓库提供源码与示例。Mac 构建脚本生成本机临时签名的应用，不含 Apple Developer ID 签名或公证。当前已验证 macOS Apple Silicon。
 
 - [第一次试画](GUIDE.md#第一次试画) · [样例工程](GUIDE.md#示例与对照) · [插件与存储](docs/storage.md) · [导出与预检](docs/render.md)
 - [迁移与兼容性](docs/migration.md) · [构建、测试与打包](GUIDE.md#在开发机重建) · [日常开发与快速测试](apps/desktop/README.md) · [协议与设计说明](科研绘图软件开发说明书.md)

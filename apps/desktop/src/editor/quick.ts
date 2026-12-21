@@ -1,5 +1,5 @@
 import { defaults, displayKey, shortcut, titleWithKey } from '../shortcuts';
-import { tr } from '../i18n.ts';
+import { keyLabel, tr } from '../i18n.ts';
 import { desk, canvas, menu, dlg, esc, icon } from './elements';
 import { chosen, current, state, view, find, post, edit, tip } from './session';
 import { SciArrange } from './arrange';
@@ -57,14 +57,14 @@ const labels = (items: Item[]) => {
     route: ['route', tr('恢复自动布线'), 'connect', fixed || !first?.from || !first.points.length],
     bend: ['bend', tr('添加折点'), 'plus', fixed],
     repeat: ['repeat', tr('重复上一次操作'), 'repeat', !state.canRepeat || !items.length],
-    undo: ['undo', tr('撤销'), 'undo', !state.undo, '⌘Z'],
-    redo: ['redo', tr('重做'), 'redo', !state.redo, '⇧⌘Z'],
+    undo: ['undo', tr('撤销'), 'undo', !state.undo, keyLabel('⌘Z')],
+    redo: ['redo', tr('重做'), 'redo', !state.redo, keyLabel('⇧⌘Z')],
     selectAll: ['selectAll', tr('全选'), 'pointer', !current().nodes.length && !current().edges.length],
     shape: ['shape', tr('矩形'), 'shape'],
     text: ['text', tr('文字'), 'text'],
     gridSettings: ['gridSettings', tr('标尺与网格设置'), 'lattice'],
     fit: ['fit', tr('适合窗口'), 'fit'],
-    settings: ['settings', tr('设置…'), 'settings', false, '⌘,'],
+    settings: ['settings', tr('设置…'), 'settings', false, keyLabel('⌘,')],
     more: ['more', tr('更多操作'), 'more'],
   };
   for (const [name, entry] of Object.entries(entries))

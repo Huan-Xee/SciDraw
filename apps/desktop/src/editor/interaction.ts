@@ -1,4 +1,4 @@
-import { isLanguage, locale, tr, th } from '../i18n.ts';
+import { isLanguage, isWindows, locale, tr, th } from '../i18n.ts';
 import { actionFor, names, titleWithKey } from '../shortcuts';
 import { applyTheme, initialPreferences, type AppPreferences } from '../preferences';
 import { openSettings, refreshSettings } from './settings';
@@ -22,6 +22,7 @@ import {
   current,
   paper,
   pointer,
+  pointerSpace,
   tip,
   show,
   cancel,
@@ -563,13 +564,14 @@ window.addEventListener('pointermove', (e) => {
     );
     return;
   }
+  const space = pointerSpace();
   const { ux, uy, dx, dy, started } = graphics(
     'view.drag',
     e.clientX,
     e.clientY,
     t.px[0],
     t.px[1],
-    view.unit,
+    space.unit,
   );
   if (!t.moved && !started) return;
   if (!t.moved) quick.refresh();
@@ -580,7 +582,7 @@ window.addEventListener('pointermove', (e) => {
     position();
     return;
   }
-  const end = pointer(e);
+  const end = pointer(e, space);
   if (t.mode === 'sketch') {
     t.end = end;
     t.option = e.altKey;
@@ -1031,7 +1033,7 @@ function command(k: string, el?: HTMLElement) {
       break;
     case 'redo':
     case 'undo':
-      if (document.activeElement instanceof HTMLInputElement) {
+      if (document.activeElement?.matches('input, textarea, [contenteditable="true"]')) {
         document.execCommand(k);
         return;
       }
@@ -1271,7 +1273,12 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     return;
   }
-  if (state && e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'g') {
+  if (isWindows && state && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    if (!e.repeat) command('redo');
+    return;
+  }
+  if (!isWindows && state && e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'g') {
     e.preventDefault();
     command(e.shiftKey ? 'ungroup' : 'group');
     return;

@@ -196,7 +196,8 @@
   await until(()=>JSON.stringify(prefs())===before && window.snapshot.snapEnabled && window.snapshot.gridPrefs.visible && !window.snapshot.gridPrefs.snap,'restore defaults');
   check(!window.snapshot.enabled && window.snapshot.gridPrefs.step===5,'bridge or grid reset');
   await close();
-  document.body.dispatchEvent(new KeyboardEvent('keydown',{key:',',metaKey:true,bubbles:true}));
+  const modifier = navigator.userAgent.includes('Windows') ? {ctrlKey:true} : {metaKey:true};
+  document.body.dispatchEvent(new KeyboardEvent('keydown',{key:',',...modifier,bubbles:true}));
   await until(root,'command comma');
   document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
   await until(()=>!q('#dialog[open]'), 'escape');

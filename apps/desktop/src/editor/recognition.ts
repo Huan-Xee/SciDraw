@@ -51,7 +51,7 @@ export function recognition() {
           )
           .join('')}</select>
       </label>
-      <p>${th('离线识别所选语言、节点框和横竖连线。非英语选项也会识别英语。请复核交叉线、箭头和公式。')}</p>
+      <p id="recognize-support"></p>
       <details><summary>${th('使用本机视觉模型或复制提示词')}</summary>
         <div class="sci-local"><label>${th('模型名')}<input id="recognize-model" value="${esc(state.appPrefs.visionModel)}" maxlength="120" autocomplete="off" placeholder="${th('本地视觉模型名称')}"></label>
         <label>${th('端口')}<input id="recognize-port" type="number" min="1" max="65535" step="1" value="${state.appPrefs.visionPort}"></label>
@@ -80,10 +80,22 @@ export function recognition() {
     busy = false;
   let sheets: Sheet[] | undefined;
   let flags: Recognition | undefined;
+  const language = $<HTMLSelectElement>('#recognize-language');
   const enable = () => {
-    button.disabled = model.disabled = !loaded || busy;
-    $<HTMLSelectElement>('#recognize-language').disabled = busy;
+    const supported = !state.ocrLanguages || state.ocrLanguages.includes(language.value);
+    model.disabled = !loaded || busy;
+    button.disabled = !supported || model.disabled;
+    language.disabled = busy;
+    const note = $('#recognize-support');
+    note.classList.toggle('warn', !supported);
+    note.textContent = !supported
+      ? tr('未安装此语言的 Windows OCR 组件。请选择其他语言，或安装后重启 SciDraw。')
+      : state.ocrLanguages
+        ? tr('Windows 将在本机识别文字和连线。请逐项核对标签、箭头和公式。')
+        : tr('离线识别所选语言、节点框和横竖连线。非英语选项也会识别英语。请复核交叉线、箭头和公式。');
   };
+  language.onchange = enable;
+  enable();
   function clear() {
     seq++;
     p.ok.disabled = true;
