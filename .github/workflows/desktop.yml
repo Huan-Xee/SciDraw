@@ -58,17 +58,30 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          # The zh-CN OCR capability depends on the corresponding Basic package.
-          foreach ($component in 'Basic','OCR') {
-            $name = "Language.${component}~~~zh-CN~0.0.1.0"
-            $cap = Get-WindowsCapability -Online -Name $name
-            Write-Host "$name $($cap.State)"
-            if ($cap.State -ne 'Installed') {
-              if ((Get-Service wuauserv).StartType -eq 'Disabled') {
-                Set-Service wuauserv -StartupType Manual
-              }
-              Add-WindowsCapability -Online -Name $name
+          # Server 2025 build 26100. Read the two non-satellite language CABs
+          # directly from Microsoft's fixed Languages and Optional Features ISO
+          # (https://go.microsoft.com/fwlink/?linkid=2273506). Do not cache the CABs.
+          $iso = 'https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26100.1.240331-1435.ge_release_amd64fre_SERVER_LOF_PACKAGES_OEM.iso'
+          $source = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'scidraw-fod')
+          $packages = @(
+            @{ Name = 'Basic'; Start = 1109880832; Size = 57374215; SHA256 = 'a1e24b619bcd64a5a2a3535ef0f0ff143694ab0f77fa2454f1d60c19a6c33a35' }
+            @{ Name = 'OCR'; Start = 2052352000; Size = 2180729; SHA256 = 'a79d52822f6c5729660ecabad53bb2cb830f3f9f15e5e729c38d7c8ffe7728f9' }
+          )
+          foreach ($package in $packages) {
+            $part = $package.Name
+            $name = "Language.${part}~~~zh-CN~0.0.1.0"
+            if ((Get-WindowsCapability -Online -Name $name).State -eq 'Installed') { continue }
+            if ([Environment]::OSVersion.Version.Build -ne 26100) {
+              throw 'Refresh the language source for the new Windows runner build.'
             }
+            $cab = Join-Path $source.FullName "Microsoft-Windows-LanguageFeatures-${part}-zh-cn-Package~31bf3856ad364e35~amd64~~.cab"
+            $range = "$($package.Start)-$($package.Start + $package.Size - 1)"
+            Write-Host "Preparing $name from Microsoft media"
+            curl.exe --fail --silent --show-error --retry 3 --retry-all-errors --max-time 120 --range $range --max-filesize $package.Size --output $cab $iso
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $cab -Algorithm SHA256).Hash -ne $package.SHA256) {
+              throw "Cannot verify $part language package"
+            }
+            Add-WindowsCapability -Online -Name $name -Source $source.FullName -LimitAccess
           }
 
       - name: Check both Windows recognizers before compiling
