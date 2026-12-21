@@ -121,7 +121,9 @@ open dist/SciDraw.app
 仓库提供源码与示例。构建脚本生成本机临时签名的应用，不含 Apple Developer ID 签名或公证。当前已验证 macOS Apple Silicon。
 
 - [第一次试画](GUIDE.md#第一次试画) · [样例工程](GUIDE.md#示例与对照) · [插件与存储](docs/storage.md) · [导出与预检](docs/render.md)
-- [迁移与兼容性](docs/migration.md) · [构建、测试与打包](GUIDE.md#在开发机重建) · [桌面端开发](apps/desktop/README.md) · [协议与设计说明](科研绘图软件开发说明书.md)
+- [迁移与兼容性](docs/migration.md) · [构建、测试与打包](GUIDE.md#在开发机重建) · [日常开发与快速测试](apps/desktop/README.md) · [协议与设计说明](科研绘图软件开发说明书.md)
+
+从 v1.7 起，新功能只维护简体中文和英文，已有图稿保留原文。日常先在本机试用和验证相关功能，发布前再做完整回归。
 
 ## 素材与使用范围
 

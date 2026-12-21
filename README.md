@@ -74,6 +74,8 @@ For structural changes, select the affected nodes and connections and grant **Pa
 
 ## Build from source
 
+For a quick local preview and focused tests, see the [desktop development guide](apps/desktop/README.md). From v1.7 onward, new features target Simplified Chinese and English. Existing projects retain their original text.
+
 Use an Apple Silicon Mac with Xcode and the macOS SDK, stable Rust via rustup, Node.js 22.13 or newer and npm. The first build downloads dependencies.
 
 ~~~sh

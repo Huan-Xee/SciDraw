@@ -1,11 +1,32 @@
 # SciDraw 桌面工作台
 
-从本目录执行以下命令。开发环境需要 Node.js、npm、Rust 和 macOS 命令行工具。本地资源来自 `resources/` 和 `packages/shapes/`。
+## 日常开发与快速测试
+
+从 v1.7 起优先让用户尽早试到完整功能。新增界面、工具提示和用户说明只维护简体中文与英文。保留已有译本、图稿中的语言标记和用户原文。每次只运行与本轮改动相关的检查，发布前再跑完整矩阵。
+
+**以下命令从仓库根目录执行。** 已准备好依赖时，运行 `npm --prefix apps/desktop run tauri -- dev` 试用桌面应用。连续改界面时保留开发进程。改动 Rust 画布后先更新 WASM，再刷新工作台。需要验证实际写入或导出时用合成工程。
+
+| 刚改了什么 | 优先运行 |
+| --- | --- |
+| TypeScript 类型或组件接口 | `npm --prefix apps/desktop run typecheck` |
+| 快捷键 | `node --experimental-strip-types --test apps/desktop/tests/shortcuts.test.mjs` |
+| 界面文案和模板参数 | `node --experimental-strip-types --test apps/desktop/tests/i18n.test.mjs` |
+| CLI 与 MCP 语言声明 | `cargo test --locked -p scidraw-cli --test languages` |
+| 工具协议 | `cargo test --locked -p scidraw-bridge --test contract` |
+| 文档中的绘制、样式与变换 | `cargo test --locked -p scidraw-document --test design` |
+| 画布手势 | `cargo build --locked --release --target wasm32-unknown-unknown -p scidraw-canvas` 后运行 `node --experimental-strip-types --test Tests/design-wasm.test.cjs` |
+
+**按需扩大验证。** 改了画布并要在工作台查看时，用 `node apps/desktop/scripts/prepare-canvas.mjs` 同步开发资源。验证打包后的界面时先运行 `npm --prefix apps/desktop run build`，再用 `cargo build --locked -p scidraw-desktop -p scidraw-cli` 更新调试程序。按下表选一轮相关实窗，例如 `target/debug/scidraw-desktop --qa-agent`。若共用模块、权限、旧稿或导出受到影响，补测对应路径。只改说明时核对命令、链接和版本表述即可。
+
+v1.6 的翻译测试和构建脚本仍按七种语言校验。首次新增中英文案时，若旧规则阻碍构建，应支持冻结译本缺项回退英文，同时保留中英完整性、占位符和旧稿测试。不要为通过旧规则逐条补译或跳过检查。
+
+## 首次准备和完整回归
+
+开发环境需要 Node.js、npm、Rust 和 macOS 命令行工具。本地资源来自 `resources/` 和 `packages/shapes/`。首次准备环境时，从本目录 `apps/desktop/` 执行以下命令。依赖已就绪且锁文件没变时复用缓存。
 
 ```sh
 rustup target add wasm32-unknown-unknown
 npm ci
-npm test
 npm run tauri -- dev
 ```
 
@@ -13,12 +34,12 @@ npm run tauri -- dev
 
 `npm run dev` 只启动 127.0.0.1 上的 Vite 服务，端口为 1420。完整工作台依赖 Tauri 注入的 IPC。运行 `npm run build` 会生成 `dist/`，原生构建由 `src-tauri/tauri.conf.json` 使用该目录。应用打包、CLI 和桥接安装请参阅[中文项目说明](../../README.zh-CN.md)。
 
-从项目根目录执行 `./Scripts/test.sh`，先核对独立图库工具的锁文件，再运行前端、Rust 和十轮隔离实窗测试。每轮均验证原生工程保存重开和 PDF、SVG、PNG 导出。
+正式发布前，从仓库根目录执行 `./Scripts/test.sh`，先核对独立图库工具的锁文件，再运行前端、Rust 和十轮隔离实窗测试。每轮均验证原生工程保存重开和 PDF、SVG、PNG 导出。
 
 | 轮次 | 调试参数 | 验收内容 |
 | --- | --- | --- |
 | 1–3 | `--qa-ui`、`--qa-handoff`、`--qa-workspace` | 工作台、CLI/MCP 接力、多画板与排版 |
-| 4 | `--qa-languages` | [七种语言](../../Tests/tauri-languages.js)的菜单、搜索、窗口布局、标注和识图 |
+| 4 | `--qa-languages` | [语言切换](../../Tests/tauri-languages.js)的菜单、搜索、窗口布局、标注和识图。v1.6 脚本覆盖七种语言 |
 | 5 | `--qa-settings` | [设置页](../../Tests/tauri-settings.js)的系统菜单、输入校验、恢复默认值及撤销历史 |
 | 6 | `--qa-design` | [绘制与编辑](../../Tests/tauri-design.js)的单击放置、双击插入、拖绘与取消、撤销重做、变形、顶点、外观、取色、图层与改键 |
 | 7 | `--qa-agent` | [外部进程](../../Tests/agent-client.cjs)与[实窗操作](../../Tests/tauri-agent.js)核对全部 13 个工具 |

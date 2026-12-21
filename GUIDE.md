@@ -204,6 +204,8 @@ SciDraw 1.6 提供 13 个 MCP 工具。请在要使用的版本中重新「复�
 
 ## 在开发机重建
 
+日常改动可直接按[快速测试表](apps/desktop/README.md)选择对应命令，试用时运行开发版。下方完整测试和安装包流程用于发布前验证。
+
 请先安装稳定版 Rust、Cargo、rustfmt、Clippy 和 wasm32-unknown-unknown 编译目标。构建还需要含 macOS SDK 的 Xcode、Node.js 22.13 或更高版本和 npm。先进入仓库根目录。桌面应用可独立运行。开发用的 node_modules 和编译产物可以清理，构建与测试脚本会按锁文件恢复依赖。本机 npm 缓存完整时可离线恢复，新机器首次构建需要访问包源。
 
 ~~~sh
