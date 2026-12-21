@@ -263,7 +263,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-archive"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "base64",
  "crc32fast",
@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-geometry"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "flate2",
  "serde_json",
@@ -298,7 +298,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-rendering"
-version = "1.4.0"
+version = "1.6.0"
 dependencies = [
  "core-foundation-sys",
  "quick-xml",

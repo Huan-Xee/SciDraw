@@ -1,7 +1,9 @@
 import { message, locale, tr, th } from '../i18n.ts';
 import type { Panels } from '../editor';
 import { $, $$, button, desk, dlg, esc, icon } from './elements';
-import { chosen, current, edit, find, nodeTitle, post, show, state, tip, view } from './session';
+import { graphics } from './graphics';
+import { appearance } from './appearance';
+import { chosen, current, edit, nodeTitle, post, show, state, tip, view } from './session';
 import { pageName } from './workspace';
 import { SciArrange } from './arrange';
 import {
@@ -52,12 +54,23 @@ export function createComposition(setTool: (tool: Panels['tool']) => void) {
       if (!id) throw Error(tr('请先选中一个格式来源。'));
       const style = await sample(id);
       if (run !== generation) return;
-      copied = style;
+      // Copy an explicit absence as well. A solid source removes a
+      // destination gradient, but text cannot remove a shape's fill.
+      const source = current().nodes.find((n) => n.id === id);
+      const caps = source && graphics('appearance', source);
+      const clear: Record<string, null> = {};
+      if (caps) {
+        for (const key of ['opacity', 'gradient', 'shadow'] as const) {
+          if (caps[key] && !Object.hasOwn(style, key)) clear[key] = null;
+        }
+        if (caps.radius !== null && !Object.hasOwn(style, 'radiusMm')) clear.radiusMm = null;
+      }
+      copied = { ...clear, ...style };
       if (paint) {
         setTool('brush');
         hint(brushHint());
         desk.focus();
-      } else tip(tr('已复制样式，选中目标后按 ⌥⌘V 应用'));
+      } else tip(tr('已复制格式，请选中目标后粘贴格式'));
     } catch (e) {
       if (run === generation) tip(e instanceof Error ? e.message : String(e), true);
     }
@@ -91,76 +104,6 @@ export function createComposition(setTool: (tool: Panels['tool']) => void) {
     const targets = SciArrange.expand(current(), [key]);
     paste(targets);
     if (!repeat) setTool('pointer');
-  }
-  function appearance() {
-    const ids = [...state.selected];
-    const first = ids[0];
-    if (!first) return warning(tr('设置外观'), tr('先选择图形、文字或连线。'));
-    const names: Record<keyof BrushStyle, string> = {
-      strokePt: tr('线宽 · pt'),
-      size: tr('字号 · pt'),
-      weight: tr('字重'),
-      fill: tr('填充'),
-      ink: tr('文字'),
-      accent: tr('强调 / 描边'),
-    };
-    const p = panel(
-      'appearance',
-      tr('设置外观'),
-      `<p>${ids.length === 1 ? esc(nodeTitle(find(first))) : tr('取第一个可用对象的样式，修改或勾选要同步的项目。锁定对象及不适用的属性会跳过。')}</p><div id="style-fields" class="sci-cols"></div><div id="sci-result"></div>`,
-      tr('应用样式'),
-    );
-    p.request({ kind: 'styleSample', id: ids.find((id) => !find(id)?.snapshot) || first })
-      .then((style) => {
-        if (!style) return;
-        const keys = Object.keys(names).filter((k): k is keyof BrushStyle => Object.hasOwn(style, k));
-        const controls = $('#style-fields');
-        controls.innerHTML = keys
-          .map((k) => {
-            const v = style[k],
-              id = 'style-' + k;
-            let field;
-            if (k === 'weight')
-              field = `<select id="${id}">${options([
-                [400, tr('常规')],
-                [500, tr('中等')],
-                [600, tr('半粗')],
-                [700, tr('粗体')],
-              ])}</select>`;
-            else if (typeof v === 'number')
-              field = `<input type="number" required step="any" id="${id}" min="${k === 'size' ? 3 : 0.01}" max="${k === 'size' ? 96 : 60}" value="${Number(v.toFixed(4))}">`;
-            else field = `<input id="${id}" type="color" value="${esc(v)}">`;
-            return `<div><label class="sci-toggle"><input type="checkbox" data-enable="${k}">${names[k]}</label>${field}</div>`;
-          })
-          .join('');
-        for (const k of keys) {
-          const el = $<HTMLSelectElement | HTMLInputElement>('#style-' + k);
-          if (k === 'weight') el.value = String(style[k]);
-          el.oninput = () => {
-            $<HTMLInputElement>('[data-enable="' + k + '"]').checked = true;
-          };
-        }
-        live(
-          p,
-          () => {
-            const patch: BrushStyle = {};
-            for (const k of keys)
-              if ($<HTMLInputElement>('[data-enable="' + k + '"]').checked) {
-                patch[k] = typeof style[k] === 'number' ? Number(val('style-' + k)) : val('style-' + k);
-              }
-            // Show the original art until the first change.
-            return Object.keys(patch).length
-              ? { kind: 'draft', ops: [{ op: 'style.brush', ids, style: patch }] }
-              : { kind: 'original' };
-          },
-          (r, req) => {
-            $('#sci-result').innerHTML = image(r);
-            return req.kind === 'draft';
-          },
-          accept(tr('设置外观')),
-        );
-      })
-      .catch(p.error);
   }
   function boolean() {
     const items = chosen();
@@ -424,6 +367,8 @@ export function createComposition(setTool: (tool: Panels['tool']) => void) {
       panels,
       boolean,
       appearance,
+      effects: () => appearance('effects'),
+      transform: () => appearance('transform'),
       brush: start,
       copyStyle: () => copy(state.selected[0]),
       pasteStyle: () => paste(state.selected),

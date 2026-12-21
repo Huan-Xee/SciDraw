@@ -1,3 +1,4 @@
+mod design;
 use super::*;
 use crate::path::{Affine, Path, Point};
 use crate::xml::Element;
@@ -228,11 +229,8 @@ fn add_vertex(
     if title.encode_utf16().count() > 160 {
         return Err("draw.io 单个标签超过 160 个字符，请先拆分文本".into());
     }
-    if !c.field("rotation").is_empty() && c.field("rotation") != "0"
-        || c.style.contains_key("gradientColor")
-        || c.field("dashed") == "1"
-    {
-        warnings.insert("旋转、渐变和虚线样式已简化");
+    if c.field("dashed") == "1" {
+        warnings.insert("部分外观效果已简化");
     }
     if c.style.contains_key("text")
         || shape == "text"
@@ -299,6 +297,23 @@ fn add_vertex(
         }),
         other => other,
     };
+    if matches!(
+        c.field("scidrawShape"),
+        "circle" | "square" | "rounded-square" | "round-rect"
+    ) && degree <= 1
+        && (alias.is_empty() || alias == "circle")
+    {
+        return page.node(
+            &format!("core.lib-{}", c.field("scidrawShape")),
+            title,
+            frame,
+            json!({"title":title}),
+            style,
+        );
+    }
+    if c.field("scidrawShape") == "rect" && title.is_empty() && alias.is_empty() {
+        return page.node("core.shape", "矩形", frame, json!({}), style);
+    }
     if title.is_empty() && alias == "circle" {
         return page.node("core.ellipse", "椭圆", frame, json!({}), style);
     }
@@ -423,7 +438,8 @@ fn convert(model: &Element, name: &str, warnings: &mut Warnings) -> Res<V> {
             return Err("draw.io 图形缺少有效宽高".into());
         }
         let frame = [x, y, width, height].map(|x| x * PX);
-        nodes.insert(c.id, page.nodes.len());
+        let start = page.nodes.len();
+        nodes.insert(c.id, start);
         let member = add_vertex(
             &mut page,
             c,
@@ -431,6 +447,9 @@ fn convert(model: &Element, name: &str, warnings: &mut Warnings) -> Res<V> {
             *degree.get(c.id).unwrap_or(&0),
             warnings,
         )?;
+        for node in &mut page.nodes[start..] {
+            design::read(c, node, warnings)?;
+        }
         members.insert(c.id, member);
     }
     for key in roots {
@@ -691,6 +710,7 @@ fn shape(n: &V) -> Res<(String, String)> {
     let numeric = style["weight"].as_u64().unwrap_or(400);
     let weight = usize::from(numeric >= 600);
     let mut pen = pen_style(style);
+    design::write(n, &mut pen)?;
     if matches!(numeric, 500 | 600) {
         write!(pen, "scidrawWeight={numeric};").unwrap();
     }
@@ -703,7 +723,7 @@ fn shape(n: &V) -> Res<(String, String)> {
         .to_owned();
     let geometry = match ty {
         "core.shape" | "core.ellipse" if p["shape"] == "ellipse" => "ellipse".into(),
-        "core.shape" | "core.ellipse" => "rounded=0".into(),
+        "core.shape" | "core.ellipse" => "rounded=0;scidrawShape=rect".into(),
         "core.block" => {
             let mut tag = String::from("rounded=1;scidrawBlock=1");
             for (name, field) in [("scidrawInputs", "inputs"), ("scidrawOutputs", "outputs")] {
@@ -720,8 +740,10 @@ fn shape(n: &V) -> Res<(String, String)> {
         }
         "core.text" | "core.math" => "text".into(),
         "core.lib-diamond" => "rhombus".into(),
-        "core.lib-circle" => "ellipse".into(),
-        "core.lib-round-rect" => "rounded=1".into(),
+        "core.lib-circle" => "ellipse;scidrawShape=circle".into(),
+        "core.lib-square" => "rounded=0;scidrawShape=square".into(),
+        "core.lib-rounded-square" => "rounded=1;scidrawShape=rounded-square".into(),
+        "core.lib-round-rect" => "rounded=1;scidrawShape=round-rect".into(),
         "core.vector" => {
             g::validate_params(n, None).map_err(error)?;
             let data = utf8_percent_encode(&p.to_string(), NON_ALPHANUMERIC).to_string();
@@ -736,7 +758,10 @@ fn shape(n: &V) -> Res<(String, String)> {
                 r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {} {}" preserveAspectRatio="none"><path d="{path}" fill="{f}" stroke="{a}" stroke-width="{}"/></svg>"#,
                 n["frameMm"]["w"], n["frameMm"]["h"], parts[0]["sw"]
             );
-            format!("shape=image;aspect=variable;imageAspect=0;scidrawVector={data};image=data:image/svg+xml,{}",BASE64_STANDARD.encode(svg))
+            format!(
+                "shape=image;imageAspect=0;scidrawVector={data};image=data:image/svg+xml,{}",
+                BASE64_STANDARD.encode(svg)
+            )
         }
         k if k.starts_with("core.lib-") => {
             let slug = &k[9..];

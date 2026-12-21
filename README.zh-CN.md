@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-macOS-arm64.dmg"><strong>下载 macOS 版（17.07 MB）</strong></a> ·
-  <a href="https://github.com/Huan-Xee/SciDraw/releases/tag/v1.5.0">发行说明</a> ·
+  <a href="https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg"><strong>下载 macOS 版（17.25 MB）</strong></a> ·
+  <a href="https://github.com/Huan-Xee/SciDraw/releases/tag/v1.6.0">发行说明</a> ·
   <a href="GUIDE.md">使用指南</a> ·
   <a href="docs/bridge.md">接入 AI</a> ·
   <a href="#从源码运行">从源码运行</a>
@@ -19,26 +19,34 @@
 
 SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合图。打开一份工程，手动调好布局，再让你常用的 AI 助手通过 **MCP 或命令行**修改其中几个对象。你可以先看预览，确认后继续拖动、改字、编辑公式，或按一次 ⌘Z 撤销这批修改。
 
-**SciDraw 1.5.0**　应用 24.44 MB，含命令行工具 · 12,759 个组件库条目 · 13 个 MCP 工具 · 支持离线编辑与导出
+**SciDraw 1.6.0**　应用 24.71 MB，含命令行工具 · 12,759 个组件库条目 · 13 个 MCP 工具 · 支持离线编辑与导出
 
-**安装**　需要搭载 Apple 芯片、运行 macOS 13 或更高版本的 Mac。打开 DMG，将 `SciDraw.app` 拖到「应用程序」，再推出镜像。应用采用本机临时签名，未经 Apple 公证，macOS 可能阻止启动。[下载校验文件](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-macOS-arm64.dmg.sha256) · [单独下载示例工程和表格](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-Examples.zip)
+**安装**　需要搭载 Apple 芯片、运行 macOS 13 或更高版本的 Mac。打开 DMG，将 `SciDraw.app` 拖到「应用程序」，再推出镜像。应用采用本机临时签名，未经 Apple 公证，macOS 可能阻止启动。[下载校验文件](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg.sha256) · [单独下载示例工程和表格](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-Examples.zip)
 
 ![SciDraw 简体中文工作台，选中 25 格采样带后可在右侧修改高亮格数。](docs/verification/build20/zh-CN.png)
 
-## 1.5 新功能
+## 1.6 新功能
 
-- **AI 权限可单独设置**　新增读取预览图、新建工程、保存工程和导出当前画板四项权限，默认全部关闭。使用 MCP 时，请在新版重新复制配置并连接。[查看接入示例](docs/bridge.md)
+**按需绘制图形。** 双击组件库中的图形可按默认尺寸插入。单击后，在画板上点一下即可放置，按住拖动可指定大小。圆形、正方形、照片与多数图标默认等比，矩形、椭圆和流程框默认自由拉伸。按住 **Shift** 临时切换，或在「属性」中勾选「锁定宽高比」。
+
+**直接编辑选中的图形。** 通过浮动工具栏或右键菜单旋转、倾斜、翻转、编辑顶点，调整渐变、阴影、不透明度和圆角。按 **I** 取色，按 **F4** 重复上一次可重复的编辑。在「设置 → 快捷键」中可为 30 项操作改键。
+
+使用新变换、显式比例锁或外观效果的图稿和模板需要 SciDraw 1.6 或更高版本。与旧版交换前请保留原稿。[操作说明](docs/design-1.6.md#简体中文) · [发布前回归](docs/verification/build21/regression.md)
+
+## 设置与连接
+
+- **AI 权限可单独设置**　读取预览图、新建工程、保存工程和导出当前画板四项权限，默认全部关闭。使用 MCP 时，请在新版重新复制配置并连接。[查看接入示例](docs/bridge.md)
 - **统一设置**　按 **⌘,** 或点右下角的齿轮打开[设置](GUIDE.md#设置)。可选择主题、启动图稿、新图稿尺寸、对齐方式、导出格式和本机 AI 模型。设置自动保存在这台 Mac 上。
 - **七种界面语言**　点右下角的地球图标，或使用「SciDraw → 语言」。首次启动跟随系统，未支持的语言回退到英语。切换界面保留图稿原文。[标注与识图语言](GUIDE.md#选择语言)可单独选择。
 
 ## 试用示例
 
-打开[可编辑的四画板示例](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.5.0/resources/examples/science.scidraw)。试着改动热力图中的一个数，调整显微图的局部放大区域，再切换到由 PDF 识别出来的流程图。图像、标定和测量值都是模拟数据。
+打开[可编辑的四画板示例](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.6.0/resources/examples/science.scidraw)。试着改动热力图中的一个数，调整显微图的局部放大区域，再切换到由 PDF 识别出来的流程图。图像、标定和测量值都是模拟数据。
 
 | 任务 | 从哪里开始 |
 | --- | --- |
 | 把论文插图转为可编辑流程图 | [AI 论文识图](docs/verification/build17/recognition.png)可以从 PDF 或图片框选区域。选择图中文字语言，在本机识别文字和连接关系，核对箭头、文字后添加为新画板。 |
-| 用一份数据切换四种图表 | 导入 [Excel](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.5.0/resources/examples/measurements.xlsx) 或 [CSV](resources/examples/measurements.csv)，在折线、散点、[箱线](docs/verification/build17/box.png)和[热力图](docs/verification/build17/heat.png)间切换。可重新选列或改动已保存的表格。 |
+| 用一份数据切换四种图表 | 导入 [Excel](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.6.0/resources/examples/measurements.xlsx) 或 [CSV](resources/examples/measurements.csv)，在折线、散点、[箱线](docs/verification/build17/box.png)和[热力图](docs/verification/build17/heat.png)间切换。可重新选列或改动已保存的表格。 |
 | 标注实验照片 | 用原图的真实标定生成比例尺，拖框添加[局部放大和箭头](docs/verification/build17/photo.png)。投稿前单独检查放大图的有效分辨率。 |
 | 让 AI 增删局部结构 | 单独授权「局部重绘」。对照两侧预览，绿色为新增，蓝色为修改，红色虚线为移除，紫色虚线为改道。每次应用都需确认。 |
 
@@ -57,7 +65,7 @@ SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合
 
 3. 在 SciDraw 确认预览。采样带会变成 15 格浅色、10 格深色，区间括线随参数一起更新。你可以在属性面板继续微调。
 
-**如果你在 AI 思考时又挪了一条线**，SciDraw 会拒绝基于旧修订的修改。客户端可以读取最新变化，再提交新预览。选区改变后需重新授权。在 1.5 中，保存和导出需你明确授权。对象解锁和插件安装仍由你在桌面完成。
+**如果你在 AI 思考时又挪了一条线**，SciDraw 会拒绝基于旧修订的修改。客户端可以读取最新变化，再提交新预览。选区改变后需重新授权。保存和导出需你明确授权。对象解锁和插件安装仍由你在桌面完成。
 
 [查看 AI 修改前后对比](docs/verification/build17/review.png) · [查看修改后的图](docs/verification/handoff.png) · [打开可编辑工程](resources/examples/handoff.scidraw) · [查看接入步骤、JSON 示例和权限说明](docs/bridge.md)
 
@@ -85,7 +93,7 @@ SciDraw 用来画模型架构图、实验流程图、数据图表和论文组合
 - **Rust 处理图形和文档。** 原生端负责对象、撤销、布线、文字排版和导出。拖动与吸附使用 Rust 编译的 WebAssembly，指针移动时只更新变化的图形和连线。
 - **桌面端复用系统 WebKit。** [Tauri 2 在 macOS 上使用 WKWebView](https://v2.tauri.app/reference/webview-versions/)。工作台和编辑器共用 React、严格 TypeScript 和同一条 Vite 构建流程。图库按需解码，离线公式引擎首次使用时加载。[架构说明](docs/decisions.md)
 - **保留已绘制的图形。** 选择和缩放时复用连线路径，文档恢复日志按改动追加。在 300 个图元、285 条连线的同图测试中，选中连线的更新计算中位数从完整重算的 0.975 ms 降到 0.017 ms。该计时不含 WebKit 排版与绘制。[实测与导出对照](docs/acceptance.md) · [基准日志](docs/verification/build17/benchmark.log)
-- **可选紧凑窗口。** 按 ⌥⌘0 切换。侧栏可随时展开，画板物理尺寸和输出精度不变。Apple Silicon 构建 20 实测应用 24.44 MB，含命令行工具。安装镜像 17.07 MB，示例单独下载。
+- **可选紧凑窗口。** 按 ⌥⌘0 切换。侧栏可随时展开，画板物理尺寸和输出精度不变。Apple Silicon 构建 21 实测应用 24.71 MB，含命令行工具。安装镜像 17.25 MB，示例单独下载。
 
 ## 从草图到投稿
 

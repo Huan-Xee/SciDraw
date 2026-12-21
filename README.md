@@ -10,34 +10,42 @@ A lightweight, offline editor for Apple Silicon Macs, built with Rust and Tauri 
 </p>
 
 <p align="center">
-  <a href="https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-macOS-arm64.dmg"><strong>Download for macOS · 17.07 MB</strong></a> ·
-  <a href="https://github.com/Huan-Xee/SciDraw/releases/tag/v1.5.0">Release notes</a> ·
+  <a href="https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg"><strong>Download for macOS · 17.25 MB</strong></a> ·
+  <a href="https://github.com/Huan-Xee/SciDraw/releases/tag/v1.6.0">Release notes</a> ·
   <a href="README.en.md">Quick start</a> ·
   <a href="#build-from-source">Build from source</a>
 </p>
 
 SciDraw helps you turn a method, a table or a micrograph into an editable figure for a paper. Arrange the panels by hand, then ask an AI assistant through **MCP or the CLI** to revise a selected branch of your diagram. Compare the proposed change with your original, approve it and keep editing the same objects. One **⌘Z** undoes the whole change.
 
-**SciDraw 1.5.0** · 24.44 MB including the CLI · 12,759 library entries · 13 MCP tools · Apple Silicon, macOS 13 or later
+**SciDraw 1.6.0** · 24.71 MB including the CLI · 12,759 library entries · 13 MCP tools · Apple Silicon, macOS 13 or later
 
 ![SciDraw in English with a 25-cell sampling band selected and the component settings open.](docs/verification/build20/en.png)
 
-## What’s new in 1.5
+## What’s new in 1.6
 
-- **Control what AI can do.** [Four new permissions](README.en.md#use-the-15-tools) let an assistant read a preview, create a project, save your work or export the active artboard. Each starts off. If you use MCP, copy the configuration from this version and reconnect.
+**Draw at the size you need.** Double-click a library shape to insert one copy at its default size. Click once, then click the artboard to place it or drag to set its size. Circles, squares, photos and most icons keep their proportions. Rectangles, ellipses and flowchart boxes stretch freely. Hold **Shift** to switch temporarily, or change **Lock aspect ratio** in Properties.
+
+**Edit a shape in place.** Use the floating toolbar or right-click to rotate, skew, flip or edit points. Apply gradients, shadows, opacity and rounded corners. Press **I** to sample a color or **F4** to repeat an edit. Customize 30 actions in **Settings → Shortcuts**.
+
+Keep a copy of your original project for older versions. New transforms, explicit aspect locks and appearance effects require SciDraw 1.6 or later. [Drawing and editing guide](docs/design-1.6.md) · [Release checks](docs/verification/build21/regression.md)
+
+## Set up SciDraw
+
+- **Control what AI can do.** [Four optional permissions](README.en.md#assistant-permissions) let an assistant read a preview, create a project, save your work or export the active artboard. Each starts off. If you use MCP, copy the configuration from this version and reconnect.
 - **Set up your workspace.** Press **⌘,** or click the gear to open [Settings](README.en.md#settings). Choose a theme, start with a blank drawing, adjust snapping, set your preferred size and export format, and configure local models.
 - **Work in seven languages.** Use **SciDraw → Language** or the globe in the lower right. The app follows macOS when supported and falls back to English. [Sampling band labels and text recognition](README.en.md#choose-a-language) have their own language controls. Changing the interface preserves the text in your figures.
 
 ## Install and try a figure
 
-1. Download the [DMG](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-macOS-arm64.dmg) and its [SHA-256 file](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-macOS-arm64.dmg.sha256) from the GitHub release. The app has an ad hoc signature and has not been notarized by Apple. macOS may block it from opening.
-2. Open the disk image, drag **SciDraw.app** to **Applications** and eject the image. Download the [examples ZIP](https://github.com/Huan-Xee/SciDraw/releases/download/v1.5.0/SciDraw-1.5.0-Examples.zip) separately for two editable projects, a CSV file and an Excel workbook.
-3. Open the [four-board project](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.5.0/resources/examples/science.scidraw). Try changing a value in the heatmap or moving the magnified inset on the micrograph. All sample measurements, images and calibrations are synthetic.
+1. Download the [DMG](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg) and its [SHA-256 file](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-macOS-arm64.dmg.sha256) from the GitHub release. The app has an ad hoc signature and has not been notarized by Apple. macOS may block it from opening.
+2. Open the disk image, drag **SciDraw.app** to **Applications** and eject the image. Download the [examples ZIP](https://github.com/Huan-Xee/SciDraw/releases/download/v1.6.0/SciDraw-1.6.0-Examples.zip) separately for two editable projects, a CSV file and an Excel workbook.
+3. Open the [four-board project](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.6.0/resources/examples/science.scidraw). Try changing a value in the heatmap or moving the magnified inset on the micrograph. All sample measurements, images and calibrations are synthetic.
 
 | To make a figure | Try this in SciDraw |
 | --- | --- |
 | Reconstruct a flowchart from a PDF | [Select a region](docs/verification/build17/recognition.png). Choose the language printed in the figure. Offline recognition detects labels, boxes and connections. Check arrow directions and text before creating an editable board. |
-| Graph a table | Load the [Excel workbook](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.5.0/resources/examples/measurements.xlsx) or [CSV](resources/examples/measurements.csv). Switch between [line](docs/verification/build17/line.png), [scatter](docs/verification/build17/scatter.png), [box](docs/verification/build17/box.png) and [heatmap](docs/verification/build17/heat.png) views. Edit the data copy in the figure. |
+| Graph a table | Load the [Excel workbook](https://raw.githubusercontent.com/Huan-Xee/SciDraw/v1.6.0/resources/examples/measurements.xlsx) or [CSV](resources/examples/measurements.csv). Switch between [line](docs/verification/build17/line.png), [scatter](docs/verification/build17/scatter.png), [box](docs/verification/build17/box.png) and [heatmap](docs/verification/build17/heat.png) views. Edit the data copy in the figure. |
 | Annotate a micrograph | Enter the instrument calibration for the original pixels. Add a [scale bar, magnified inset and arrows](docs/verification/build17/micrograph.png). Check the effective resolution of both the image and the inset at print size. |
 | Prepare a paper | Combine boards with automatic panel labels, edit LaTeX, set the final width in millimetres and check type size, strokes and resolution. Export the active board as PDF, SVG or PNG. Save the `.scidraw` project to keep all boards editable. |
 

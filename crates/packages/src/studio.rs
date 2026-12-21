@@ -194,6 +194,14 @@ fn selection(doc: &Value, selected: &Value, category: &Value) -> Result<Value, S
         let y = mm(&f["y"])?;
         bounds.extend([x, y]);
         bounds.extend([x + dimension(&f["w"])?, y + dimension(&f["h"])?]);
+        // Keep both the original frame and the transformed shape on the
+        // template board. Shadows are offset in board coordinates.
+        let [u, v, w, h] = scidraw_geometry::transform::visual_frame(n);
+        let shadow = &n["overrides"]["shadow"];
+        let dx = shadow["x"].as_f64().unwrap_or_default();
+        let dy = shadow["y"].as_f64().unwrap_or_default();
+        bounds.extend([u + dx.min(0.), v + dy.min(0.)]);
+        bounds.extend([u + w + dx.max(0.), v + h + dy.max(0.)]);
         let id = format!("n{}", nodes.len() + 1);
         node["id"] = id.clone().into();
         node["boardId"] = "b1".into();
@@ -257,6 +265,17 @@ fn selection(doc: &Value, selected: &Value, category: &Value) -> Result<Value, S
 
 /// Construct a deterministic pack from the active page and the actual selected
 /// IDs. The caller checks the page and revision before passing the document.
+pub(super) fn has_design(value: &Value) -> bool {
+    entries(&value["nodes"]).iter().any(|n| {
+        n["rotationDeg"].as_f64().is_some_and(|d| d != 0.)
+            || ["skewDeg", "flipX", "flipY", "lockAspect"]
+                .iter()
+                .any(|key| n.get(key).is_some())
+            || scidraw_geometry::effects::FIELDS
+                .iter()
+                .any(|key| n["overrides"].get(key).is_some())
+    })
+}
 pub(super) fn has_label_locale(value: &Value) -> bool {
     entries(&value["nodes"])
         .iter()
@@ -321,7 +340,9 @@ pub fn create_template(doc: &Value, selected: &Value, spec: &Value) -> Result<Ve
     let identity = digest(
         &serde_json::to_vec(&json!([terms, tags, digest(&payload)])).map_err(|e| e.to_string())?,
     );
-    let minimum = if has_label_locale(&resource) {
+    let minimum = if has_design(&resource) {
+        "1.6.0"
+    } else if has_label_locale(&resource) {
         "1.5.0"
     } else if has_chart(&resource) {
         "1.4.0"

@@ -5,6 +5,7 @@ mod geometry;
 mod photo;
 mod publication;
 mod quartz;
+pub use quartz::Colors;
 pub mod raster;
 pub use publication::{preflight, print_metrics};
 mod svg;

@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if ! command -v cargo >/dev/null; then source "$HOME/.cargo/env"; fi
+# The standalone palette tools have their own lockfile but share versioned crates.
+cargo tree --locked --manifest-path tools/scidraw-dev/Cargo.toml --depth 0
 if ! test -x apps/desktop/node_modules/.bin/vite; then
   npm --prefix apps/desktop ci --prefer-offline --no-audit --no-fund
 fi
@@ -23,6 +25,7 @@ target/debug/scidraw-desktop --qa-handoff
 target/debug/scidraw-desktop --qa-workspace
 target/debug/scidraw-desktop --qa-languages
 target/debug/scidraw-desktop --qa-settings
+target/debug/scidraw-desktop --qa-design
 target/debug/scidraw-desktop --qa-agent
 target/debug/scidraw-desktop --qa-publish
 target/debug/scidraw-desktop --qa-production

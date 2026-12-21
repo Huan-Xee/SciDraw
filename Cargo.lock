@@ -2549,7 +2549,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-archive"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.23.1",
  "crc32fast",
@@ -2560,7 +2560,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-bridge"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "getrandom 0.3.4",
  "hmac",
@@ -2572,7 +2572,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-canvas"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "scidraw-geometry",
  "serde",
@@ -2581,7 +2581,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-cli"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "scidraw-bridge",
@@ -2590,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-data"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "calamine",
  "csv",
@@ -2601,7 +2601,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-desktop"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -2629,7 +2629,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-document"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "i_overlay",
  "scidraw-archive",
@@ -2642,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-geometry"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "flate2",
  "serde_json",
@@ -2650,7 +2650,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-interop"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -2666,7 +2666,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-packages"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "scidraw-archive",
  "scidraw-document",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-rendering"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "core-foundation-sys",
  "png",
@@ -2687,7 +2687,7 @@ dependencies = [
 
 [[package]]
 name = "scidraw-storage"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "libc",
  "scidraw-archive",

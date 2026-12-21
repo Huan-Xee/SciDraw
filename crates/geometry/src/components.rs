@@ -157,6 +157,12 @@ pub fn ports(n: &V) -> Result<V> {
             }
             Ok(V::Array(result))
         }
+        "core.vector" => Ok(json!([
+            port("in", "in", 0., 0.5),
+            port("out", "out", 1., 0.5),
+            port("top", "both", 0.5, 0.),
+            port("bottom", "both", 0.5, 1.)
+        ])),
         _ if t.starts_with("core.lib-") => get(t)
             .map(|v| v["ports"].clone())
             .ok_or_else(|| invalid("未识别的内置组件")),

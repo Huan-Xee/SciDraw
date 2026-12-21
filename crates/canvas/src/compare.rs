@@ -52,8 +52,7 @@ fn side(doc: &V, marks: &HashMap<&str, &str>, bounds: &mut Bounds) -> Result<Str
         let n = nodes.get(key).ok_or_else(|| invalid("预览对象缺失"))?;
         primitives(&mut out, &g::node_parts(n)?);
         if let Some(class) = marks.get(key) {
-            let f = &n["frameMm"];
-            let (x, y, w, h) = (num(&f["x"]), num(&f["y"]), num(&f["w"]), num(&f["h"]));
+            let [x, y, w, h] = g::transform::visual_frame(n);
             bounds.point(x, y);
             bounds.point(x + w, y + h);
             write!(overlay,r#"<rect class="{class}" x="{}" y="{}" width="{}" height="{}" rx=".7" stroke-width="2" vector-effect="non-scaling-stroke"/>"#,round(x-0.6),round(y-0.6),round(w+1.2),round(h+1.2)).unwrap();

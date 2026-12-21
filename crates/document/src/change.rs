@@ -148,6 +148,13 @@ impl<S: Services> Engine<S> {
                     if !op["patch"].as_object().is_some_and(|p| !p.is_empty()) {
                         return Err(invalid("请输入修改项"));
                     }
+                    if kind == "style.patch"
+                        && scidraw_geometry::effects::FIELDS
+                            .iter()
+                            .any(|k| op["patch"].get(k).is_some())
+                    {
+                        return Err(denied("该操作需要在编辑器中执行"));
+                    }
                     permitted(&op["id"])
                 }
                 "edge.connect" => permitted(&op["from"][0]) && permitted(&op["to"][0]),

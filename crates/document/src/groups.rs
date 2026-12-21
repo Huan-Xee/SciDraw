@@ -299,3 +299,40 @@ pub(super) fn duplicate(doc: &mut Value, ids: &Value) -> Reply<Vec<String>> {
     }
     Ok(selected)
 }
+
+/// Move complete root groups while preserving the relative order of all
+/// selected and unselected members. Array order is the canonical paint order.
+pub(super) fn reorder(doc: &mut Value, op: &Value) -> Reply<()> {
+    keys(op, "op ids kind")?;
+    let units = selection(doc, &op["ids"])?;
+    let mut targets = HashSet::new();
+    for i in units.iter().flat_map(|unit| &unit.nodes) {
+        let n = &doc["nodes"][*i];
+        if n["locks"]["position"] == true {
+            return Err(reject("OBJECT_LOCKED", "请先解锁所选图形"));
+        }
+        targets.insert(id(n).to_owned());
+    }
+    let selected = |v: &Value| targets.contains(text(v));
+    let order = doc["order"].as_array_mut().unwrap();
+    match text(&op["kind"]) {
+        "front" => order.sort_by_key(selected),
+        "back" => order.sort_by_key(|v| !selected(v)),
+        "raise" => {
+            for i in (1..order.len()).rev() {
+                if selected(&order[i - 1]) && !selected(&order[i]) {
+                    order.swap(i - 1, i);
+                }
+            }
+        }
+        "lower" => {
+            for i in 1..order.len() {
+                if !selected(&order[i - 1]) && selected(&order[i]) {
+                    order.swap(i - 1, i);
+                }
+            }
+        }
+        _ => return Err(invalid("未知的图层顺序")),
+    }
+    Ok(())
+}

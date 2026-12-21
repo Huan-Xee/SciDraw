@@ -1,6 +1,10 @@
 //! A single draw pass shared by the vector PDF and physical-size PNG outputs.
 //! Nothing uses the editor's backing scale factor or screen capture.
-use crate::{ffi::*, geometry::Shape, Failure, Result, Scene, PT_PER_MM};
+use crate::{
+    ffi::*,
+    geometry::{Part, Shape},
+    Failure, Result, Scene, PT_PER_MM,
+};
 use core_foundation_sys::{
     base::CFGetTypeID,
     dictionary::CFDictionaryGetValue,
@@ -11,6 +15,36 @@ use std::{
     ptr::{null, null_mut},
 };
 
+// Restrict a transparency layer to the ink on this page. A single small
+// icon should never allocate a second full-resolution page bitmap.
+unsafe fn layer(c: Ref, parts: &[Part], alpha: f64, board: [f64; 2], paint: impl FnOnce()) {
+    if alpha >= 1. {
+        paint();
+        return;
+    }
+    if alpha <= 0. {
+        return;
+    }
+    let (mut x, mut y, mut right, mut bottom) = (board[0], board[1], 0_f64, 0_f64);
+    for p in parts {
+        let b = p.bounds.expand(0.5);
+        x = x.min(b.origin.x);
+        y = y.min(b.origin.y);
+        right = right.max(b.origin.x + b.w);
+        bottom = bottom.max(b.origin.y + b.h);
+    }
+    let (x, y) = (x.max(0.), y.max(0.));
+    let (w, h) = (right.min(board[0]) - x, bottom.min(board[1]) - y);
+    if w <= 0. || h <= 0. {
+        return;
+    }
+    CGContextSaveGState(c);
+    CGContextSetAlpha(c, alpha);
+    CGContextBeginTransparencyLayerWithRect(c, Rect::new(x, y, w, h), null());
+    paint();
+    CGContextEndTransparencyLayer(c);
+    CGContextRestoreGState(c);
+}
 impl Scene {
     /// SAFETY: the caller owns a live CGContext for the whole draw pass.
     unsafe fn draw(&self, c: Ref, width: f64, height: f64, clear: bool) {
@@ -27,38 +61,75 @@ impl Scene {
         CGContextSetLineCap(c, 0); // butt
         CGContextTranslateCTM(c, 0., height);
         CGContextScaleCTM(c, width / self.width, -height / self.height);
-        for part in &self.parts {
-            CGContextSaveGState(c);
-            if let Some(color) = &part.fill.color {
-                CGContextSetFillColorWithColor(c, color.ptr());
-            }
-            match &part.shape {
-                Shape::Image(photo) => photo.draw(c),
-                Shape::Label(label) => label.draw(c, self.height),
-                Shape::Path { raw, .. } => {
-                    if let Some(color) = part.stroke.color.as_ref().filter(|_| part.sw > 0.) {
-                        CGContextSetStrokeColorWithColor(c, color.ptr());
-                        CGContextSetLineWidth(c, part.sw);
-                        if !part.dash.is_empty() {
-                            CGContextSetLineDash(c, 0., part.dash.as_ptr(), part.dash.len());
+        let board = [self.width, self.height];
+        for node in self
+            .parts
+            .chunk_by(|a, b| a.id == b.id && a.opacity == b.opacity)
+        {
+            layer(c, node, node[0].opacity, board, || {
+                for parts in node.chunk_by(|a, b| a.shade == b.shade) {
+                    layer(c, parts, parts[0].shade.unwrap_or(1.), board, || {
+                        for part in parts {
+                            self.draw_part(c, part);
                         }
-                    }
-                    const FILL: i32 = 0;
-                    const STROKE: i32 = 2;
-                    const FILL_STROKE: i32 = 3;
-                    let mode = match (part.fill.color.is_some(), part.sw > 0.) {
-                        (true, true) => Some(FILL_STROKE),
-                        (true, false) => Some(FILL),
-                        (false, true) => Some(STROKE),
-                        _ => None,
-                    };
-                    if let Some(mode) = mode {
-                        CGContextAddPath(c, raw.ptr());
-                        CGContextDrawPath(c, mode);
+                    });
+                }
+            });
+        }
+        CGContextRestoreGState(c);
+    }
+
+    unsafe fn draw_part(&self, c: Ref, part: &Part) {
+        CGContextSaveGState(c);
+        if let Some(m) = part.matrix.as_deref() {
+            CGContextConcatCTM(c, *m);
+        }
+        if let Some(color) = &part.fill.color {
+            CGContextSetFillColorWithColor(c, color.ptr());
+        }
+        match &part.shape {
+            Shape::Image(photo) => photo.draw(c),
+            Shape::Label(label) => label.draw(c, self.height),
+            Shape::Path { raw, .. } => {
+                if let Some(color) = part.stroke.color.as_ref().filter(|_| part.sw > 0.) {
+                    CGContextSetStrokeColorWithColor(c, color.ptr());
+                    CGContextSetLineWidth(c, part.sw);
+                    if !part.dash.is_empty() {
+                        CGContextSetLineDash(c, 0., part.dash.as_ptr(), part.dash.len());
                     }
                 }
+                if let Some(gradient) = part.gradient.as_deref() {
+                    CGContextSaveGState(c);
+                    CGContextAddPath(c, raw.ptr());
+                    CGContextClip(c);
+                    // Extend both end stops for paths whose ink is
+                    // slightly outside the original layout rectangle.
+                    CGContextDrawLinearGradient(
+                        c,
+                        gradient.raw.ptr(),
+                        gradient.start,
+                        gradient.end,
+                        3,
+                    );
+                    CGContextRestoreGState(c);
+                }
+                const FILL: i32 = 0;
+                const STROKE: i32 = 2;
+                const FILL_STROKE: i32 = 3;
+                let mode = match (
+                    part.fill.color.is_some() && part.gradient.is_none(),
+                    part.sw > 0.,
+                ) {
+                    (true, true) => Some(FILL_STROKE),
+                    (true, false) => Some(FILL),
+                    (false, true) => Some(STROKE),
+                    _ => None,
+                };
+                if let Some(mode) = mode {
+                    CGContextAddPath(c, raw.ptr());
+                    CGContextDrawPath(c, mode);
+                }
             }
-            CGContextRestoreGState(c);
         }
         CGContextRestoreGState(c);
     }
@@ -386,5 +457,60 @@ impl Scene {
             ink += u32::from(contrast);
         }
         Ok((peak, f64::from(ink) / 255.))
+    }
+}
+
+/// A transient, bounded sRGB surface for the local eyedropper. No screen,
+/// WebView pixels, grid, handles or other windows participate.
+pub struct Colors {
+    pixels: Vec<u8>,
+    size: [usize; 2],
+    board: [f64; 2],
+}
+impl Colors {
+    pub fn render(scene: &serde_json::Value) -> std::result::Result<Self, String> {
+        Scene::new(scene)
+            .and_then(Self::raster)
+            .map_err(|e| e.describe())
+    }
+    fn raster(scene: Scene) -> Result<Self> {
+        let zoom = (2048. / scene.width.max(scene.height)).min(25.);
+        let (w, h) = (
+            (scene.width * zoom).ceil() as usize,
+            (scene.height * zoom).ceil() as usize,
+        );
+        let mut pixels = vec![0u8; w * h * 4];
+        // SAFETY: the buffer outlives the context, whose dimensions are
+        // limited by the board aspect ratio and a 2048px longest edge.
+        unsafe {
+            let space = Owned::take(CGColorSpaceCreateWithName(kCGColorSpaceSRGB))?;
+            let context = Owned::take(CGBitmapContextCreate(
+                pixels.as_mut_ptr().cast(),
+                w,
+                h,
+                8,
+                w * 4,
+                space.ptr(),
+                1,
+            ))?;
+            scene.draw(context.ptr(), w as f64, h as f64, false);
+        }
+        Ok(Self {
+            pixels,
+            size: [w, h],
+            board: [scene.width, scene.height],
+        })
+    }
+    pub fn sample(&self, point: [f64; 2]) -> Option<String> {
+        let mut xy = [0; 2];
+        for (i, p) in point.into_iter().enumerate() {
+            if !(0.0..=self.board[i]).contains(&p) {
+                return None;
+            }
+            xy[i] = ((p / self.board[i] * self.size[i] as f64) as usize).min(self.size[i] - 1);
+        }
+        let i = 4 * (xy[1] * self.size[0] + xy[0]);
+        let c = &self.pixels[i..i + 3];
+        Some(format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2]))
     }
 }

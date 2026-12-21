@@ -4,7 +4,7 @@
 use super::*;
 use scidraw_geometry as g;
 
-const FIELDS: &str = "ink accent fill size weight strokePt";
+const FIELDS: &str = "ink accent fill size weight strokePt radiusMm gradient shadow opacity";
 
 /// A null stroke slot means the width must be measured from the current
 /// physical drawing. Reading the pen is necessary only on the source node.
@@ -96,6 +96,11 @@ pub(super) fn sample(doc: &Value, key: &str) -> Reply<Value> {
         // paths on load. Only newly applied widths have an editable range.
         result["strokePt"] = (mm / g::PT).clamp(0.01, 60.).into();
     }
+    for key in g::effects::FIELDS {
+        if let Some(v) = source.get(key) {
+            result[key] = v.clone();
+        }
+    }
     Ok(result)
 }
 
@@ -105,7 +110,7 @@ pub(super) fn valid_field(key: &str, value: &Value) -> bool {
         "size" => g::num(value, 3., 96.),
         "weight" => matches!(value.as_u64(), Some(400 | 500 | 600 | 700)),
         "strokePt" => g::stroke_pt(value),
-        _ => false,
+        _ => g::effects::valid(key, value) || value.is_null() && g::effects::FIELDS.contains(&key),
     }
 }
 
@@ -142,12 +147,16 @@ pub(super) fn apply(doc: &mut Value, op: &Value) -> Reply<()> {
             editable = true;
             let supported = slots(obj)?;
             for (key, value) in attributes {
-                if supported.get(key).is_none() {
+                if supported.get(key).is_none() && !g::effects::supports(obj, key)
+                    || key == "gradient" && supported.get("fill").is_none()
+                {
                     continue;
                 }
                 if edge {
                     let name = if key == "accent" { "color" } else { key };
                     obj[name] = value.clone();
+                } else if value.is_null() {
+                    obj["overrides"].as_object_mut().unwrap().remove(key);
                 } else {
                     obj["overrides"][key] = value.clone();
                 }

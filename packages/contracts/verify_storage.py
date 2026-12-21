@@ -140,8 +140,23 @@ if __name__ == "__main__":
         (["nodes", 0, "params", "count"], 0), (["nodes", 0, "frameMm", "x"], "42"),
         (["nodes", 0, "type"], "core.unknown"), (["nodes", 0, "overrides", "ink"], "url(x)"),
     ])
+    styled = deepcopy(doc)
+    node = styled["nodes"][0]
+    node.update(rotationDeg=-45.5, skewDeg=20, flipY=True, lockAspect=False)
+    node["overrides"].update(opacity=0.4, gradient=dict(end="#ddecff", angle=20),
+                             shadow=dict(x=1, y=2, color="#223344", opacity=0.1))
+    check(document, styled)
+    invalid(document, styled, [
+        (["nodes", 0, "rotationDeg"], 360.01), (["nodes", 0, "skewDeg"], -66),
+        (["nodes", 0, "flipY"], "true"), (["nodes", 0, "lockAspect"], 1),
+        (["nodes", 0, "overrides", "gradient", "end"], "url(x)"),
+        (["nodes", 0, "overrides", "shadow", "opacity"], 1.1),
+        (["nodes", 0, "overrides", "radiusMm"], -1),
+    ])
+    for version in ["1.5.1","1.6.0"]:
+        check(plugin, {**manifest, "minAppVersion": version})
     invalid(plugin, manifest, [
-        (["minAppVersion"], "1.5.1"), (["minAppVersion"], "1.6.0"),
+        (["minAppVersion"], "1.6.1"), (["minAppVersion"], "1.7.0"),
         (["minAppVersion"], "1.04.0"), (["minAppVersion"], "2.0.0"),
         (["id"], "core.injected"), (["version"], "1.1"), (["apiVersion"], 2),
         (["permissions"], ["network"]), (["contributes", 0, "src"], "../file.svg"),

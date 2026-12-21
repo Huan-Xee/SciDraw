@@ -223,6 +223,13 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     let tr = |title: &'static str| p.language.tr(title);
     let group = |title: &str| Submenu::new(app, p.language.tr(title), true);
     let command = |m: &Submenu<Wry>, id: &str, label: &str, key: &str| {
+        // Plain drawing keys belong to the WebView. A customized native
+        // command relinquishes its old accelerator immediately.
+        let key = if p.editor.shortcuts.contains_key(id) {
+            ""
+        } else {
+            key
+        };
         m.append(&MenuItem::with_id(
             app,
             id,
@@ -302,6 +309,15 @@ pub fn install(app: &AppHandle, p: &Prefs) -> tauri::Result<Checks> {
     command(&edit, "copyStyle", "复制格式", "Cmd+Alt+C")?;
     command(&edit, "pasteStyle", "粘贴格式", "Cmd+Alt+V")?;
     command(&edit, "appearance", "设置外观…", "")?;
+    for (id, label) in [
+        ("repeat", "重复上一次操作"),
+        ("sampler", "吸管取色"),
+        ("effects", "效果"),
+        ("transform", "变换"),
+        ("vertices", "编辑顶点"),
+    ] {
+        command(&edit, id, label, "")?;
+    }
     let layout = group("排列")?;
     for (id, title, key) in [
         ("arrange", "智能排版…", ""),

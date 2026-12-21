@@ -98,6 +98,16 @@ impl Desktop {
             .draft(self.work.active_document(), r, apply, self.prefs.language)
     }
     pub fn workshop(&mut self, mut r: Value) -> Res<Value> {
+        if r["kind"] == "colorStop" {
+            if self
+                .sampler
+                .as_ref()
+                .is_some_and(|(id, _)| r["token"] == *id)
+            {
+                self.sampler = None;
+            }
+            return Ok(Value::Null);
+        }
         self.ensure_context(&r)?;
         let mut result = match r["kind"].as_str().unwrap_or_default() {
             "tableOpen" => {
@@ -203,6 +213,27 @@ impl Desktop {
                     .and_then(|p| p.get("content"))
                     .unwrap_or(&doc);
                 return Ok(json!({"title":doc["title"],"preview":preview(content)?,"pages":names}));
+            }
+            "colorStart" => {
+                self.sampler = None;
+                let token = uuid::Uuid::new_v4().to_string();
+                self.sampler = Some((
+                    token.clone(),
+                    scidraw_rendering::Colors::render(&measured_scene(
+                        self.work.active_document(),
+                    )?)?,
+                ));
+                return Ok(token.into());
+            }
+            "colorAt" => {
+                let Some((_, map)) = self.sampler.as_ref().filter(|(id, _)| r["token"] == *id)
+                else {
+                    return Ok(Value::Null);
+                };
+                return Ok(json!(map.sample([
+                    r["point"][0].as_f64().unwrap_or(-1.),
+                    r["point"][1].as_f64().unwrap_or(-1.)
+                ])));
             }
             "styleSample" => return self.work.call(json!({"action":"styleSample","id":r["id"]})),
             "panels" => scidraw_document::panels::compose(&self.work.doc(), &r["spec"])?,

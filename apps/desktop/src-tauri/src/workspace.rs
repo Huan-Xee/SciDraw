@@ -142,6 +142,7 @@ impl Workspace {
     }
     pub fn state(&mut self) -> Res<Value> {
         let mut state = self.call(json!({"action":"state"}))?;
+        state["canRepeat"] = self.engine.can_repeat().into();
         self.describe_grants(&mut state);
         state["filename"] = json!(self.location.as_deref().map(filename).unwrap_or_default());
         state["dirty"] = json!(self.dirty);

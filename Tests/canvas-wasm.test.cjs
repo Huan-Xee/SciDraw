@@ -384,3 +384,57 @@ test('编组拖动时手工折点与两端一起移动，反向移动和归位�
     assert.equal(frame(step).artwork.edges.length, 1);
   call('gesture.finish');
 });
+
+test('拖绘按图形语义决定宽高比，可用 Shift 反转，反向绘图不会越界', () => {
+  const core = call('catalog', []);
+  const card = name => core.find(c=>c.type===name) || call('ShapeLibrary.get', name);
+  const draw = (name, start=[10, 8], end=[43, 20], shift=false, grid=0) =>
+    call('gesture.sketch', {boards:[board],nodes:[]}, card(name), start, end, 4, false, grid, shift);
+  for (const name of ['core.lib-square','core.lib-circle','core.lib-rounded-square','core.operator']) {
+    const result = draw(name);
+    assert.deepEqual([result.w,result.h,result.locked],[33,33,true],name);
+    const temp = draw(name,[68,45],[35,33],true);
+    assert.deepEqual([temp.x,temp.y,temp.w,temp.h,temp.locked],[35,33,33,12,false],name);
+    const corner = draw(name,[2,40],[-20,55]);
+    assert.deepEqual([corner.x,corner.y,corner.w,corner.h],[0,40,2,2]);
+  }
+  for (const name of ['core.shape','core.ellipse','core.block','core.lib-arrow-right','core.lib-round-rect']) {
+    const result = draw(name);
+    assert.deepEqual([result.w,result.h,result.locked],[33,12,false],name);
+    assert.equal(result.ops.length,2);
+    assert.equal(result.ops[0].bind, result.ops[1].id);
+    assert.deepEqual(result.ops[1].patch, { w:33,h:12 });
+  }
+  const square=draw('core.shape',[14,29],[37,46],true,5);
+  assert.deepEqual([square.x,square.y,square.w,square.h],[15,30,20,20]);
+  assert.equal(draw('core.shape',[1,1],[1,1]),null);
+  assert.match(call('art.sketch',card('core.shape'),square),/id="sketch-ghost".*width="20" height="20"/);
+  const symbol=card('core.lib-flask');
+  const result=draw(symbol.type);
+  assert.ok(Math.abs(result.w/result.h - symbol.sizeMm[0]/symbol.sizeMm[1]) < 0.001);
+  const doc=drawing();
+  const rect=card('core.shape');
+  const guided=call('gesture.sketch',doc,rect,[6,9.2],[30,30.7],4,true,0,false);
+  assert.deepEqual([guided.x,guided.y,guided.w,guided.h],[5,9,25,22]);
+  assert.equal(guided.guides.length,2);
+});
+
+test('等比锁影响属性及手柄，旋转后对角锚点和端口随图形变化', () => {
+  const doc=drawing(), n=doc.nodes[0];
+  n.lockAspect = true;
+  assert.deepEqual(call('gesture.dimension',n,'w',50),{w:50,h:24});
+  const drag=(mode,dx,dy,opts={})=>call('gesture.drag',doc,{mode,key:'left',corner:'11',raw:{dx,dy},...opts},4,false,0);
+  assert.deepEqual(drag('resize',25,0).doc.nodes[0].frameMm,{x:5,y:9,w:50,h:24});
+  assert.deepEqual(drag('resize',25,0,{shift:true}).doc.nodes[0].frameMm,{x:5,y:9,w:50,h:12});
+  n.lockAspect = false;
+  n.rotationDeg = 90;
+  assert.deepEqual(drag('resize',0,4).doc.nodes[0].frameMm,{x:3,y:11,w:29,h:12});
+  assert.deepEqual(drag('resize',-2,1,{corner:'m1'}).doc.nodes[0].frameMm,{x:4,y:8,w:25,h:14});
+  assert.deepEqual(call('endpoint',n,'out','out'),[17.5,27.5]);
+  n.rotationDeg = 0;
+  const turn=drag('rotate',10,10,{start:[17.5,5],shift:true});
+  assert.deepEqual(turn.ops,[{op:'node.transform',id:'left',patch:{rotationDeg:90}}]);
+  assert.equal(turn.doc.nodes[0].rotationDeg,90);
+  n.locks.position=true;
+  assert.equal(drag('rotate',10,10,{start:[17.5,5]}),null);
+});

@@ -2,10 +2,11 @@ import { languages, message, tr, th } from '../i18n.ts';
 import type { Item } from './model';
 import { $, esc, ib, button, icon } from './elements';
 import { graphics } from './graphics';
+import { vertexCandidate } from './vertices';
 import { SciArrange } from './arrange';
 import { pageLabel } from './workspace';
 import { Palette, lib, sourceLabel } from './palette';
-import { state, view, chosen, nodeTitle, current, find, paper, objs } from './session';
+import { state, view, chosen, nodeTitle, current, find, paper } from './session';
 import { SciPackStudio } from './dialogs';
 
 const kind = (n: Item) => (n.from ? 'connect' : (n.type.split('.')[1] ?? 'grid'));
@@ -17,7 +18,7 @@ export function library() {
   if (view.slot === 'layers') {
     Palette.hide();
     el.innerHTML = `<h3>${esc(pageLabel())}</h3><div class="layers">${
-      [...objs()]
+      [...current().edges, ...current().order.map((key) => find(key)!)]
         .reverse()
         .map(
           (n) =>
@@ -42,7 +43,7 @@ const pair = (k: string, v: number, extra = '') =>
 let form: { key: string; root: Element } | undefined;
 function reusable(n: Item | undefined, count: number) {
   if (count !== 1 || !n || n.from || n.snapshot || !['core.text', 'core.block'].includes(n.type)) return '';
-  return JSON.stringify([n.type, n.locks, Object.keys(n.params).sort()]);
+  return JSON.stringify([n.type, n.locks, n.lockAspect, Object.keys(n.params).sort()]);
 }
 function updateForm(el: HTMLElement, n: Extract<Item, { frameMm: unknown }>) {
   const fields: Record<string, unknown> = { ...n.params, ...n.frameMm, size: n.overrides.size || 8 };
@@ -162,7 +163,9 @@ export function inspector(selectionOnly = false) {
       const { x, y, w, h } = n.frameMm,
         off = locked ? 'disabled' : '',
         fixed = locked || n.snapshot ? 'disabled' : '';
-      html += `<div class="block"><div class="spread"><h3>${th('位置与尺寸')}</h3><small>mm</small></div><div class="twocol">${pair('x', x, off)}${pair('y', y, off)}${pair('w', w, fixed)}${pair('h', h, fixed)}</div>${chk('position', tr('固定位置和尺寸'), locked)}</div>`;
+      html += `<div class="block"><div class="spread"><h3>${th('位置与尺寸')}</h3><small>mm</small></div><div class="twocol">${pair('x', x, off)}${pair('y', y, off)}${pair('w', w, fixed)}${pair('h', h, fixed)}</div>${n.snapshot ? '' : `<label class="checkrow ratio-option"><input type="checkbox" data-aspect-lock ${graphics('constrained', n) ? 'checked' : ''} ${fixed}/>${th('锁定宽高比')}</label>`}${chk('position', tr('固定位置和尺寸'), locked)}</div>`;
+      if (vertexCandidate(n))
+        html += `<div class="vertex-launch">${button('vertices', tr('编辑顶点'), 'vertices', 'secondary', '', locked || n.locks.params || n.locks.style ? 'disabled' : '')}</div>`;
       const isText = ['core.text', 'core.math'].includes(n.type),
         key = isText ? 'ink' : n.type === 'core.vector' && !p.stroke ? 'fill' : 'accent',
         base =
@@ -177,7 +180,7 @@ export function inspector(selectionOnly = false) {
   }
   if (ns.length)
     html += `<div class="block sci-actions">
-      <div class="sci-style-pair">${button('brush', tr('格式刷'), 'brush', 'secondary', tr('选择格式来源后按 B，点击目标应用'))}${button('appearance', tr('设置外观'), 'edit')}</div>
+      <div class="sci-style-pair">${button('brush', tr('格式刷'), 'brush', 'secondary', tr('选中格式来源后启用格式刷，点击目标应用'))}${button('appearance', tr('设置外观'), 'edit')}</div>
       ${ns.length > 1 ? button('boolean', tr('图形布尔运算'), 'boolean') + button('panels', tr('多图组合'), 'grid') : ''}${button('palette', tr('科研配色'), 'palette')}${SciPackStudio.launchButton()}</div>`;
   else
     html += `<div class="block sci-actions">${button('journal', tr('期刊尺寸'), 'pages')}${button('workshop', tr('科研工具'), 'workshop')}</div>`;

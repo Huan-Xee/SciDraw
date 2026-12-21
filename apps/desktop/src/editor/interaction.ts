@@ -1,9 +1,10 @@
 import { isLanguage, locale, tr, th } from '../i18n.ts';
+import { actionFor, names, titleWithKey } from '../shortcuts';
 import { applyTheme, initialPreferences, type AppPreferences } from '../preferences';
 import { openSettings, refreshSettings } from './settings';
 import type { GridPreferences, Panels, ShapePreferences, SnapshotEvent } from '../editor';
 import type { EditGesture, EditorSnapshot, Point, Port } from './model';
-import { $, desk, board, canvas, menu, dlg, esc, iconPaths, button } from './elements';
+import { $, desk, board, canvas, menu, dlg, esc, fmt, icon, iconPaths, button } from './elements';
 import { graphics, updatePhotos, type DragPatch } from './graphics';
 import { review } from './review';
 import { createScene } from './scene';
@@ -31,6 +32,10 @@ import {
 import { GridView } from './grid-view';
 import { RulerGuides, Sheets, pageLabel } from './workspace';
 import { Palette, lib, cardLabel } from './palette';
+import { createSketch } from './sketch';
+import { createVertexEditor } from './vertices';
+import { createSampler } from './sampler';
+import { createQuick } from './quick';
 
 function canvasLabels() {
   const labels = {
@@ -51,7 +56,14 @@ function canvasLabels() {
 canvasLabels();
 
 const desktopUI = window.scidrawUI;
+const sampler = createSampler(() => quick.refresh());
+const vertices = createVertexEditor();
+const sketch = createSketch({ clear: clearGuides, guides: showGuides, grid: markGrid, insert });
 const SciStudio = createStudio(setTool);
+const quick = createQuick(
+  command,
+  () => sketch.active() || vertices.active() || sampler.active() || !!view.hoverTile,
+);
 const select = (ids: string[]) => post('select', { ids: SciArrange.expand(current(), ids) });
 let from: Port | null = null;
 let pan: Point = [0, 0];
@@ -84,8 +96,16 @@ interface DragLayer {
 }
 let dragLayer: DragLayer | null = null;
 let paintedSelection: string[] = [];
+const measure = document.createElement('div');
+measure.id = 'transform-measure';
+measure.hidden = true;
+measure.setAttribute('aria-hidden', 'true');
+measure.innerHTML = '<span></span>' + icon('lock', 12);
+const measurement = measure.querySelector('span')!;
+document.body.append(measure);
 
 function finishPreview() {
+  measure.hidden = true;
   if (!dragLayer) return;
   dragLayer = null;
   graphics('gesture.finish');
@@ -106,10 +126,17 @@ function draw(doc = current()) {
   canvas.setAttribute('aria-label', pageLabel());
   scene.render(doc, state.activePage, state.selected, view.unit, view.tool === 'connect', from);
   if (temporary) scene.invalidate();
+  else {
+    vertices.refresh();
+    sampler.refresh();
+    quick.refresh();
+  }
 }
 
 function setAppPrefs(prefs: AppPreferences) {
   state.appPrefs = prefs;
+  frame({ statusOnly: true });
+  quick.refresh();
   applyTheme(prefs.theme);
   refreshSettings();
 }
@@ -127,6 +154,7 @@ function gridStep(bypass?: boolean) {
 }
 
 function refreshPreview() {
+  if (view.drag?.mode === 'sketch' && view.drag.moved) sketch.preview(view.drag);
   if (view.drag && 'raw' in view.drag && view.drag.raw) previewDrag(view.drag);
   if (view.hoverTile && placementPointer) previewTile();
 }
@@ -150,6 +178,7 @@ function clearGuides() {
   $('[data-action="gridSnap"]')?.classList.remove('bypassed');
   $('#snap-guides')?.remove();
   $('#placement')?.remove();
+  $('#sketch-ghost')?.remove();
   $('[data-action="snap"]')?.classList.remove('bypassed');
 }
 
@@ -192,8 +221,18 @@ function endTile() {
 }
 
 function optionChange(e: KeyboardEvent) {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Shift' && sketch.active() && !view.drag) sketch.describe(e.type === 'keydown');
+  if (e.key === 'Shift' && view.drag && 'shift' in view.drag) {
+    view.drag.shift = e.type === 'keydown';
+    refreshPreview();
+  }
   if (e.key !== 'Alt') return;
   const option = e.type === 'keydown';
+  if (view.drag?.mode === 'sketch') {
+    view.drag.option = option;
+    return refreshPreview();
+  }
   if (view.drag && 'raw' in view.drag && view.drag.raw && option !== view.drag.option) {
     view.drag.option = option;
     previewDrag(view.drag);
@@ -212,6 +251,7 @@ function position() {
   for (const [key, value] of Object.entries(p)) board.style.setProperty(key, value + 'px');
   GridView.render(state.gridPrefs, paper(), view.unit);
   RulerGuides.render();
+  quick.refresh();
   desktopUI.zoom(graphics('view.percent', view.unit));
 }
 function fit() {
@@ -242,6 +282,9 @@ function zoom(z: number | string, x?: number, y?: number) {
   draw();
 }
 function setTool(k: Panels['tool'], redraw = true) {
+  sketch.stop();
+  vertices.stop();
+  sampler.stop();
   if (k !== 'brush') SciStudio?.stop();
   view.tool = k;
   from = null;
@@ -298,7 +341,8 @@ function changeField(el: HTMLInputElement) {
     op = { op: 'edge.setWaypoints', id, points };
   } else if (['x', 'y'].includes(k))
     op = { op: 'node.move', id, atMm: [k === 'x' ? v : n.frameMm.x, k === 'y' ? v : n.frameMm.y] };
-  else if (['w', 'h'].includes(k)) op = { op: 'node.resize', id, patch: { [k]: v } };
+  else if (['w', 'h'].includes(k))
+    op = { op: 'node.resize', id, patch: graphics('gesture.dimension', n, k, v) };
   else if (k === 'size') op = { op: 'style.patch', id, patch: { size: v } };
   else op = { op: 'node.setParams', id, patch: { [k]: v } };
   edit([op], ['count', 'highlight'].includes(k) ? tr('调整采样区间') : tr('修改属性'));
@@ -306,17 +350,28 @@ function changeField(el: HTMLInputElement) {
 document.addEventListener('change', (e) => {
   if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) return;
   if (e.target.matches('.agent-mode')) {
-    const area=e.target.closest('.card')!;
-    const write=area.querySelector<HTMLElement>('.agent-write')!;
-    write.hidden=e.target.value!=='apply';
-    area.querySelector<HTMLElement>('.agent-note')!.hidden=!write.hidden;
-    if(write.hidden) write.querySelectorAll('input').forEach(input=>input.checked=false);
+    const area = e.target.closest('.card')!;
+    const write = area.querySelector<HTMLElement>('.agent-write')!;
+    write.hidden = e.target.value !== 'apply';
+    area.querySelector<HTMLElement>('.agent-note')!.hidden = !write.hidden;
+    if (write.hidden) write.querySelectorAll('input').forEach((input) => (input.checked = false));
     return;
   }
   if (e.target.id === 'rulers-visible') post('gridPrefs', { rulers: (e.target as HTMLInputElement).checked });
   else if (e.target.id === 'grid-visible')
     post('gridPrefs', { visible: (e.target as HTMLInputElement).checked });
   else if (e.target.id === 'grid-step') post('gridPrefs', { step: Number(e.target.value) });
+  else if (e.target.hasAttribute('data-aspect-lock'))
+    edit(
+      [
+        {
+          op: 'node.transform',
+          id: state.selected[0],
+          patch: { lockAspect: (e.target as HTMLInputElement).checked },
+        },
+      ],
+      tr('锁定宽高比'),
+    );
   else if (e.target.dataset.lock)
     edit(
       [
@@ -365,6 +420,7 @@ document.addEventListener('dragstart', (e) => {
   if (!(e.target instanceof Element)) return;
   const tile = e.target.closest<HTMLElement>('[data-tile]');
   if (tile?.dataset.tile && e.dataTransfer) {
+    sketch.stop();
     view.hoverTile = tile.dataset.tile;
     e.dataTransfer.setData('text/plain', view.hoverTile);
     e.dataTransfer.effectAllowed = 'copy';
@@ -399,14 +455,27 @@ document.addEventListener('pointerdown', (e) => {
   if (parent) view.drag = { mode: 'panel', client: e.clientX, width: parent.offsetWidth, side: parent.id };
 });
 desk.addEventListener('pointerdown', (e) => {
-  if (!(e.target instanceof Element) || e.button !== 0 || !state || e.target.closest('.ruler,#ruler-corner'))
+  if (
+    !(e.target instanceof Element) ||
+    e.button !== 0 ||
+    e.ctrlKey ||
+    !state ||
+    e.target.closest('.ruler,#ruler-corner')
+  )
     return;
+  if (e.target.closest('#vertex-panel,#quickbar')) return;
   desk.focus();
   menu.hidden = true;
   const obj = e.target.closest<SVGElement>('[data-id]'),
     key = obj?.dataset.id,
     n = find(key),
     start = pointer(e);
+  if (sampler.down(e)) return;
+  if (vertices.down(e, start)) {
+    if (view.drag?.mode === 'vertex') post('busy', { id: view.drag.key });
+    return;
+  }
+  if (sketch.start(e, start)) return;
   if (view.tool === 'brush' && !view.space) {
     e.preventDefault();
     SciStudio.paint(key, e.shiftKey);
@@ -439,7 +508,13 @@ desk.addEventListener('pointerdown', (e) => {
     return;
   }
   const ids = SciArrange.expand(current(), state.selected.includes(key) ? state.selected : [key]);
-  if (e.shiftKey) {
+  if (
+    e.shiftKey &&
+    !obj.dataset.resize &&
+    !obj.hasAttribute('data-rotate') &&
+    !obj.hasAttribute('data-skew') &&
+    !obj.hasAttribute('data-vertex')
+  ) {
     select(SciArrange.toggle(current(), state.selected, key));
     return;
   }
@@ -455,7 +530,18 @@ desk.addEventListener('pointerdown', (e) => {
   }
   view.drag = {
     ...base,
-    mode: n.from ? 'edge' : obj.dataset.resize && ids.length === 1 ? 'resize' : 'move',
+    mode: n.from
+      ? 'edge'
+      : ids.length !== 1
+        ? 'move'
+        : obj.hasAttribute('data-rotate')
+          ? 'rotate'
+          : obj.hasAttribute('data-skew')
+            ? 'skew'
+            : obj.dataset.resize
+              ? 'resize'
+              : 'move',
+    shift: e.shiftKey,
     key,
     ids,
     point: obj.dataset.point,
@@ -465,6 +551,8 @@ desk.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
+  sampler.move(e);
+  sketch.move(e);
   if (!view.drag) return;
   const t = view.drag;
   if (t.mode === 'panel') {
@@ -484,6 +572,7 @@ window.addEventListener('pointermove', (e) => {
     view.unit,
   );
   if (!t.moved && !started) return;
+  if (!t.moved) quick.refresh();
   t.moved = true;
   if (t.mode === 'pan') {
     pan = graphics('view.pan', t.pan, ux, uy);
@@ -492,6 +581,12 @@ window.addEventListener('pointermove', (e) => {
     return;
   }
   const end = pointer(e);
+  if (t.mode === 'sketch') {
+    t.end = end;
+    t.option = e.altKey;
+    t.shift = e.shiftKey;
+    return sketch.preview(t);
+  }
   if (t.mode === 'box') {
     const box = graphics('gesture.marquee', current(), t.start, end, dx, dy);
     $('#marquee')?.remove();
@@ -499,7 +594,13 @@ window.addEventListener('pointermove', (e) => {
     t.box = box.ids;
     return;
   }
+  if (t.mode === 'resize' || t.mode === 'rotate' || t.mode === 'skew') {
+    const left = e.clientX > innerWidth - 185;
+    const top = e.clientY > innerHeight - 55;
+    measure.style.transform = `translate3d(${e.clientX + (left ? -16 : 16)}px,${e.clientY + (top ? -14 : 14)}px,0) translate(${left ? '-100%' : '0'},${top ? '-100%' : '0'})`;
+  }
   t.raw = { dx, dy, end };
+  t.shift = e.shiftKey;
   t.option = e.altKey;
   previewDrag(t);
 });
@@ -550,7 +651,18 @@ function previewDrag(t: EditGesture) {
   const preview = graphics(
     'gesture.patch',
     first ? RulerGuides.snapDoc() : null,
-    { mode, key, ids, point, corner, raw },
+    {
+      mode,
+      key,
+      ids,
+      point,
+      corner,
+      raw,
+      start: t.start,
+      shift: t.shift,
+      index: t.index,
+      control: t.control,
+    },
     view.unit,
     state.snapEnabled && !t.option,
     gridStep(t.option),
@@ -559,11 +671,22 @@ function previewDrag(t: EditGesture) {
     from,
     first ? paintedSelection : null,
   );
-  if (!preview) return;
+  if (!preview) {
+    measure.hidden = true;
+    return;
+  }
   t.ops = preview.ops;
   clearGuides();
   if (!preview.artwork) return;
   paintDrag(preview.artwork);
+  if (preview.size || preview.angle !== undefined) {
+    measurement.textContent = preview.size
+      ? preview.size.map(fmt).join(' × ') + ' mm'
+      : fmt(preview.angle!) + '°';
+    measure.dataset.locked = String(!!preview.locked);
+    measure.hidden = false;
+  }
+  if (preview.vertices) vertices.paint(preview.vertices);
   if (mode === 'move') showGuides(preview.guides, t.option);
   markGrid(preview.gridAxes, preview.point?.[0], preview.point?.[1], t.option);
 }
@@ -572,17 +695,30 @@ function drop(cancel = false) {
   if (!view.drag) return;
   const t = view.drag;
   view.drag = null;
+  quick.refresh();
   finishPreview();
   clearGuides();
   desk.classList.remove('dragging');
   $('#marquee')?.remove();
+  if (t.mode === 'sketch') return sketch.finish(t, cancel);
   if (t.mode === 'box' && !cancel) select([...new Set([...(t.add ? state.selected : []), ...(t.box || [])])]);
-  if (t.mode === 'edge' || t.mode === 'move' || t.mode === 'resize') {
+  if ('key' in t) {
     if (!cancel && t.ops?.length)
       post('edit', {
         revision: t.revision,
         ops: t.mode === 'move' ? SciArrange.move(current(), t.ids, t.ops) : t.ops,
-        label: t.mode === 'edge' ? tr('调整连线折点') : t.mode === 'resize' ? tr('调整尺寸') : tr('移动对象'),
+        label:
+          t.mode === 'edge'
+            ? tr('调整连线折点')
+            : t.mode === 'resize'
+              ? tr('调整尺寸')
+              : t.mode === 'rotate'
+                ? tr('旋转')
+                : t.mode === 'skew'
+                  ? tr('倾斜')
+                  : t.mode === 'vertex'
+                    ? tr('编辑顶点')
+                    : tr('移动对象'),
       });
     else draw();
     post('busy', { id: null });
@@ -632,7 +768,7 @@ desk.addEventListener('gesturechange', (e) => {
   );
 });
 desk.addEventListener('dblclick', (e) => {
-  if (!(e.target instanceof Element)) return;
+  if (!(e.target instanceof Element) || vertices.active() || e.target.closest('#quickbar')) return;
   const k = e.target.closest<SVGElement>('[data-id]')?.dataset.id;
   if (k && SciArrange.isGrouped(current(), k)) {
     focusMember = k;
@@ -684,6 +820,28 @@ function refreshLanguage() {
 }
 
 function command(k: string, el?: HTMLElement) {
+  quick.hide();
+  quick.refresh();
+  if (!['snap', 'gridSnap', 'plus', 'minus', 'fit'].includes(k)) sketch.stop();
+  if (k === 'sampler') {
+    if (sampler.active()) sampler.stop();
+    else {
+      setTool('pointer');
+      void sampler.start();
+    }
+    return;
+  }
+  if (!['plus', 'minus', 'fit'].includes(k)) sampler.stop();
+  if (!dlg.open && vertices.run(k)) return;
+  if (k === 'vertices') {
+    if (vertices.active()) vertices.stop();
+    else {
+      setTool('pointer');
+      vertices.begin();
+    }
+    return;
+  }
+  if (!['undo', 'redo', 'snap', 'gridSnap', 'plus', 'minus', 'fit'].includes(k)) vertices.stop();
   if (k === 'settings') {
     if (dlg.open && dialogType === 'settings') return;
     if (dlg.open || view.drag || view.hoverTile) return tip(tr('请先完成当前操作再打开设置。'));
@@ -712,6 +870,7 @@ function command(k: string, el?: HTMLElement) {
     prop = el?.dataset || {};
   if (k !== 'file') menu.hidden = true;
   if (view.tool === 'brush' && k !== 'brush' && k !== 'close') setTool('pointer');
+  if (quick.run(k)) return;
   if (SciStudio?.run(k)) return;
   if (k === 'pages' || k.startsWith('page')) return Sheets.run(k, el);
   if (k.startsWith('guide')) return RulerGuides.run(k);
@@ -845,14 +1004,18 @@ function command(k: string, el?: HTMLElement) {
       dlg.close();
       break;
     }
-    case 'help':
+    case 'help': {
+      const labels = names();
+      const keys = (ids: string[]) =>
+        ids.map((id) => esc(titleWithKey(state.appPrefs.shortcuts, id, labels[id]!))).join('　');
       show(
         'help',
         tr('绘图入门'),
-        `<p>${th('点击组件插入，或拖到指定位置。双击画布对象编辑属性。采样带修改总数或高亮数后，括线和标注会跟随更新。')}</p><p>${th('工具栏的“智能对齐”或 ⌘; 可切换吸附。靠近图形边缘、中心或等距位置时出现辅助线和间距。“网格对齐”按选区左上角吸附，点旁边的网格按钮可设置间距或隐藏标尺、网格。两者同时开启时，每个方向优先采用智能对齐。拖动中按住 Option 可暂时自由移动。')}</p><p>${th('从标尺拖出参考线，双击修改位置，拖出画板删除。Shift 多选后点“排列”或按 ⌘G 编组，⇧⌘G 取消编组。双击组内对象可编辑单个成员。底部可添加画板，保存包含全部画板，导出仅包含当前画板。')}</p><p>${th('按 L，依次点击输出、输入端口建立连线。拖动已有线段添加折点，选中连线可恢复自动布线。按空格拖动画布。')}</p>
- <div class="note">${th('V 选择　H 平移　R 矩形　T 文字　F 公式')}<br>${th('⌘K 搜索　⌘D 复制　⌘Z 撤销　⇧⌘Z 重做')}<br>${th('方向键移动 0.1 mm　按住 Shift 移动 1 mm')}<br>${th('⌘0 适合窗口　⌘S 保存　⇧⌘E 导出')}</div><p>${th('示例使用合成内容。科研组件中的叠片和公式用于绘图示意。')}</p>`,
+        `<p>${th('单击组件后在画布按住拖动绘制，或单击放置。双击组件可直接插入。按住 Shift 临时切换宽高比锁定，Esc 取消。双击画布对象编辑属性。')}</p><p>${th('工具栏的“智能对齐”或 ⌘; 可切换吸附。靠近图形边缘、中心或等距位置时出现辅助线和间距。“网格对齐”按选区左上角吸附，点旁边的网格按钮可设置间距或隐藏标尺、网格。两者同时开启时，每个方向优先采用智能对齐。拖动中按住 Option 可暂时自由移动。')}</p><p>${th('从标尺拖出参考线，双击修改位置，拖出画板删除。按住 Shift 多选后点“排列”编组。双击组内对象可编辑单个成员。底部可添加画板，保存包含全部画板，导出仅包含当前画板。')}</p><p>${th('选择连线工具，依次点击输出、输入端口建立连线。拖动已有线段添加折点，选中连线可恢复自动布线。按空格拖动画布。')}</p>
+ <div class="note">${keys(['pointer', 'hand', 'shape', 'ellipse', 'text', 'math', 'connect'])}<br>${keys(['group', 'ungroup', 'duplicate', 'repeat'])}<br>${th('⌘K 搜索　⌘Z 撤销　⇧⌘Z 重做')}<br>${th('方向键移动 0.1 mm　按住 Shift 移动 1 mm')}<br>${th('⌘0 适合窗口　⌘S 保存　⇧⌘E 导出')}</div><p>${th('示例使用合成内容。科研组件中的叠片和公式用于绘图示意。')}</p>`,
       );
       break;
+    }
     case 'save':
     case 'saveAs':
     case 'fork':
@@ -911,15 +1074,23 @@ function command(k: string, el?: HTMLElement) {
       post('bridge', { enabled: k === 'on' });
       break;
     case 'allow': {
-      const card=el?.closest('.card');
-      if(!card)break;
-      const mode=card.querySelector('select')?.value || 'read';
-      const permissions=Object.fromEntries(
+      const card = el?.closest('.card');
+      if (!card) break;
+      const mode = card.querySelector('select')?.value || 'read';
+      const permissions = Object.fromEntries(
         Array.from(card.querySelectorAll<HTMLInputElement>('input[data-capability]:checked'))
-          .filter(input=>mode==='apply'||input.dataset.capability==='preview')
-          .map(input=>[input.dataset.capability,true]));
-      post(k, { client: prop.client, mode, permissions, revision:current().revision,
-        documentId:current().documentId,pageId:state.activePage,selectionVersion:state.selectionVersion });
+          .filter((input) => mode === 'apply' || input.dataset.capability === 'preview')
+          .map((input) => [input.dataset.capability, true]),
+      );
+      post(k, {
+        client: prop.client,
+        mode,
+        permissions,
+        revision: current().revision,
+        documentId: current().documentId,
+        pageId: state.activePage,
+        selectionVersion: state.selectionVersion,
+      });
       break;
     }
     case 'deny':
@@ -942,6 +1113,7 @@ function command(k: string, el?: HTMLElement) {
       break;
     case 'text':
     case 'shape':
+    case 'ellipse':
     case 'strip':
     case 'math':
       insert('core.' + k);
@@ -964,8 +1136,14 @@ function command(k: string, el?: HTMLElement) {
         );
       break;
     case 'duplicate': {
-      const ops = graphics('gesture.duplicate', ns, current().edges);
-      if (ops.length) edit(ops, '复制对象');
+      // Keep embedded images, detached plug-in snapshots and manual
+      // waypoints inside the native document engine.
+      const ids = ns.filter((item) => !item.from).map((item) => item.id);
+      if (ids.length === 1 && SciArrange.isGrouped(current(), ids[0]!)) {
+        // A member entered by double click is copied individually.
+        const ops = graphics('gesture.duplicate', ns, current().edges);
+        if (ops.length) edit(ops, '复制对象');
+      } else if (ids.length) edit([{ op: 'group.duplicate', ids }], '复制对象');
       break;
     }
     case 'alignX':
@@ -990,18 +1168,41 @@ function command(k: string, el?: HTMLElement) {
       break;
   }
 }
+const drawingType = (el: HTMLElement) =>
+  el.dataset.tile ||
+  (el.matches('#bar [data-action="shape"],#bar [data-action="text"],#bar [data-action="math"]')
+    ? 'core.' + el.dataset.action
+    : '');
+document.addEventListener('dblclick', (e) => {
+  if (!(e.target instanceof Element)) return;
+  const button = e.target.closest<HTMLElement>('[data-tile],#bar [data-action]');
+  const type = button && drawingType(button);
+  if (!type || !state || dlg.open) return;
+  e.preventDefault();
+  sketch.stop();
+  view.panel = 'props';
+  insert(type);
+});
 document.addEventListener('click', (e) => {
   if (!(e.target instanceof Element)) return;
   const el = e.target.closest<HTMLElement>('[data-action],[data-tile],[data-select],[data-color]');
   if (!el) return;
   const v = el.dataset;
-  if (v.tile) {
-    if (e.detail > 1) return;
+  const type = drawingType(el);
+  if (type) {
+    if (e.detail > 1 || !state || dlg.open) return;
     view.panel = 'props';
-    insert(v.tile);
+    if (view.tool !== 'pointer' || vertices.active() || sampler.active()) setTool('pointer');
+    // Keyboard activation and assistive technology retain instant insertion.
+    if (e.detail === 0) {
+      sketch.stop();
+      insert(type);
+    } else sketch.arm(el, type, e);
+    quick.refresh();
     return;
   }
   if (v.select) {
+    sketch.stop();
     if (e.shiftKey) select(SciArrange.toggle(current(), state.selected, v.select));
     else post('select', { ids: [v.select] });
     return;
@@ -1061,9 +1262,13 @@ document.addEventListener('keydown', (e) => {
       dlg.querySelector<HTMLButtonElement>('button.primary')?.click();
     return;
   }
-  if (t instanceof HTMLSelectElement) return;
+  if (t instanceof HTMLSelectElement || t.closest('textarea,[contenteditable]')) return;
   if (t instanceof HTMLInputElement) {
     if (e.key === 'Enter') t.blur();
+    return;
+  }
+  if (vertices.keyboard(e)) {
+    e.preventDefault();
     return;
   }
   if (state && e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'g') {
@@ -1071,7 +1276,15 @@ document.addEventListener('keydown', (e) => {
     command(e.shiftKey ? 'ungroup' : 'group');
     return;
   }
-  if (e.metaKey || e.altKey || e.ctrlKey || !state) return;
+  if (state && !view.drag) {
+    const action = actionFor(e, state.appPrefs.shortcuts);
+    if (action) {
+      e.preventDefault();
+      if (!e.repeat) command(action);
+      return;
+    }
+  }
+  if (e.metaKey || e.altKey || e.ctrlKey || !state || view.drag) return;
   if (e.key === ' ' && t.tagName !== 'BUTTON') {
     e.preventDefault();
     view.space = true;
@@ -1082,20 +1295,9 @@ document.addEventListener('keydown', (e) => {
     focusInspector();
     return;
   }
-  const action = {
-    v: 'pointer',
-    h: 'hand',
-    r: 'shape',
-    b: 'brush',
-    f: 'math',
-    t: 'text',
-    l: 'connect',
-    Backspace: 'delete',
-    Delete: 'delete',
-  }[e.key];
-  if (action) {
+  if (e.key === 'Backspace' || e.key === 'Delete') {
     e.preventDefault();
-    command(action);
+    command('delete');
     return;
   }
   if (e.key.startsWith('Arrow')) {

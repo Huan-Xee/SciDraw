@@ -1,4 +1,5 @@
 import { languages, locale, tr } from './i18n.ts';
+import { titleWithKey } from './shortcuts';
 import { gridSteps } from './preferences';
 import { useWorkbench, type View } from './store';
 
@@ -101,14 +102,26 @@ function Toolbar({ view }: { view: View }) {
         />
       </div>
       <div className="tools">
-        <Tool action="pointer" title={tr('选择  V')} active={view.tool === 'pointer'} />
-        <Tool action="hand" title={tr('平移画布  H')} active={view.tool === 'hand'} />
+        <Tool
+          action="pointer"
+          title={titleWithKey(view.keys, 'pointer', tr('选择'))}
+          active={view.tool === 'pointer'}
+        />
+        <Tool
+          action="hand"
+          title={titleWithKey(view.keys, 'hand', tr('平移画布'))}
+          active={view.tool === 'hand'}
+        />
         <i className="divider" />
-        <Tool action="shape" title={tr('插入矩形  R')} />
-        <Tool action="text" title={tr('插入文字  T')} />
-        <Tool action="math" title={tr('插入公式  F')} />
-        <Tool action="connect" title={tr('连接两个端口  L')} active={view.tool === 'connect'} />
-        <Tool action="arrange" title={tr('编组与智能排版')} />
+        <Tool action="shape" title={titleWithKey(view.keys, 'shape', tr('插入矩形'))} />
+        <Tool action="text" title={titleWithKey(view.keys, 'text', tr('插入文字'))} />
+        <Tool action="math" title={titleWithKey(view.keys, 'math', tr('插入公式'))} />
+        <Tool
+          action="connect"
+          title={titleWithKey(view.keys, 'connect', tr('连接两个端口'))}
+          active={view.tool === 'connect'}
+        />
+        <Tool action="arrange" title={titleWithKey(view.keys, 'arrange', tr('编组与智能排版'))} />
         <i className="divider" />
         <SnapSwitch enabled={view.smart} />
         <SnapSwitch grid enabled={view.grid} />

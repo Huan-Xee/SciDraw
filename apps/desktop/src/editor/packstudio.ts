@@ -139,6 +139,18 @@ export function createPackStudio({
         </div>
         <label>${th('搜索关键词（可选）')}<input type="text" id="studio-tags" maxlength="512" placeholder="${th('用逗号或空格分隔')}"></label>
         <p>${th('添加后可以从组件库反复拖入并独立编辑。常规模板适用于 SciDraw 0.8 及以上版本，自定义线宽模板需要 1.0 及以上版本。{0}{1}', nodes.some((n) => n.type === 'core.chart') ? tr('数据图表会包含工程内的表格，需要 1.4 或更高版本。分享前请核对数据。') : '', snapshots ? tr('分享前请确认你有权分发其中的第三方素材。') : '')}</p>
+        ${
+          nodes.some(
+            (node) =>
+              node.rotationDeg ||
+              ['flipX', 'flipY', 'skewDeg', 'lockAspect'].some((key) => Object.hasOwn(node, key)) ||
+              ['gradient', 'shadow', 'opacity', 'radiusMm'].some((key) =>
+                Object.hasOwn(node.overrides ?? {}, key),
+              ),
+          )
+            ? `<p>${th('变换、比例锁和外观效果需要 SciDraw 1.6 或更高版本。')}</p>`
+            : ''
+        }
         ${nodes.some((node) => node.type === 'core.strip' && node.params.labelLocale) ? `<p>${th('标注语言需要 SciDraw 1.5 或更高版本。')}</p>` : ''}
       </section>`,
       cancel() +

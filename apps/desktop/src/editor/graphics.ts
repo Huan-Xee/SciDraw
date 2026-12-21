@@ -22,7 +22,25 @@ interface Snap {
   guides: unknown[];
   gridAxes?: string[];
 }
+export type VertexOverlay = {
+  markup: string;
+  count: number;
+  remove: boolean;
+  canSplit: boolean;
+  curve: boolean;
+};
 interface Results {
+  'art.vertices': VertexOverlay;
+  constrained: boolean;
+  appearance: {
+    radius: number | null;
+    maxRadius: number;
+    opacity: boolean;
+    shadow: boolean;
+    gradient: boolean;
+  };
+  'gesture.sketch': (Snap & Rect & { ops: Op[]; locked: boolean; point: Point }) | null;
+  'gesture.dimension': { w?: number; h?: number };
   ink: string;
   blue: string;
   'ShapeLibrary.groups': [string, string, number][];
@@ -33,6 +51,7 @@ interface Results {
   'ShapeLibrary.sync': void;
   'art.labels': void;
   'art.thumb': string;
+  'art.sketch': string;
   'art.candidate': string;
   'art.compare': { left: string; right: string; focus: string; full: string };
   'art.strip': { colors: string[]; normal: number; node: Shape } | null;
@@ -45,11 +64,22 @@ interface Results {
   'overlay.placement': string;
   'overlay.box': string;
   'gesture.tile': (Snap & { x: number; y: number; atMm: Point }) | null;
-  'gesture.patch': (Snap & { ops: Op[]; point?: Point; artwork?: DragPatch }) | null;
+  'gesture.patch':
+    | (Snap & {
+        vertices?: VertexOverlay;
+        angle?: number;
+        size?: Point;
+        locked?: boolean;
+        ops: Op[];
+        point?: Point;
+        artwork?: DragPatch;
+      })
+    | null;
   'gesture.finish': void;
   'gesture.marquee': { ids: string[] };
   'gesture.insert': Point;
   'gesture.nudge': Op[];
+  'gesture.delta': Point;
   'gesture.duplicate': Op[];
   'gesture.align': Op[];
   'gesture.bend': Op[];

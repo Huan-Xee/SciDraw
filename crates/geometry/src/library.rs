@@ -357,9 +357,9 @@ pub fn thumbnail(ty: &str) -> Result<String> {
     let row = &library().rows[i];
     // A quick scroll through every category must not pin every drawing.
     if let Some(draw) = row.drawing.get() {
-        Ok(thumbnail_markup(draw))
+        Ok(thumbnail_markup(draw, true))
     } else {
-        Ok(thumbnail_markup(&row.load_artwork()))
+        Ok(thumbnail_markup(&row.load_artwork(), true))
     }
 }
 
@@ -492,12 +492,19 @@ pub fn thumb(ty: &str) -> Result<String> {
     let draw = artwork(ty)?;
     #[cfg(target_arch = "wasm32")]
     let draw = draw.as_ref();
-    Ok(thumbnail_markup(draw))
+    Ok(thumbnail_markup(draw, false))
 }
-fn thumbnail_markup(draw: &Drawing) -> String {
+fn thumbnail_markup(draw: &Drawing, interactive: bool) -> String {
     let pad = draw.width.max(draw.height) * 0.04;
+    // The tile needs a margin. A live drag uses the original coordinate
+    // system so the preview and inserted path occupy the same frame.
+    let frame = if interactive {
+        format!(r#" data-frame="0 0 {} {}""#, draw.width, draw.height)
+    } else {
+        String::new()
+    };
     let mut html = format!(
-        r#"<svg aria-hidden="true" viewBox="{} {} {} {}" stroke-linejoin="round">"#,
+        r#"<svg aria-hidden="true" viewBox="{} {} {} {}" stroke-linejoin="round"{frame}>"#,
         -pad,
         -pad,
         draw.width + 2. * pad,

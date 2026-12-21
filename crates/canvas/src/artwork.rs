@@ -30,7 +30,7 @@ fn paint(v: &V) -> &str {
         "none"
     }
 }
-fn primitive(out: &mut String, p: &V) {
+fn primitive(out: &mut String, p: &V, gradient: Option<&str>) {
     let (x, y, w, h) = (num(&p["x"]), num(&p["y"]), num(&p["w"]), num(&p["h"]));
     let kind = text(&p["kind"]);
     match kind {
@@ -76,7 +76,7 @@ fn primitive(out: &mut String, p: &V) {
     write!(
         out,
         r#" fill="{}" stroke="{}" stroke-width="{}""#,
-        paint(&p["fill"]),
+        gradient.unwrap_or_else(|| paint(&p["fill"])),
         paint(&p["stroke"]),
         p["sw"].as_f64().unwrap_or(0.25)
     )
@@ -87,9 +87,61 @@ fn primitive(out: &mut String, p: &V) {
         out.push_str("/>")
     }
 }
+fn transform(out: &mut String, [a, b, c, d, e, f]: g::transform::Matrix) {
+    write!(out, r#"<g transform="matrix({a} {b} {c} {d} {e} {f})">"#).unwrap();
+}
+fn gradient(out: &mut String, p: &V, defs: &mut HashSet<u64>) -> Option<String> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let value = p.get("gradient")?;
+    let axis = &value["axis"];
+    if !g::color(&value["end"]) || !g::color(&p["fill"]) || array(axis).len() != 4 {
+        return None;
+    }
+    let (first, second) = (text(&p["fill"]), text(&value["end"]));
+    let mut hash = DefaultHasher::new();
+    (text(&p["id"]), first, second).hash(&mut hash);
+    let [x, y, u, v] = [0, 1, 2, 3].map(|i| {
+        let z = num(&axis[i]);
+        z.to_bits().hash(&mut hash);
+        z
+    });
+    let id = hash.finish();
+    if defs.insert(id) {
+        write!(out,r#"<defs><linearGradient id="linear-{id:x}" gradientUnits="userSpaceOnUse" x1="{x}" y1="{y}" x2="{u}" y2="{v}"><stop stop-color="{first}" offset="0"/><stop stop-color="{second}" offset="1"/></linearGradient></defs>"#).unwrap();
+    }
+    Some(format!("url(#linear-{id:x})"))
+}
 pub(super) fn primitives(out: &mut String, parts: &V) {
-    for part in array(parts) {
-        primitive(out, part)
+    let mut defs = HashSet::new();
+    for node in array(parts).chunk_by(|a, b| a["id"] == b["id"]) {
+        let opacity = node[0]["opacity"].as_f64().unwrap_or(1.);
+        if opacity < 1. {
+            write!(out, r#"<g opacity="{opacity}">"#).unwrap();
+        }
+        for layer in node.chunk_by(|a, b| a["shadowOpacity"] == b["shadowOpacity"]) {
+            let shade = layer[0]["shadowOpacity"].as_f64();
+            if let Some(alpha) = shade {
+                write!(out, r#"<g pointer-events="none" opacity="{alpha}">"#).unwrap();
+            }
+            let m = &layer[0]["matrix"];
+            let transformed = array(m).len() == 6;
+            if transformed {
+                transform(out, [0, 1, 2, 3, 4, 5].map(|i| num(&m[i])));
+            }
+            for part in layer {
+                let fill = gradient(out, part, &mut defs);
+                primitive(out, part, fill.as_deref());
+            }
+            if transformed {
+                out.push_str("</g>");
+            }
+            if shade.is_some() {
+                out.push_str("</g>");
+            }
+        }
+        if opacity < 1. {
+            out.push_str("</g>");
+        }
     }
 }
 
@@ -251,19 +303,59 @@ pub(super) fn edge_handles(handles: &mut String, edge: &V, route: &g::EdgeRoute,
 pub(super) fn node_svg(out: &mut String, n: &V) -> Result<()> {
     let f = &n["frameMm"];
     let (x, y, w, height) = (num(&f["x"]), num(&f["y"]), num(&f["w"]), num(&f["h"]));
+    let matrix = g::transform::matrix(n);
+    if matrix != g::transform::IDENTITY {
+        transform(out, matrix);
+    }
     write!(
         out,
         r#"<rect x="{x}" y="{y}" width="{w}" height="{height}" fill="transparent"/>"#
     )
     .unwrap();
+    if matrix != g::transform::IDENTITY {
+        out.push_str("</g>");
+    }
     primitives(out, &g::node_parts(n)?);
     Ok(())
+}
+
+/// Keep interactive targets round and screen-sized even when the page
+/// content is reflected or sheared. The stem follows the shape's upper edge.
+fn design_handles(out: &mut String, n: &V, z: f64, hit: &str) {
+    use g::transform::{apply, matrix};
+    let m = matrix(n);
+    let alignment::Rect { x, y, w, h } = alignment::Rect::from(&n["frameMm"]);
+    let (cx, cy) = (x + w / 2., y + h / 2.);
+    let pad = 3. * z;
+    let [u, v] = apply(m, [cx, y - pad]);
+    let [px, py] = apply(m, [cx, y - pad - 24. * z / m[2].hypot(m[3])]);
+    write!(out,r##"<path d="M {u} {v} L {px} {py}" stroke="#286BEB" stroke-width="{z}" pointer-events="none"/><g transform="translate({px} {py}) scale({z})"><circle {hit} data-rotate="" r="8.3" fill="#286BEB" stroke="#fff" stroke-width="1.3" style="cursor:grab"/><path d="M 3.7 -1.3 A 4 4 0 1 0 3.6 1.7 M 3.9 -4 V -1 L .9 -1" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/></g>"##).unwrap();
+    if n.get("snapshot").is_some() {
+        return;
+    }
+    for (side, x, y, cursor, room) in [
+        ("0m", x - pad, cy, "ew", h),
+        ("1m", x + w + pad, cy, "ew", h),
+        ("m0", cx, y - pad, "ns", w),
+        ("m1", cx, y + h + pad, "ns", w),
+    ] {
+        if room < 20. * z {
+            continue;
+        }
+        let [u, v] = apply(m, [x, y]);
+        write!(out,r##"<circle {hit} data-resize="{side}" cx="{u}" cy="{v}" r="{}" fill="white" stroke="#286BEB" stroke-width="{}" style="cursor:{cursor}-resize"/>"##,3.4*z,1.25*z).unwrap();
+    }
+    if w > 68. * z {
+        let [u, v] = apply(m, [x + w * 0.25, y - pad]);
+        write!(out,r##"<path {hit} data-skew="" transform="translate({u} {v}) scale({z})" d="M 0 -5 L 5 0 L 0 5 L -5 0 Z" fill="#FFB335" stroke="#905500" stroke-width="1" style="cursor:ew-resize"/>"##).unwrap();
+    }
 }
 
 pub(super) fn node_handles(
     handles: &mut String,
     n: &V,
     selected: bool,
+    single: bool,
     zoom: f64,
     active: bool,
     from: &V,
@@ -277,14 +369,24 @@ pub(super) fn node_handles(
     let hit = format!(r#"data-id="{}""#, escape(text(&n["id"])));
     let locked = n["locks"]["position"] == true;
     if selected && !active {
+        let m = g::transform::matrix(n);
         let pad = 3. * zoom;
         let dash = if locked {
             r#"stroke-dasharray="1 1""#
         } else {
             ""
         };
+        if m != g::transform::IDENTITY {
+            transform(handles, m);
+        }
         write!(handles,r##"<rect x="{}" y="{}" width="{}" height="{}" fill="none" stroke="#286BEB" stroke-width="{}" pointer-events="none" {dash}/>"##,x-pad,y-pad,w+2.*pad,height+2.*pad,1.3*zoom).unwrap();
+        if m != g::transform::IDENTITY {
+            handles.push_str("</g>");
+        }
         if !locked {
+            if single {
+                design_handles(handles, n, zoom, &hit);
+            }
             for i in 0..2 {
                 for j in 0..2 {
                     let handle = if n["snapshot"].is_null() {
@@ -293,8 +395,14 @@ pub(super) fn node_handles(
                     } else {
                         String::new()
                     };
-                    let px = x + if i == 1 { w + pad } else { -pad } - h * 0.8;
-                    let py = y + if j == 1 { height + pad } else { -pad } - h * 0.8;
+                    let [u, v] = g::transform::apply(
+                        m,
+                        [
+                            x + if i == 1 { w + pad } else { -pad },
+                            y + if j == 1 { height + pad } else { -pad },
+                        ],
+                    );
+                    let (px, py) = (u - h * 0.8, v - h * 0.8);
                     write!(handles,r##"<rect {hit} {handle} x="{px}" y="{py}" width="{}" height="{}" rx="{zoom}" fill="#fff" stroke="#286BEB" stroke-width="{}"/>"##,h*1.6,h*1.6,zoom*1.25).unwrap();
                 }
             }
@@ -379,6 +487,7 @@ fn draw_layer(doc: &V, sel: &V, unit: f64, active: bool, from: &V, mounted: bool
             &mut handles,
             n,
             selected.contains(text(key)),
+            selected.len() == 1,
             zoom,
             active,
             from,
@@ -453,6 +562,7 @@ fn selection(args: &V) -> Result<V> {
             &mut handles,
             n,
             selected.contains(text(&n["id"])),
+            selected.len() == 1,
             zoom,
             active,
             &args[4],
@@ -477,7 +587,7 @@ fn selection(args: &V) -> Result<V> {
         array(&doc["nodes"])
             .iter()
             .filter(|n| selected.contains(text(&n["id"])))
-            .map(|n| alignment::Rect::from(&n["frameMm"])),
+            .map(alignment::Rect::visual),
     );
     Ok(json!({"edges":edges,"handles":handles,"bounds":bounds}))
 }
@@ -524,9 +634,25 @@ pub(super) fn invoke(tag: &str, args: &V) -> Result<V> {
         "candidate" => candidate(&args[0]),
         "compare" => compare::compare(args),
         "thumb" => thumb(&args[0]),
+        "vertices" => vertices::overlay(&args[0], &args[1], num(&args[2])),
+        "sketch" => {
+            let f = &args[1];
+            let mut n = g::make_node(
+                &args[0],
+                &json!([f["x"], f["y"]]),
+                &V::Null,
+                "preview",
+                "board",
+            )?;
+            n["frameMm"] = json!({"x":f["x"],"y":f["y"],"w":f["w"],"h":f["h"]});
+            let mut out = String::from(r#"<g id="sketch-ghost" aria-hidden="true">"#);
+            primitives(&mut out, &g::node_parts(&n)?);
+            out.push_str("</g>");
+            Ok(out.into())
+        }
         "primitive" => {
             let mut out = String::new();
-            primitive(&mut out, &args[0]);
+            primitive(&mut out, &args[0], None);
             Ok(out.into())
         }
         _ => Err(invalid("绘图操作无效")),

@@ -40,6 +40,89 @@ pub enum Shape {
     Label(Label),
     Path { raw: Owned, svg: String },
 }
+pub struct Gradient {
+    pub start: Point,
+    pub end: Point,
+    pub color: String,
+    pub raw: Owned,
+}
+impl Gradient {
+    fn parse(value: &Value, first: &Ink) -> Result<Self> {
+        let axis = &value["axis"];
+        let second = Ink::parse(value.get("end"))?;
+        if first.color.is_none()
+            || second.color.is_none()
+            || axis.as_array().is_none_or(|a| a.len() != 4)
+        {
+            return Err(Failure::invalid("渐变填充无效"));
+        }
+        let at = |i: usize| number(&axis[i], "axis", -LIMIT, LIMIT);
+        let start = Point {
+            x: at(0)?,
+            y: at(1)?,
+        };
+        let end = Point {
+            x: at(2)?,
+            y: at(3)?,
+        };
+        if (end.x - start.x).hypot(end.y - start.y) < 1e-7 {
+            return Err(Failure::invalid("渐变方向无效"));
+        }
+        let rgb = |ink: &Ink| {
+            [1, 3, 5].map(|i| u8::from_str_radix(&ink.name[i..i + 2], 16).unwrap() as f64 / 255.)
+        };
+        let [r, g, b] = rgb(first);
+        let [u, v, w] = rgb(&second);
+        let components = [r, g, b, 1., u, v, w, 1.];
+        // SAFETY: two sRGB+alpha stops are passed by value. Core Graphics
+        // copies all eight components. Null locations mean equal spacing.
+        let raw = unsafe {
+            let space = Owned::take(CGColorSpaceCreateWithName(kCGColorSpaceSRGB))?;
+            Owned::take(CGGradientCreateWithColorComponents(
+                space.ptr(),
+                components.as_ptr(),
+                null(),
+                2,
+            ))?
+        };
+        Ok(Self {
+            start,
+            end,
+            color: second.name,
+            raw,
+        })
+    }
+}
+fn transform(input: &Value) -> Result<Transform> {
+    let at = |i: usize| number(&input[i], "matrix", -3., 3.);
+    let m = Transform {
+        a: at(0)?,
+        b: at(1)?,
+        c: at(2)?,
+        d: at(3)?,
+        tx: number(&input[4], "tx", -LIMIT, LIMIT)?,
+        ty: number(&input[5], "ty", -LIMIT, LIMIT)?,
+    };
+    if input.as_array().is_none_or(|a| a.len() != 6)
+        || ((m.a * m.d - m.b * m.c).abs() - 1.).abs() > 1e-6
+    {
+        return Err(Failure::invalid("图形变换无效"));
+    }
+    Ok(m)
+}
+fn transformed_bounds(m: Transform, rect: Rect) -> Rect {
+    let (cx, cy) = (rect.origin.x + rect.w / 2., rect.origin.y + rect.h / 2.);
+    let (w, h) = (
+        rect.w * m.a.abs() + rect.h * m.c.abs(),
+        rect.w * m.b.abs() + rect.h * m.d.abs(),
+    );
+    Rect::new(
+        m.a * cx + m.c * cy + m.tx - w / 2.,
+        m.b * cx + m.d * cy + m.ty - h / 2.,
+        w,
+        h,
+    )
+}
 pub struct Part {
     pub id: String,
     pub fill: Ink,
@@ -48,6 +131,10 @@ pub struct Part {
     pub dash: Vec<f64>,
     pub bounds: Rect,
     pub shape: Shape,
+    pub matrix: Option<Box<Transform>>,
+    pub opacity: f64,
+    pub shade: Option<f64>,
+    pub gradient: Option<Box<Gradient>>,
 }
 impl Part {
     pub fn parse(fields: &Value, budget: &mut Budget) -> Result<Self> {
@@ -148,16 +235,51 @@ impl Part {
             }
             _ => return Err(Failure::new("不支持此图元类型", "UNSUPPORTED_PART")),
         };
+        let matrix = fields
+            .get("matrix")
+            .map(transform)
+            .transpose()?
+            .map(Box::new);
+        let opacity = fields
+            .get("opacity")
+            .map(|v| number(v, "opacity", 0., 1.))
+            .transpose()?
+            .unwrap_or(1.);
+        let shade = fields
+            .get("shadowOpacity")
+            .map(|v| number(v, "shadowOpacity", 0., 1.))
+            .transpose()?;
+        let gradient = fields
+            .get("gradient")
+            .map(|v| Gradient::parse(v, &fill))
+            .transpose()?
+            .map(Box::new);
+        if gradient.is_some() && !matches!(&shape, Shape::Path { .. }) {
+            return Err(Failure::invalid("渐变填充需要路径"));
+        }
+        let transformed = |r: Rect| matrix.as_ref().map_or(r, |m| transformed_bounds(**m, r));
         let bounds = match &shape {
-            Shape::Image(img) => img.frame,
-            Shape::Label(line) => line.bounds,
-            // SAFETY: all Path handles own a valid CGPathRef.
-            Shape::Path { raw, .. } => {
-                unsafe { CGPathGetPathBoundingBox(raw.ptr()) }.expand(sw / 2.)
-            }
+            Shape::Image(img) => transformed(img.frame),
+            Shape::Label(line) => transformed(line.bounds),
+            // SAFETY: the affine transform and the path remain valid during
+            // the copy. Use the actual curve extrema for rotated paths.
+            Shape::Path { raw, .. } => unsafe {
+                if let Some(m) = matrix.as_deref() {
+                    let copy = Owned::take(CGPathCreateCopyByTransformingPath(raw.ptr(), m))?;
+                    let r = CGPathGetPathBoundingBox(copy.ptr());
+                    let (x, y) = (m.a.hypot(m.c) * sw / 2., m.b.hypot(m.d) * sw / 2.);
+                    Rect::new(r.origin.x - x, r.origin.y - y, r.w + 2. * x, r.h + 2. * y)
+                } else {
+                    CGPathGetPathBoundingBox(raw.ptr()).expand(sw / 2.)
+                }
+            },
         };
         Ok(Self {
             id: String::new(),
+            matrix,
+            opacity,
+            shade,
+            gradient,
             fill,
             stroke,
             sw,

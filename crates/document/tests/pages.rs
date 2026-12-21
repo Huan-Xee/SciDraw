@@ -557,6 +557,11 @@ fn redraw_rejects_hidden_endpoints_cascade_and_broader_permissions() {
         json!({"op":"style.patch","id":k[2],"patch":{"fill":"#000000"}}),
         json!({"op":"node.resize","id":k[2],"patch":{"w":22}}),
         json!({"op":"lock.patch","id":k[0],"patch":{"style":false}}),
+        json!({"op":"style.patch","id":k[0],"patch":{"opacity":0}}),
+        json!({"op":"node.transform","id":k[0],"patch":{"lockAspect":false}}),
+        json!({"op":"order.selection","ids":[k[0]],"kind":"front"}),
+        json!({"op":"node.vertex","id":k[0],"action":"insert","index":0}),
+        json!({"op":"editor.repeat"}),
     ]
     .into_iter()
     .enumerate()
