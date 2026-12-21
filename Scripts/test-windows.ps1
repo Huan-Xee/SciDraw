@@ -12,6 +12,7 @@ $previousWebView = $env:WEBVIEW2_USER_DATA_FOLDER
 Push-Location -LiteralPath $SciDrawRoot
 try {
     if (-not $GuiOnly) {
+        Invoke-SciDrawTool python.exe Scripts/check-versions.py
         Initialize-SciDrawFrontend
         Invoke-SciDrawTool npm.cmd --prefix apps/desktop test
         $env:SCIDRAW_RUST_CANVAS = $null
@@ -22,10 +23,12 @@ try {
         Invoke-SciDrawTool python.exe Scripts/test-prompt.py
         python.exe -c "from importlib.util import find_spec; import sys; sys.exit(0 if find_spec('jsonschema') else 1)"
         if ($LASTEXITCODE -eq 0) {
-            $fixtures = @(Get-ChildItem -LiteralPath 'docs/verification/windows' -Filter '*.scidraw' -File |
+            $fixtures = @(Get-ChildItem -LiteralPath 'docs/verification/macos','docs/verification/windows' -Filter '*.scidraw' -File |
                 Sort-Object Name | ForEach-Object { $_.FullName })
             Invoke-SciDrawTool python.exe packages/contracts/verify_storage.py @fixtures
             Invoke-SciDrawTool python.exe packages/contracts/verify_protocol.py
+        } elseif ($env:GITHUB_ACTIONS -eq 'true') {
+            throw 'Missing jsonschema in CI'
         } else {
             Write-Warning 'Optional JSON Schema checks skipped, install jsonschema in your Python environment.'
         }
