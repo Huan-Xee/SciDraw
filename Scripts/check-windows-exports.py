@@ -1,13 +1,14 @@
 """Offline export checks for a trusted nine-scenario Windows QA log directory."""
 import argparse
 import json
+from math import ceil, floor
 from pathlib import Path
 import re
 from unicodedata import normalize
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 import pymupdf
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,10 +61,34 @@ def inspect(path, scenario):
                     fonts=len(fonts), images=len(images))
 
 
+def rgb8(color):
+    # Compare the figure's eight-bit color values after PDF color conversion.
+    return None if color is None else tuple(round(channel * 255) for channel in color)
+
+
 def characters(page):
     # A character's actual origin survives line merging by text extractors.
-    return [(chr(c[0]), *c[2]) for span in page.get_texttrace()
+    return [(chr(c[0]), *c[2], span["size"], rgb8(span["color"]), span["opacity"], span["dir"])
+            for span in page.get_texttrace()
             for c in span["chars"] if not chr(c[0]).isspace()]
+
+
+def glyph_boxes(page):
+    # Project both PDFs onto the same PNG. The union of character boxes is a
+    # diagnostic region. It is not an exact mask of glyph ink or its cause.
+    w, h = page.rect.width, page.rect.height
+    for span in page.get_texttrace():
+        for code, _, _, (x0, y0, x1, y1) in span["chars"]:
+            if not chr(code).isspace():
+                yield x0 / w, y0 / h, x1 / w, y1 / h
+
+
+def channel_error(diff, mask=None):
+    hist = diff.histogram(mask)
+    total = sum(hist)
+    check(total > 0, "Empty PNG comparison region")
+    error = sum((i % 256) * n for i, n in enumerate(hist)) / (255 * total)
+    return dict(different_rgba=total - sum(hist[::256]), total_rgba=total, normalized_mae=error)
 
 
 def coordinates(path):
@@ -92,7 +117,10 @@ def compare_handoff(path):
         check(len(old) == len(new) == 40, "Vector path count")
         max_delta = 0.
         for left, right in zip(old, new):
-            check(left["type"] == right["type"], "Drawing operation")
+            for field in ("type", "dashes", "even_odd", "lineCap", "fill_opacity", "stroke_opacity"):
+                check(left[field] == right[field], f"Vector style {field}")
+            for field in ("color", "fill"):
+                check(rgb8(left[field]) == rgb8(right[field]), f"Vector {field} color")
             u, v = coordinates(left), coordinates(right)
             check(len(u) == len(v), "Path length")
             max_delta = max(max_delta, max(abs(x - y) * MM for x, y in zip(u, v)))
@@ -108,17 +136,30 @@ def compare_handoff(path):
         check("".join(c[0] for c in new) == expected, "Windows text differs from SVG")
         dx, dy = [max(abs(x[i] - y[i]) for x, y in zip(old, new)) * MM for i in (1, 2)]
         check(dy < .1, "Text baseline")
+        size_delta = max(abs(x[3] - y[3]) for x, y in zip(old, new))
+        check(size_delta < .001, "Text point size")
+        check(all(x[4:] == y[4:] for x, y in zip(old, new)), "Text color, opacity or direction")
+        boxes = [*glyph_boxes(a), *glyph_boxes(b)]
         # Report horizontal changes independently. Font advances differ across systems.
         names = sorted({entry[3].split("+")[-1] for entry in b.get_fonts()})
     with Image.open(reference.with_suffix(".png")) as old_png, \
             Image.open(path.with_suffix(".png")) as new_png:
+        check(old_png.size == new_png.size, "PNG reference dimensions")
         diff = ImageChops.difference(old_png.convert("RGBA"), new_png.convert("RGBA"))
-        hist = diff.histogram()
-        changed = sum(hist) - sum(hist[::256])
-        error = sum((i % 256) * n for i, n in enumerate(hist)) / (255 * sum(hist))
-        check(error < .01, "Windows PNG mean absolute channel error exceeds its provisional limit")
+        overall = channel_error(diff)
+        check(overall["normalized_mae"] < .01, "Windows PNG mean absolute channel error exceeds its provisional limit")
+        mask = Image.new("L", diff.size, 0)
+        draw = ImageDraw.Draw(mask)
+        for x0, y0, x1, y1 in boxes:
+            draw.rectangle((floor(x0 * diff.width), floor(y0 * diff.height),
+                            ceil(x1 * diff.width) - 1, ceil(y1 * diff.height) - 1), fill=255)
+        inside = channel_error(diff, mask)
+        outside = channel_error(diff, ImageChops.invert(mask))
+        for field in ("different_rgba", "total_rgba"):
+            check(inside[field] + outside[field] == overall[field], f"Incomplete PNG {field}")
     return dict(vector_max_mm=max_delta, glyph_x_max_mm=dx, baseline_max_mm=dy,
-                fonts=names, different_rgba=changed, total_rgba=sum(hist), normalized_mae=error)
+                text_size_max_pt=size_delta, fonts=names, **overall,
+                inside_glyph_boxes=inside, outside_glyph_boxes=outside)
 
 
 if __name__ == "__main__":

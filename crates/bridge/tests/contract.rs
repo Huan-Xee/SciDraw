@@ -2,11 +2,27 @@ use scidraw_bridge::contract::{invalid, parse, schema, tools, LIMIT};
 use serde_json::{json, Value};
 
 fn example(section: &str) -> Value {
-    let manual = include_str!("../../../科研绘图软件开发说明书.md");
+    manual_example(include_str!("../../../科研绘图软件开发说明书.md"), section)
+}
+
+fn manual_example(manual: &str, section: &str) -> Value {
+    // Windows editors may also produce CRLF before Git normalizes the file.
+    let manual = manual.replace("\r\n", "\n");
     let (_, after) = manual.split_once(&format!("### {section} ")).unwrap();
     let (_, code) = after.split_once("\x60\x60\x60json\n").unwrap();
     let (content, _) = code.split_once("\n\x60\x60\x60").unwrap();
     parse(content.as_bytes()).unwrap()
+}
+
+#[test]
+fn examples_from_a_crlf_manual_match_the_checked_in_contract() {
+    let crlf = include_str!("../../../科研绘图软件开发说明书.md")
+        .lines()
+        .collect::<Vec<_>>()
+        .join("\r\n");
+    for section in ["7.3", "7.6"] {
+        assert_eq!(manual_example(&crlf, section), example(section));
+    }
 }
 
 #[test]

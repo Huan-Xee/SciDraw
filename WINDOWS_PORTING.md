@@ -53,16 +53,16 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 
 ## 最新验收
 
-2026-12-21，`windows-dev`。Windows 11 x64、Node 24.14.0 / npm 11.9.0、Rust 1.100.1 GNU、MinGW-w64 和 Clang / LLD 19.1.7。使用已缓存依赖和本机隔离工具链。生产功能基线 00391aa。旧阶段的逐次结果保留在对应提交。
+2026-12-21，`windows-dev`。Windows 11 x64、Node 24.14.0 / npm 11.9.0、Rust 1.100.1 GNU、MinGW-w64 和 Clang / LLD 19.1.7。使用已缓存依赖。当前测试包来自 5f19e89。旧阶段的逐次结果保留在对应提交。
 
 | 本轮检查 | 实际结果 |
 |---|---|
-| `Scripts/test-windows.ps1 -LocalTools -Offline` | 退出码 0。前端 9、Node 81、WASM 重跑 21。提示包、格式和 Clippy 全目标通过。Rust 工作区 230 项通过，原生窗口单独运行 1 项通过。 |
+| `Scripts/test-windows.ps1 -LocalTools -Offline` | 开发目录退出码 0。前端 9、Node 81、WASM 重跑 21。提示包、格式和 Clippy 全目标通过。Rust 工作区 239 项通过，原生窗口另跑 1 项通过。加入 CRLF 用例后单独重跑桥接契约 5 项和互操作 8 项，全部通过。 |
 | 契约 | 存储 42 接受、63 拒绝，协议 3 接受、11 拒绝。 |
-| 回读 | 6 份历史 Mac 工程与 [5 份 Windows 工程](docs/verification/windows/README.md) 在 Windows 逐页通过。文档、画板、场景、同机 SVG 和 PNG、创建调整对象与撤销均校验。 |
+| 回读 | main 的全部 14 份工程与 [5 份 Windows 工程](docs/verification/windows/README.md) 共 33 个画板，逐页核对文档、场景、编辑后独立回读、撤销及导出。含 300 图元、285 条连线的超大画板。 |
 | 窗口与导出 | ui、handoff、workspace、languages、settings、agent、publish、production、figures 共 9 轮通过。每轮保存、重开并导出 PDF、SVG、PNG。独立复查全部通过，复测报告与上一轮逐字节相同。 |
-| 补充存储测试 | 加入目录连接点场景后重跑 storage 的 Clippy、2 项单测和 12 项集成测试，均通过。 |
-| Apple Silicon 目标 | 桌面、CLI、文档、渲染、存储的 `cargo check --locked --target aarch64-apple-darwin --all-targets` 通过。未在 Mac 链接、启动或反向回读。 |
+| 存储 | 2 项单测和 12 项集成测试通过。包括 Unicode 长路径、排他新建与替换、恢复、摘要冲突与真实目录连接点。 |
+| Apple Silicon 目标 | 桌面、CLI、文档、渲染、存储、桥接和互操作的 `cargo check --locked --target aarch64-apple-darwin --all-targets` 通过。未在 Mac 链接、启动或反向回读。 |
 
 下一步先在独立 Mac 工作目录按[接手步骤](docs/verification/windows/README.md)运行回读及真实编辑。双端对照字体和导出，再验收跨物理显示器、实际输入法、键盘与剪贴板。签名、安装包、Windows ARM64 及 MSVC 仍未验证。合入主线前需完成双端验收。
 
@@ -70,7 +70,7 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 
 ### 新电脑、文件和恢复
 
-- 从 GitHub 克隆 00391aa，在普通 PATH 工具链环境下通过离线构建与 handoff 实窗。Windows 默认 `core.autocrlf=true` 改写嵌入的提示文本，导致 19 个前端产物仅 12 个匹配。在 [.gitattributes](.gitattributes) 指定输入文件 LF 后，独立检出构建得到 19 个完全相同的文件。无需改全局 Git 设置。
+- 从 GitHub 克隆 00391aa 后，Windows 默认 `core.autocrlf=true` 改写了嵌入的提示文本，19 个前端产物仅 12 个匹配。5f19e89 修正后，独立克隆实测 19 个均逐字节相同。完整回归又发现开发说明书中的 CRLF 使两个桥接契约测试找不到 JSON 代码块。现已在 [.gitattributes](.gitattributes) 固定 Markdown 和 draw.io 等嵌入资源行尾，并单测 Windows 编辑器写出的 CRLF。无需更改全局 Git 设置。
 - GNU 工具在含空格和中文的源码目录中曾链接失败。脚本选取同一目录的 8.3 路径并使用 clang 和 lld。工程文件本身支持 Unicode。3a085ab 用扩展长度路径修复深层目录中保存版本和旧稿标记的 Win32 错误 3。超过 260 字符的路径已通过新建、冲突拒绝和替换测试。
 - [Windows 平台模块](apps/desktop/src-tauri/src/windows/platform.rs) 负责 Win32 原生窗口与本机偏好。应用支持通过绝对路径打开工程或插件。完整脚本在交互式桌面额外跑 `native_file_panels`，普通 cargo test 会跳过这一项。测试仅向自身对话框输入合成路径，核对中英文、希腊字母、空格、自动补 .pdf、打开和另存取消、原件及进程工作目录不变。测试回调不编入应用，实窗 QA 不写真实偏好或剪贴板。
 - Windows 临时测试目录中的 NTFS 连接点不能作为恢复根目录或授权输出目录。经连接点访问的下级输出目录也被拒绝。此项用 PowerShell 7 创建仅指向测试目录内部的连接点，须在普通 Windows 用户环境运行。
@@ -84,7 +84,7 @@ pwsh -NoProfile -File Scripts/test-windows-package.ps1 -Archive $zip.FullName
 
 ### 便携包和性能
 
-00391aa 的本机未签名 x64 ZIP 为 20,065,738 字节。根目录是 GUI 应用，CLI 在 bin 下，避免大小写冲突。包内附 GNU 构建使用的 WebView2Loader.dll。实测解压到含中文与空格的新目录，核对 15 项清单并隔离数据，仅保留系统 PATH。打开四画板 science.scidraw 至显示标题耗时 1,706 ms，主进程工作集 55.5 MiB。该单次观测不含 WebView2 子进程，也不表示首帧时间。CLI 枚举 13 项，默认桥接不可达，窗口正常退出。未上传发布页。
+5f19e89 的本机未签名 x64 ZIP 为 20,065,742 字节。根目录是 GUI 应用，CLI 在 bin 下，避免大小写冲突。包内附 GNU 构建使用的 WebView2Loader.dll。实测解压到含中文与空格的新目录，核对 15 项清单并隔离数据，仅保留系统 PATH。打开四画板 science.scidraw 至显示标题耗时 1,840 ms，主进程工作集 55.4 MiB。该单次观测不含 WebView2 子进程，也不表示首帧时间。CLI 枚举 13 项，默认桥接不可达，窗口正常退出。未上传发布页。
 
 `node Scripts/benchmark-canvas.cjs` 在本机测 300 图元、285 条连线，预热 5 帧后采样 60 帧。拖动完整重算中位 / P95 为 6.373 / 7.573 ms，增量为 0.832 / 1.266 ms，末帧 JSON 从 245,704 降至 1,482 字节。包含 WASM、传参与几何，不含 WebView2 布局和绘制。
 

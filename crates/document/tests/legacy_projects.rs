@@ -1,4 +1,4 @@
-//! Published verification files only. Read the original archives as immutable
+//! Published fixtures and bundled examples. Read the original archives as immutable
 //! bytes and keep all saves, journals and undo operations in memory.
 use scidraw_document::{Engine, Services};
 use scidraw_storage::{decode, encode};
@@ -53,18 +53,31 @@ fn render(e: &mut Editor) -> Value {
     scene
 }
 
-// The pre-save scene and the independently reopened scene must produce
-// identical vector and raster exports in the native renderer on this platform.
+// Compare the two scenes on the same platform, including PNG refusal on
+// the oversized build 17 board. Do not require byte-identical PDF metadata.
 #[cfg(any(target_os = "macos", windows))]
-fn compare_exports(before: &Value, after: &Value) {
+fn compare_exports(before: &Value, after: &Value, oversized: bool) {
     for format in ["svg", "png"] {
+        if oversized && format == "png" {
+            for scene in [before, after] {
+                for ppi in [300, 600] {
+                    let err = scidraw_rendering::render(scene, "png", ppi).unwrap_err();
+                    assert!(err.contains("PNG"), "{err}");
+                }
+                let pdf = scidraw_rendering::render(scene, "pdf", 300).unwrap();
+                assert!(pdf.starts_with(b"%PDF-"));
+            }
+            continue;
+        }
         let a = scidraw_rendering::render(before, format, 300).unwrap();
         let b = scidraw_rendering::render(after, format, 300).unwrap();
         assert!(!a.is_empty() && a == b, "{format} changed after re-opening");
     }
 }
 
-fn verify(bytes: &[u8], expected: &[(usize, usize, usize)]) {
+fn verify(bytes: &[u8], expected: &[(usize, usize, usize)], oversized: bool) {
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let _ = oversized;
     let mut source = open(bytes);
     let initial = doc(&mut source);
     let active_id = source.active_page_id().to_owned();
@@ -95,7 +108,7 @@ fn verify(bytes: &[u8], expected: &[(usize, usize, usize)]) {
         let scene = render(&mut reopened);
         assert_eq!(scene, original);
         #[cfg(any(target_os = "macos", windows))]
-        compare_exports(&original, &scene);
+        compare_exports(&original, &scene, oversized);
 
         let before = doc(&mut reopened);
         ok(
@@ -105,7 +118,16 @@ fn verify(bytes: &[u8], expected: &[(usize, usize, usize)]) {
                 {"op":"node.resize","id":"$probe","patch":{"w":1,"h":1}}
             ]}),
         );
-        assert_ne!(render(&mut reopened), original);
+        let changed = render(&mut reopened);
+        assert_ne!(changed, original);
+        // Reopen the actual edit as well as the unchanged source. Undo only
+        // in the first editor, since the journal is local to each machine.
+        let edited = doc(&mut reopened);
+        let mut next = open(&encode(&edited).unwrap());
+        assert_eq!(next.active_page_id(), page_id);
+        assert_eq!(doc(&mut next), edited);
+        assert_eq!(render(&mut next), changed);
+        drop(next);
         ok(&mut reopened, json!({"action":"undo"}));
         assert_eq!(reopened.active_page_id(), page_id);
         assert_eq!(render(&mut reopened), original);
@@ -123,11 +145,15 @@ fn verify(bytes: &[u8], expected: &[(usize, usize, usize)]) {
 // individual embedded snapshots cannot silently disappear from coverage.
 macro_rules! legacy {
     ($name:ident,$file:literal,$counts:expr) => {
+        legacy!($name, "docs/verification/", $file, $counts);
+    };
+    ($name:ident,$folder:literal,$file:literal,$counts:expr) => {
         #[test]
         fn $name() {
             verify(
-                include_bytes!(concat!("../../../docs/verification/", $file)),
+                include_bytes!(concat!("../../../", $folder, $file)),
                 $counts,
+                false,
             )
         }
     };
@@ -149,6 +175,59 @@ legacy!(
     v08_publication,
     "v08/publication.scidraw",
     &[(8, 1, 0), (6, 5, 0)]
+);
+legacy!(
+    v10_composition,
+    "v10/composition.scidraw",
+    &[(8, 1, 0), (2, 0, 0), (12, 1, 0)]
+);
+
+#[test]
+fn build17_linked() {
+    // 900 × 400 mm exceeds 40 million pixels even at 300 ppi. Require the
+    // normal budget refusal while retaining editable and vector output.
+    verify(
+        include_bytes!("../../../docs/verification/build17/linked.scidraw"),
+        &[(300, 285, 0)],
+        true,
+    );
+}
+
+legacy!(
+    example_branch,
+    "resources/examples/",
+    "branch.scidraw",
+    &[(5, 5, 0)]
+);
+legacy!(
+    example_gallery,
+    "resources/examples/",
+    "gallery.scidraw",
+    &[(58, 0, 0)]
+);
+legacy!(
+    example_geology,
+    "resources/examples/",
+    "geology.scidraw",
+    &[(2, 1, 2)]
+);
+legacy!(
+    example_handoff,
+    "resources/examples/",
+    "handoff.scidraw",
+    &[(8, 1, 0)]
+);
+legacy!(
+    example_minimal,
+    "resources/examples/",
+    "minimal.scidraw",
+    &[(1, 0, 0)]
+);
+legacy!(
+    example_science,
+    "resources/examples/",
+    "science.scidraw",
+    &[(8, 1, 0), (3, 2, 0), (1, 0, 0), (1, 0, 0)]
 );
 
 // Generated by the Windows WebView2 editor from synthetic QA inputs. Keep

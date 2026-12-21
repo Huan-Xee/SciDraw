@@ -15,6 +15,17 @@ SciDraw 是离线的科研插图编辑器。主线 1.5.0 build 20 已交付 Appl
 | 9b0b3d3 → a5ebce1 → 2de2cfe | 识图与局部重绘、四类数据图表和显微照片、模板版本校验。 |
 | 9508027 | 七种界面语言、统一设置和 13 项 CLI/MCP 工具。具体发布实测见 [build 20](docs/verification/build20/verification.txt)。 |
 
+## 代码与资源边界
+
+9508027 含 448 个跟踪文件，按 Git 对象读取并索引 360 个文本文件。其余包括 14 份工程、3 个插件包、6 份参考 PDF、62 张 PNG、2 份图标和 1 份表格。原仓库有 12 个提交。现有目录即两端共享的边界，暂不迁移到新的 macOS、Windows 或 shared 根目录。
+
+| 位置 | 内容及复用方式 |
+|---|---|
+| [apps/desktop](apps/desktop) 与 [apps/cli](apps/cli) | 共用交互和命令行语义。Tauri 原生窗口按目标编译，Windows 适配在 [src/windows](apps/desktop/src-tauri/src/windows)。 |
+| [crates](crates) | 10 个库覆盖文档、存储、归档、几何、画布、渲染、桥接、插件、数据与互操作。平台相关的文件操作、文字、位图和通信后端单独实现。 |
+| [packages](packages) 与 [resources](resources) | JSON 契约、图库、公式引擎、许可、示例、表格和提示词直接复用。Mac 的 Info.plist、图标资源及本地化清单保留原位置。 |
+| [Tests](Tests)、[Scripts](Scripts) 与 [验证资料](docs/verification) | 共用场景与参考数据，分别使用平台构建、测试及打包入口。[图库和图标开发工具](tools/scidraw-dev/README.md) 在 Mac 上单独运行。 |
+
 ## 沿一次编辑追踪代码
 
 1. [Tauri 入口](apps/desktop/src-tauri/src/main.rs) 建窗口、菜单和工作区。React [Workbench](apps/desktop/src/Workbench.tsx) 保留 SVG 根节点，Zustand 保存显示状态。[通信层](apps/desktop/src/desktop.ts) 先监听事件再发 ready，串行提交 dispatch。图形库路径按需同步，照片按摘要复用。
@@ -36,6 +47,7 @@ SciDraw 是离线的科研插图编辑器。主线 1.5.0 build 20 已交付 Appl
 - Windows 交接基线 8e9eca7，工程存储 3700393，渲染 cde4c0b，长路径 3a085ab，WebView2 原型 8b01da3。Windows 使用相同的几何解析和 SVG，系统字体经 usvg 排版，resvg 绘制 PNG，svg2pdf 输出矢量 PDF。两端字体和抗锯齿有可量化差异，见 [路线](WINDOWS_PORTING.md)。Windows 从 `%LOCALAPPDATA%\SciDraw` 读偏好和恢复记录，Win32 提供原生对话框，Windows.Data.Pdf 负责页图，Windows.Media.Ocr 处理裁切后的像素。
 - 本机桥接与识图提交 75ca092。桥接默认关闭。CLI 和 MCP 复用同一协议、权限和事务，连接走当前用户及会话的本地命名管道。七种界面可切换，本机仅验证中英文 OCR。
 - 4e85de8 的 [Windows 构建脚本](Scripts/build-windows.ps1) 可生成含桌面程序、CLI 和例图的未签名 ZIP。已实测解压、核对清单、启动、读取四画板及正常退出。004cc9d 加入 [5 份 Windows 工程](docs/verification/windows/README.md)，修正中文粗体和混排。
-- 00391aa 接入本机论文 PDF 文字层提取，实测 WebView2 四档缩放。此后 Windows 完整测试脚本通过 230 项常规 Rust 测试、1 项独立原生窗口测试和 9 轮实窗。新增连接点检查后单独复跑 14 项存储测试通过。默认 Git 换行曾导致构建差异，已固定嵌入文本的行尾。
+- 00391aa 接入本机论文 PDF 文字层提取，实测 WebView2 四档缩放。5f19e89 加入原生窗口与目录连接点测试并固定前端输入行尾。该提交的本机 x64 包已实测通过，未签名。
+- Windows 已在 19 份工程、33 个画板上逐页编辑、编码并独立回读。新克隆曾因说明书 CRLF 导致两项桥接测试失败，已固定 Markdown 与 draw.io 行尾并为 Windows 编辑器写出的 CRLF 加入单独用例。
 - 与 9508027 对照，文档、几何、画布、归档源码、格式契约以及存储层 encode / decode 保持一致。Apple Silicon 目标 cargo check 通过。Windows 与历史 Mac 参考的 handoff 图形几何吻合，仍有最大 0.335 mm 的文字水平偏差，PNG 差异通道比例 1.65%。见[最新验收](WINDOWS_PORTING.md#最新验收)。
 - 接下来在独立 Mac 工作目录完成[工程互开与编辑](docs/verification/windows/README.md)，实机检查字体、图层、照片与标尺，再核验真实多屏 DPI 和原生输入。保留两端结果，合并 main 前确认每项差异。

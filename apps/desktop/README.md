@@ -1,5 +1,9 @@
 # SciDraw 桌面工作台
 
+Windows 开发使用 `windows-dev`，在仓库根目录执行 [PowerShell 7 构建和测试](../../WINDOWS_PORTING.md#从源码构建)。WebView2 与 WKWebView 使用相同的前端和 Rust 文档引擎，原生服务按平台编译。便携包的试用步骤见 [Windows 使用说明](../../docs/windows/START.zh-CN.md)。
+
+## macOS 本地开发
+
 从本目录执行以下命令。开发环境需要 Node.js、npm、Rust 和 macOS 命令行工具。本地资源来自 `resources/` 和 `packages/shapes/`。
 
 ```sh
